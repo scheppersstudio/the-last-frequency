@@ -6,7 +6,7 @@ Settings: text_to_model, HD v3.5-20261108 (radio: Smart Mesh); GLB export with t
 
 | File | Task id (generate) | Model id | Steps | Credits | File size | Date |
 |---|---|---|---|---|---|---|
-| radio.glb | n/a (Smart Mesh, model id given directly) | 01a27d51-b1a9-7771-99b3-74261c049c9f | 2 | 45 | 0.6 MB | 16 Dec 2026 |
+| radio.glb | n/a (Smart Mesh, model id given directly) | 01a27d51-b1a9-7771-99b3-74261c049c9f | 2 | 0 — already counted in ASSETS-BATCH1 (Smart Mesh, 115) | 0.6 MB | 16 Dec 2026 |
 | generator.glb | 01a27d53-c653-7bf8-9c66-5cc6efa7ac9a | 01a27d56-13cb-766b-a92e-086d9959e9ba | 2 | 45 | 11.4 MB | 16 Dec 2026 |
 | terminal.glb | 01a27d53-c99d-76d4-a052-21d9f346de02 | 01a27d55-9fd7-7e52-8d9e-105605c46c60 | 2 | 45 | 9.5 MB | 16 Dec 2026 |
 | freq_console.glb | 01a27d53-cc60-7616-834a-7d000948cf2a | 01a27d55-9660-719d-acc9-44a2ae3ae376 | 2 | 45 | 9.9 MB | 16 Dec 2026 |
@@ -23,7 +23,7 @@ Settings: text_to_model, HD v3.5-20261108 (radio: Smart Mesh); GLB export with t
 | cable_bundle.glb | 01a27d5b-b458-7553-8090-7d5f7900fd41 | 01a27d5d-c16e-7675-8a7d-4f562fad2cb7 | 2 | 45 | 11.3 MB | 16 Dec 2026 |
 
 Notes
-- Credits: flat 45 per prop as specified by the organizer; not read from the MCP.
+- Credits: flat 45 per prop (radio excepted) as specified by the organizer; not read from the MCP.
 - radio.glb replaces the unfinished radio in ASSETS-BATCH1.md (Batch 1 radio was Smart Mesh, task 01a27d4a-947b-7dfe-81e0-7a9d6abdc688).
 - generator, terminal, freq_console, door_security, containment_tube and radio reused exports made at 05:38-05:39 UTC; the other 9 were exported at 06:21-06:22 UTC (export keys `tlf-<file>-export-v1`).
 - All 15 files verified as glTF binary (magic header).
