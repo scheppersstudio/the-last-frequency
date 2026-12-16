@@ -1,8 +1,9 @@
 import { pathX, heightAt, clearingMask, ROAD_HALF } from './layout.js';
-import { VARIANTS } from './trees.js';
+import { VARIANTS, FILLER } from './trees.js';
 
-const CONIFER_WEIGHTS = [0.3, 0.27, 0.25, 0.18]; // spruce-tall, spruce, pine, spruce-young
-const DEAD = [4, 5];
+const CONIFER_WEIGHTS = [0.45, 0.33, 0.22]; // conifer_01 (dense, dark), spruce_01, pine_01
+const DEAD = [3, 4]; // dead_tree_01, dead_pine_01
+const FILLER_D = 23; // m from the road: past this some conifers are procedural impostor-only filler
 
 /** Segment a→b that trees keep clear of (by `r` metres, or r(distance along)), ignoring the first `skip` metres. */
 export function sightline(a, b, r, skip = 3) {
@@ -24,7 +25,7 @@ function pickConifer(rng) {
 
 /**
  * Dense walls of trees on both sides of the road, sparser and deeper further out (fog hides the
- * rest), ~25 % dead, a few dead trees only inside the clearing. `fixed` trees are placed first.
+ * rest), ~25 % dead, procedural filler only deep in the fog, a few dead trees only inside the clearing. `fixed` trees are placed first.
  * Returns [{x, y, z, rotY, height, variant}].
  */
 export function placeTrees(rng, { free, blocked = [], fixed = [], count = 980 }) {
@@ -61,7 +62,9 @@ export function placeTrees(rng, { free, blocked = [], fixed = [], count = 980 })
     if (clr > 0.25 && rng() > 0.06) continue;
     if (!free(x, z, 1.2) || blocked.some((b) => b(x, z))) continue;
     if (tooClose(x, z, d < 9 ? 2.3 : d < 20 ? 2.9 : 3.6)) continue;
-    const v = clr > 0.25 || rng() < 0.25 ? DEAD[Math.floor(rng() * 2)] : pickConifer(rng);
+    let v = clr > 0.25 || rng() < 0.25 ? DEAD[Math.floor(rng() * 2)] : pickConifer(rng);
+    if (v === 0 && d < ROAD_HALF + 5.5) v = 1; // conifer_01's wide droopy crown would hang over the road
+    if (d > FILLER_D && clr < 0.05 && !DEAD.includes(v) && rng() < 0.5) v = FILLER[Math.floor(rng() * FILLER.length)];
     add({ x, z, y: heightAt(x, z), rotY: rng() * Math.PI * 2, height: height(v), variant: v });
   }
   return out;

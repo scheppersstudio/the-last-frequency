@@ -246,3 +246,50 @@
 - **Fixes:** per-instance matrices (never baked) + flipped-winding mirrored geometry; dropped glass meshes, zone visibility, tube hidden inside the lab, one room light that moves; smaller points; prompt at the top of the stand; wider/brighter beams, dimmer barrier, column only above the core; nav ends on the platform and prompt range 3.6 m; car settled 0.16 m; button pinned bottom-right.
 - **Decisions:** the lab LOD1 stops at 29.7k tris (simplifier limit) and the core at 20k, both inside the 150k on-screen budget. The puzzle "pause" closes the terminal and keeps the dial position, so the player can fight. `public/assets/models/ext/` (raw, ~160 MB) still ships in `dist/` because the teammate uses it; it can be excluded once the forest models are optimised.
 - **Tests:** smoke, opening, death, facility and the new reactor test pass when run one at a time. `smoke.mjs` now waits for the `playing` state instead of a fixed 4 s: the forest took longer than that to build on this machine, and HEAD failed the same way.
+
+## 2026-12-16: 07b free models in forest + held items
+- **Goal:** replace the forest's trees, car, cabin and tower with the free Sketchfab models (CC BY 4.0) in `ext/`, add stumps and fallen spruces, and use real GLBs for the held radio, emitter and flashlight. Only forest, view-model, credits and docs files were touched; facility, reactor and enemy files belong to the teammate.
+- **Built:**
+  - `scripts/optimize-ext.mjs` runs `ext/*.glb` through gltf-transform (meshopt, WebP ≤1024). It simplifies only above a per-file triangle cap (trees ≤30k). For trees it folds every primitive onto one alpha and one opaque material and prunes unused textures (conifer 2.8 MB → 0.66 MB).
+  - Trees:
+    - 5 GLB variants: conifer_01, spruce_01 and pine_01, plus dead_tree_01 and dead_pine_01 (about 25% dead trees).
+    - Bark is simplified at runtime to 1.6–2.2k tris. Leaves share the needle material.
+    - Same instanced near pass and 8-slot impostor atlas as before.
+    - The ez-tree procedural trees are now only filler past 23 m in the fog. Conifer crowns are swapped to spruce next to the road.
+  - Car (`car_cadillac`): crashed half off the road with the flickering headlight. Its two lower colliders lean outward so the character controller can't jam against them.
+  - Cabin (`cabin_wood`): the window glow is placed by a raycast.
+  - Tower: 4 red aviation lights. alphaTest on the lattice keeps it visible at distance.
+  - Ground detail: 12 stump_01 and 7 fallen_spruce, drawn with InstancedLOD. `trimGround` drops the base plates baked into the models.
+  - Held items:
+    - `radio_prc152`: faint orange greyscale-tinted screen.
+    - `gun_emitter`: blue glow on its coil panels, plus halo sprites.
+    - `flashlight`: held bottom-left while the torch is on, with a lens flare.
+    - All three get a dim view-space fill and rim light added by an `onBeforeCompile` patch.
+  - Credits: all 13 models are in the CREDITS.md table and in `src/data/credits.js`, which feeds the in-game Credits screen (title, author, CC BY 4.0). The model list is laid out in two columns.
+- **Tools/models:** Claude Code (Opus 5.5), gltf-transform CLI and meshoptimizer, Playwright (`npm run look`, `test:smoke`, `test:opening`). Sketchfab models are listed in CREDITS.md. scifi_lab, scifi_corridor and reactor_core_ext were not used.
+- **Problems:**
+  - Quantised GLB positions overflowed when world matrices were baked.
+  - Triangles doubled to 450k.
+  - The start view went over 90 draws.
+  - The PRC-152 screen glowed green.
+  - The player stuck on the car: the Rapier KCC jams in the acute crease between a vertical box and ground that slopes toward it.
+  - test:smoke failed once; time-to-playing varied 1.7–6.7 s with machine load.
+- **Fixes:**
+  - `floatGeometry` de-quantises positions before baking.
+  - Runtime bark budgets, and the emitter cut to 9k tris.
+  - Draw calls: car, cabin and held items merged per material; the case-clone halos and procedural logs removed; far stump shadows off.
+  - The radio screen uses a greyscale emissive map, and the screen light spill is amber.
+  - The car colliders lean outward.
+  - Profiling showed the forest build takes about 0.3 s. Tree textures were pruned offline anyway.
+- **Decisions:** the GLB is always preferred, with the old Tripo/procedural model as fallback if a file is missing; ext models are credited per file.
+- **Results** (`npm run look`, Medium):
+
+  | view | draws | tris | FPS |
+  | --- | --- | --- | --- |
+  | start | 85 → 86 | 191k → 259k | 50 → 47 |
+  | car | 58 → 62 | 165k → 250k | 58 → 56 |
+  | mid | 79 → 83 | 198k → 323k | 59 → 55 |
+  | tower | 72 → 76 | 146k → 212k | 60 → 60 |
+  | cabin | 76 → 70 | 127k → 190k | 60 → 56 |
+
+  Triangle counts include the shadow pass. build, `test:smoke` (87 draws, no console errors) and `test:opening` pass.

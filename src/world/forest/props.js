@@ -311,7 +311,7 @@ export function buildStumpRadio(radioModel, x, z) {
   radio.visible = true;
   let led = null;
   radio.traverse((o) => {
-    if (!o.isMesh || !o.material.emissive || o.material.emissive.g <= 0.5) return;
+    if (!o.isMesh || !(o.material.userData.screen || o.material.emissive?.g > 0.5)) return;
     o.material = o.material.clone();
     led = o.material;
   });
@@ -391,4 +391,72 @@ export function buildFence(rng, zFrom, zTo, off) {
   const wire = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x2a2826 }));
   wire.name = 'fence-wire';
   return { posts: im, wire, colliders: posts.map((p) => ({ position: new THREE.Vector3(p.x, p.y + 0.6, p.z), radius: 0.08, height: 1.2 })) };
+}
+
+/**
+ * Float32 copy of a geometry (de-quantises KHR_mesh_quantization / interleaved attributes) so a
+ * world matrix can be baked into it without overflowing int8/int16 positions.
+ */
+export function floatGeometry(geo) {
+  const out = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(geo.attributes)) {
+    const n = a.itemSize, arr = new Float32Array(a.count * n);
+    const get = [a.getX, a.getY, a.getZ, a.getW];
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < n; k++) arr[i * n + k] = get[k].call(a, i);
+    out.setAttribute(name, new THREE.BufferAttribute(arr, n));
+  }
+  out.setIndex(geo.index ? Array.from(geo.index.array) : null);
+  return out;
+}
+
+/**
+ * Photoscans that come on a patch of ground (fallen_spruce): drops every triangle lying entirely
+ * below `minY` (model space after the node transforms) and compacts the vertices.
+ * Returns a gltf-like { scene } with float geometry baked in model space.
+ */
+export function trimGround(gltf, minY) {
+  const scene = new THREE.Group();
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const g = floatGeometry(o.geometry).applyMatrix4(o.matrixWorld);
+    const p = g.attributes.position;
+    const idx = g.index ? g.index.array : Array.from({ length: p.count }, (_, i) => i);
+    const remap = new Map(), keep = [];
+    for (let i = 0; i + 2 < idx.length; i += 3) {
+      const t = [idx[i], idx[i + 1], idx[i + 2]];
+      if (Math.max(...t.map((v) => p.getY(v))) <= minY) continue;
+      for (const v of t) {
+        if (!remap.has(v)) remap.set(v, remap.size);
+        keep.push(remap.get(v));
+      }
+    }
+    if (keep.length < 3) return;
+    const ng = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(g.attributes)) {
+      const n = a.itemSize, arr = new Float32Array(remap.size * n);
+      for (const [src, dst] of remap) for (let k = 0; k < n; k++) arr[dst * n + k] = a.array[src * n + k];
+      ng.setAttribute(name, new THREE.BufferAttribute(arr, n));
+    }
+    ng.setIndex(keep);
+    scene.add(new THREE.Mesh(ng, o.material));
+  });
+  return { scene };
+}
+
+/** gltf-like { scene } with all meshes that share a material merged into one (one draw each). */
+export function mergeGLB(gltf) {
+  const flat = trimGround(gltf, -Infinity);
+  const byMat = new Map();
+  for (const m of flat.scene.children) {
+    if (!byMat.has(m.material)) byMat.set(m.material, []);
+    byMat.get(m.material).push(m.geometry);
+  }
+  const scene = new THREE.Group();
+  for (const [mat, geos] of byMat) {
+    const geo = geos.length > 1 ? mergeGeometries(geos) : geos[0];
+    if (geo) scene.add(new THREE.Mesh(geo, mat));
+    else geos.forEach((g) => scene.add(new THREE.Mesh(g, mat)));
+  }
+  return { scene };
 }

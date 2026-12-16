@@ -14,7 +14,7 @@ const _up = new THREE.Vector3(0, 1, 0);
 const _d = new THREE.Vector3();
 
 /** Simplified copy of an indexed geometry (same vertices, fewer triangles). */
-function simplified(geo, ratio) {
+export function simplified(geo, ratio) {
   const pos = geo.attributes.position;
   const src = geo.index ? new Uint32Array(geo.index.array) : new Uint32Array(pos.count).map((_, i) => i);
   const flat = new Float32Array(pos.count * 3);

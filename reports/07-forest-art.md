@@ -16,3 +16,8 @@
 **Screenshots:** `reports/look07-before-*` and `reports/look07-final-*`.
 **Compared with the reference:** much closer in silhouette density, road framing and moon/fog depth. Still flatter: no volumetric light shafts, and the tree impostors are softer at mid range.
 **Tests:** build, `test:smoke` and `test:opening` pass. The opening test caught the crash tree blocking the walk from the car; it has been moved.
+**07b, free models:** trees are now 5 Sketchfab GLB conifers (about 25% dead), with ez-tree procedural trees only as far fog filler. Also new: car_cadillac crashed off the road, cabin_wood, the tower with 4 red lights, and stumps and fallen spruces as ground detail.
+**07b, held items:** the PRC-152 radio (amber screen), gun_emitter (blue coil glow) and a flashlight bottom-left while the torch is on. All three are lit by a dim fill and rim light, as in the HUD panel of gamepic.
+**07b, perf:** `npm run look` on Medium gives 70–86 draws and 47–60 FPS. Bark is simplified at runtime, the impostor atlas is kept, and the car, cabin and held items are merged per material.
+**07b, fixes:** the car colliders lean outward so the Rapier controller no longer jams beside it, and conifer crowns are kept off the road.
+**07b, credits:** all 13 models are in CREDITS.md and the in-game Credits screen (title, author, CC BY 4.0). Screenshots: `reports/look07b-final-*`.

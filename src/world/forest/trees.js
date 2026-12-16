@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { Tree, TreePreset } from '@dgreenheck/ez-tree';
 import spruceCardUrl from 'ez-tree-assets/leaves/pine_color.png';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WIND } from '../../scenes/forest/dressing.js';
+import { floatGeometry } from './props.js';
+import { simplified } from '../../scenes/forest/lod.js';
 
 const NEAR = 22; // m: real geometry inside this (in view), baked impostor cards beyond
 const FAR = 90; // m: fog hides everything past this
@@ -11,20 +14,34 @@ const COLS = 4, ROWS = 2; // impostor atlas: 4×2 slots of 256×512 in 1024²
 export const SHADOW_LAYER = 1; // shadow-only meshes (moon shadow camera has it enabled)
 
 /**
- * Six variants grown with ez-tree. Conifers: thin trunk, drooping needle-card branches that get
- * shorter towards the top. Dead: bare snag and a bare broken hardwood. h/r/len are ez-tree units
- * (geometry is normalised to 1 m height, instances scale it to `height` metres).
+ * Eight variants. 0–4: free Sketchfab trees (CC BY 4.0, see CREDITS.md), loaded from
+ * assets/models/<file>.glb; each falls back to the ez-tree recipe in `ez` if the file is missing.
+ * 5–7: procedural ez-tree conifers used only as far filler (always impostors, never geometry).
+ * h/r/len are ez-tree units (geometry is normalised to 1 m height, instances scale it to metres).
  */
+const EZ = {
+  'spruce-tall': { kind: 'conifer', seed: 9101, r: 0.8, kids: 36, start: 0.08, len: 0.27, angle: 116, leaves: 7, leafSize: 4.4 },
+  spruce: { kind: 'conifer', seed: 9202, r: 0.85, kids: 34, start: 0.06, len: 0.33, angle: 124, leaves: 7, leafSize: 4.6 },
+  pine: { kind: 'conifer', seed: 9303, r: 0.75, kids: 24, start: 0.42, len: 0.3, angle: 98, leaves: 9, leafSize: 5 },
+  'spruce-young': { kind: 'conifer', seed: 9404, r: 0.9, kids: 30, start: 0.04, len: 0.38, angle: 128, leaves: 7, leafSize: 4.6 },
+  'dead-snag': { kind: 'dead', seed: 9505 },
+  'dead-bare': { kind: 'dead', seed: 9606 },
+};
 export const VARIANTS = [
-  { name: 'spruce-tall', kind: 'conifer', height: [16, 20], seed: 9101, r: 0.8, kids: 36, start: 0.08, len: 0.27, angle: 116, leaves: 7, leafSize: 4.4 },
-  { name: 'spruce', kind: 'conifer', height: [13, 17], seed: 9202, r: 0.85, kids: 34, start: 0.06, len: 0.33, angle: 124, leaves: 7, leafSize: 4.6 },
-  { name: 'pine', kind: 'conifer', height: [15, 19], seed: 9303, r: 0.75, kids: 24, start: 0.42, len: 0.3, angle: 98, leaves: 9, leafSize: 5 },
-  { name: 'spruce-young', kind: 'conifer', height: [12, 15], seed: 9404, r: 0.9, kids: 30, start: 0.04, len: 0.38, angle: 128, leaves: 7, leafSize: 4.6 },
-  { name: 'dead-snag', kind: 'dead', height: [11, 16], seed: 9505 },
-  { name: 'dead-bare', kind: 'dead', height: [12, 17], seed: 9606 },
+  // bark: triangle budget for the near geometry (trunks are hidden in the dark; the needles are not)
+  { name: 'conifer', file: 'conifer_01', ez: 'spruce', kind: 'conifer', height: [13, 18], bark: 1600, tint: 0x4f574a, leafTint: 0x46523f },
+  { name: 'spruce', file: 'spruce_01', ez: 'spruce-tall', kind: 'conifer', height: [15, 20], bark: 1600, tint: 0x5b5249, leafTint: 0x50604a },
+  { name: 'pine', file: 'pine_01', ez: 'pine', kind: 'conifer', height: [15, 19], bark: 1800, tint: 0x5f564c, leafTint: 0x52604a },
+  { name: 'dead-old', file: 'dead_tree_01', ez: 'dead-bare', kind: 'dead', height: [9, 13], bark: 2200, tint: 0x77706a, leafTint: 0x5c574f },
+  { name: 'dead-pine', file: 'dead_pine_01', ez: 'dead-snag', kind: 'dead', height: [12, 17], bark: 1800, tint: 0x7a736c },
+  { name: 'ez-spruce-tall', ez: 'spruce-tall', kind: 'conifer', filler: true, height: [16, 20] },
+  { name: 'ez-spruce', ez: 'spruce', kind: 'conifer', filler: true, height: [13, 17] },
+  { name: 'ez-spruce-young', ez: 'spruce-young', kind: 'conifer', filler: true, height: [12, 15] },
 ];
+export const FILLER = VARIANTS.map((v, i) => (v.filler ? i : -1)).filter((i) => i >= 0);
 
-function treeOptions(v) {
+function treeOptions(name) {
+  const v = { name, ...EZ[name] };
   if (v.name === 'dead-bare') {
     const o = structuredClone(TreePreset['Ash Medium']);
     o.seed = v.seed;
@@ -66,10 +83,11 @@ function treeOptions(v) {
   return o;
 }
 
-/** Grows one variant and returns { trunk, leaves, radius, crown } normalised to 1 m height. */
-function grow(v) {
+/** Grows one ez-tree recipe and returns { trunk, leaves, radius, crown } normalised to 1 m height. */
+function grow(name) {
+  const v = EZ[name];
   const t = new Tree();
-  t.loadFromJson(treeOptions(v));
+  t.loadFromJson(treeOptions(name));
   const trunk = t.branchesMesh.geometry;
   const leaves = v.kind === 'conifer' ? t.leavesMesh.geometry : null;
   t.branchesMesh.material.dispose();
@@ -87,14 +105,7 @@ function grow(v) {
     leaves.scale(k, k, k);
     const lp = leaves.attributes.position;
     for (let i = 0; i < lp.count; i++) crown = Math.max(crown, Math.hypot(lp.getX(i), lp.getZ(i)));
-    // Canopy normals: outward from the trunk and up, so the crown shades as one volume.
-    const n = leaves.attributes.normal;
-    const tmp = new THREE.Vector3();
-    for (let i = 0; i < lp.count; i++) {
-      tmp.set(lp.getX(i) / crown, 0.45 + (lp.getY(i) - 0.5) * 0.5, lp.getZ(i) / crown).normalize();
-      n.setXYZ(i, tmp.x, tmp.y, tmp.z);
-    }
-    leaves.computeBoundingSphere();
+    canopyNormals(leaves, crown);
   } else {
     for (let i = 0; i < p.count; i++) crown = Math.max(crown, Math.hypot(p.getX(i), p.getZ(i)));
   }
@@ -102,9 +113,84 @@ function grow(v) {
   return { trunk, leaves, radius: base, crown };
 }
 
+/** Canopy normals: outward from the trunk and up, so the crown shades as one volume. */
+function canopyNormals(geo, crown) {
+  const lp = geo.attributes.position, n = geo.attributes.normal;
+  const tmp = new THREE.Vector3();
+  for (let i = 0; i < lp.count; i++) {
+    tmp.set(lp.getX(i) / crown, 0.45 + (lp.getY(i) - 0.5) * 0.5, lp.getZ(i) / crown).normalize();
+    n.setXYZ(i, tmp.x, tmp.y, tmp.z);
+  }
+  n.needsUpdate = true;
+  geo.computeBoundingSphere();
+}
+
+/**
+ * GLB tree -> { parts: [{kind, geo, src}], radius, crown } normalised to 1 m height. The model's
+ * origin is the ground (roots below y = 0 stay buried). All opaque meshes merge into one bark part,
+ * all alpha meshes into one leaf part on the dominant leaf material: ≤2 draws per variant.
+ */
+function fromGLB(gltf, v) {
+  const groups = { bark: [], leaf: [] };
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const m = o.material;
+    const g = floatGeometry(o.geometry).applyMatrix4(o.matrixWorld);
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
+    const tris = g.index.count / 3;
+    if (tris >= 1) groups[m.alphaTest > 0 || m.transparent ? 'leaf' : 'bark'].push({ g, m, tris });
+  });
+  let top = 0;
+  for (const p of [...groups.bark, ...groups.leaf]) {
+    p.g.computeBoundingBox();
+    top = Math.max(top, p.g.boundingBox.max.y);
+  }
+  // trunk centre from bark just above the ground (4–8 % of the height)
+  let cx = 0, cz = 0, n = 0;
+  for (const { g } of groups.bark) {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i) / top;
+      if (y > 0.04 && y < 0.08) { cx += p.getX(i); cz += p.getZ(i); n++; }
+    }
+  }
+  cx = n ? cx / n : 0;
+  cz = n ? cz / n : 0;
+  const norm = new THREE.Matrix4().makeScale(1 / top, 1 / top, 1 / top).multiply(new THREE.Matrix4().makeTranslation(-cx, 0, -cz));
+  const parts = [];
+  let crown = 0;
+  for (const [kind, list] of Object.entries(groups)) {
+    if (!list.length) continue;
+    list.sort((a, b) => b.tris - a.tris);
+    const geo = list.length > 1 ? mergeGeometries(list.map((p) => p.g)) : list[0].g;
+    geo.applyMatrix4(norm);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.02) crown = Math.max(crown, Math.hypot(p.getX(i), p.getZ(i)));
+    parts.push({ kind, geo, src: list[0].m });
+  }
+  let radius = 0.02;
+  const bark = parts.find((p) => p.kind === 'bark')?.geo;
+  if (bark) {
+    const p = bark.attributes.position;
+    const r = [];
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.04 && p.getY(i) < 0.08) r.push(Math.hypot(p.getX(i), p.getZ(i)));
+    r.sort((a, b) => a - b);
+    if (r.length) radius = r[Math.floor(r.length * 0.8)]; // 80th percentile: ignores root flares
+  }
+  for (const part of parts) {
+    if (part.kind === 'leaf' && v.kind === 'conifer') canopyNormals(part.geo, crown);
+    part.geo.computeBoundingSphere();
+  }
+  return { parts, radius: Math.min(radius, 0.04), crown };
+}
+
 /** Needle cards: Lambert, alpha-tested, canopy normals kept on both faces, gentle sway. */
-function needleMaterial(map) {
-  const mat = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, color: 0x5d6a62 });
+function needleMaterial(map, color = 0x5d6a62, alphaTest = 0.5) {
+  const mat = new THREE.MeshLambertMaterial({ map, alphaTest, side: THREE.DoubleSide, color });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uWind = WIND.uWind;
     sh.vertexShader = sh.vertexShader
@@ -195,8 +281,9 @@ class Pool {
  * pool around the player provides the moon shadows (distant trees cast none).
  */
 export class ForestTrees {
-  constructor({ renderer, barkMat }) {
+  constructor({ renderer, barkMat, loader }) {
     this.renderer = renderer;
+    this.loader = loader;
     this.group = new THREE.Group();
     this.group.name = 'trees';
     this.trees = [];
@@ -212,9 +299,34 @@ export class ForestTrees {
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 4;
     this.needles = needleMaterial(map);
-    this.variants = VARIANTS.map((v, i) => ({ ...v, index: i, ...grow(v) }));
+    const glbs = await Promise.all(VARIANTS.map((v) => (v.file ? this.loader?.tryGLB(`assets/models/${v.file}.glb`) : null)));
+    this.variants = VARIANTS.map((v, i) => ({ ...v, index: i, ...(glbs[i] ? this.#glbVariant(glbs[i], v) : this.#ezVariant(v)) }));
     this.atlas = this.#bakeAtlas();
     return this;
+  }
+
+  #ezVariant(v) {
+    const t = grow(v.ez);
+    const parts = [{ kind: 'bark', geo: t.trunk, mat: t.leaves ? this.barkConifer : this.barkDead }];
+    if (t.leaves) parts.push({ kind: 'leaf', geo: t.leaves, mat: this.needles });
+    return { parts, radius: t.radius, crown: t.crown };
+  }
+
+  #glbVariant(gltf, v) {
+    const t = fromGLB(gltf, v);
+    for (const p of t.parts) {
+      const tris = p.geo.index.count / 3;
+      if (p.kind === 'bark' && v.bark && tris > v.bark * 1.2) {
+        p.geo = simplified(p.geo, v.bark / tris);
+        p.geo.computeBoundingSphere();
+      }
+      const s = p.src;
+      if (s.map) s.map.anisotropy = 4;
+      p.mat = p.kind === 'leaf'
+        ? needleMaterial(s.map, v.leafTint ?? 0x5d6a62, s.transparent ? 0.42 : 0.5)
+        : new THREE.MeshLambertMaterial({ map: s.map, normalMap: s.normalMap ?? null, color: v.tint ?? 0x6a625a });
+    }
+    return t;
   }
 
   /** list: [{x, y, z, rotY, height, variant}] */
@@ -229,10 +341,8 @@ export class ForestTrees {
       this.trees.push({ x: t.x, z: t.z, v: t.variant, near, imp, reach: v.crown * t.height + 1 });
     }
     const per = this.variants.map((v) => list.filter((t) => t.variant === v.index).length);
-    this.pools = this.variants.map((v, i) => ({
-      trunk: this.#pool(new Pool(v.trunk, v.kind === 'dead' ? this.barkDead : this.barkConifer, per[i])),
-      leaves: v.leaves ? this.#pool(new Pool(v.leaves, this.needles, per[i])) : null,
-    }));
+    // filler variants get no geometry pools: they are always drawn as impostors
+    this.pools = this.variants.map((v, i) => (v.filler || !per[i] ? [] : v.parts.map((p) => this.#pool(new Pool(p.geo, p.mat, per[i])))));
     const cards = crossedCards();
     this.far = this.#pool(new Pool(cards, this.impostorMat, list.length, { slots: true }));
     this.far.mesh.name = 'tree-impostors';
@@ -251,10 +361,10 @@ export class ForestTrees {
     return pool;
   }
 
-  /** A single lying copy of a variant (the fallen tree across the road). */
+  /** A single lying copy of a variant's bark (the fallen tree across the road). */
   fallen(variant, position, rotY, height, tilt = 0) {
-    const v = this.variants[variant];
-    const mesh = new THREE.Mesh(v.trunk, v.kind === 'dead' ? this.barkDead : this.barkConifer);
+    const bark = this.variants[variant].parts.find((p) => p.kind === 'bark');
+    const mesh = new THREE.Mesh(bark.geo, bark.mat);
     mesh.scale.setScalar(height);
     mesh.position.copy(position);
     // yaw · lay down (+y → +x, tipped down by `tilt`) · spin about the trunk so the limbs splay sideways
@@ -282,19 +392,14 @@ export class ForestTrees {
       if (d < FAR) {
         const vis = all || d < t.reach || (dx * fx + dz * fz) / d > Math.cos(Math.min(Math.PI, half + Math.atan(t.reach / d)));
         if (vis) {
-          if (d < NEAR) {
-            const pl = this.pools[t.v];
-            pl.trunk.push(t.near);
-            pl.leaves?.push(t.near);
-          } else this.far.push(t.imp, t.v);
+          const pl = this.pools[t.v];
+          if (d < NEAR && pl.length) for (const p of pl) p.push(t.near);
+          else this.far.push(t.imp, t.v);
         }
       }
       if (Math.hypot(t.x - px, t.z - pz) < SHADOW_R) this.shadow.push(t.imp, t.v);
     }
-    for (const pl of this.pools) {
-      pl.trunk.flush();
-      pl.leaves?.flush();
-    }
+    for (const pl of this.pools) for (const p of pl) p.flush();
     this.far.flush();
     this.shadow.flush();
   }
@@ -308,8 +413,9 @@ export class ForestTrees {
       minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
     });
     const scene = new THREE.Scene();
-    const bark = (mat) => new THREE.MeshBasicMaterial({ map: mat.map, color: mat.color });
-    const needles = new THREE.MeshBasicMaterial({ map: this.needles.map, color: this.needles.color, alphaTest: 0.5, side: THREE.DoubleSide });
+    const flat = (p) => new THREE.MeshBasicMaterial(p.kind === 'leaf'
+      ? { map: p.mat.map, color: p.mat.color, alphaTest: p.mat.alphaTest, side: THREE.DoubleSide }
+      : { map: p.mat.map, color: p.mat.color });
     const cam = new THREE.OrthographicCamera(-1, 1, 1, 0, 0.1, 10);
     const prev = { rt: r.getRenderTarget(), auto: r.autoClear, color: r.getClearColor(new THREE.Color()), alpha: r.getClearAlpha() };
     r.setRenderTarget(rt);
@@ -331,8 +437,7 @@ export class ForestTrees {
       rt.scissor.set(col * sw, row * sh, sw, sh);
       rt.scissorTest = true;
       r.setRenderTarget(rt);
-      const meshes = [new THREE.Mesh(v.trunk, bark(v.kind === 'dead' ? this.barkDead : this.barkConifer))];
-      if (v.leaves) meshes.push(new THREE.Mesh(v.leaves, needles));
+      const meshes = v.parts.map((p) => new THREE.Mesh(p.geo, flat(p)));
       scene.add(...meshes);
       r.render(scene, cam);
       scene.remove(...meshes);
@@ -342,7 +447,6 @@ export class ForestTrees {
     r.autoClear = prev.auto;
     r.setClearColor(prev.color, prev.alpha);
     r.setRenderTarget(prev.rt);
-    needles.dispose();
 
     this.impostorMat = new THREE.MeshLambertMaterial({ map: rt.texture, alphaTest: 0.5, side: THREE.DoubleSide, color: 0xa8b0a6 });
     atlasPatch(this.impostorMat, 'tlf-impostor', true);

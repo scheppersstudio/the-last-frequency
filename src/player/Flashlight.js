@@ -16,9 +16,9 @@ export class Flashlight {
     this.maxIntensity = 115;
     this.light = new THREE.SpotLight(0xffe6c4, this.maxIntensity, 25, THREE.MathUtils.degToRad(35), 0.6, 1.35);
     this.light.castShadow = false;
-    // In front of the view-model so the cone never blows out the handheld item.
-    this.light.position.set(0.12, -0.08, -0.65);
-    this.light.target.position.set(0.02, -0.4, -6);
+    // From the left-hand flashlight (ViewModel), just ahead of its lens so the cone never blows out the held items.
+    this.light.position.set(-0.16, -0.1, -0.64);
+    this.light.target.position.set(0.0, -0.4, -6);
     camera.add(this.light, this.light.target);
     this.#buildBeam(camera);
     this.level = 1;

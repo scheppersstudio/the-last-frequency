@@ -226,7 +226,7 @@ body.modal-open #ui #crosshair, body.modal-open #ui #prompt, body.modal-open #ui
 .choice:hover { transform: translateY(-4px); background: linear-gradient(180deg, rgba(20, 30, 45, 0.4), rgba(14, 22, 36, 0.95)); }
 .credits { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 900px; }
 .credits h3 { margin: 14px 0 0; font-size: 14px; letter-spacing: 0.32em; color: var(--ui-scan); font-weight: 600; }
-.credits ul.models { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; text-align: center; font-size: 16px; color: var(--ui-dim); }
+.credits ul.models { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 36px; text-align: center; font-size: 14px; color: var(--ui-dim); }
 .credits ul.models b { color: var(--ui-fg); font-weight: 600; }
 .credits ul.models span { opacity: 0.6; }
 .screen.credits-roll { background: #000; overflow: hidden; }

@@ -33,6 +33,28 @@ Sources: `public/assets/models/ext/SOURCES.md`.
 | SciFi Reactor Core | iedalton | CC BY 4.0 | https://sketchfab.com/3d-models/b3fe00d6b73841a0b6b3a288efc03668 | Reactor centrepiece (`reactor_core_ext.glb`) | Simplified to 20k tris, 512 px textures; energy shader, halo and rings added in code |
 | Reactor chamber, node pylons, beams, barrier, memory fragments, Mara hologram, dawn sky (epilogue) | Procedural, written in code (Claude Code) | Project's own | | Scene 3 + endings | |
 
+## Free 3D models (Sketchfab, CC BY 4.0)
+
+Licence: [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Files in
+`public/assets/models/ext/` (sources in its SOURCES.md), optimised into `public/assets/models/` with
+`node scripts/optimize-ext.mjs` (meshopt, WebP textures ≤1024 px). Also listed on the in-game Credits screen.
+
+| Asset | Title / author / source | Licence | Date | Changes |
+| --- | --- | --- | --- | --- |
+| pine_01.glb | “Pine Tree” by evolveduk, [Sketchfab](https://sketchfab.com/3d-models/d45218a3fab349e5b1de040f29e7b6f9) | CC BY 4.0 | 2026-12-16 | Forest conifer (variant 2); bark simplified to 1.8k tris at load, tinted darker; impostor baked at runtime |
+| spruce_01.glb | “Spruce” by evolveduk, [Sketchfab](https://sketchfab.com/3d-models/a50a5df3164246a5af97992cec33a143) | CC BY 4.0 | 2026-12-16 | Forest conifer (variant 1); bark simplified to 1.6k tris at load, needle cards merged, tinted |
+| conifer_01.glb | “Conifer (medium-Poly)” by Sereib, [Sketchfab](https://sketchfab.com/3d-models/38fb9cc46832422fb9bded278134ad83) | CC BY 4.0 | 2026-12-16 | Dense dark conifer (variant 0); 7 leaf materials merged onto one alpha-tested material, bark simplified |
+| dead_tree_01.glb | “Old tree” by evolveduk, [Sketchfab](https://sketchfab.com/3d-models/3cb4d59eb4844dc4802480e9ee53785e) | CC BY 4.0 | 2026-12-16 | Dead tree (variant 3); bark simplified to 2.2k tris |
+| dead_pine_01.glb | “Mid Poly Dead Pine Tree” by sujirour, [Sketchfab](https://sketchfab.com/3d-models/84b73e8b6efb4ca7b47409c89689927a) | CC BY 4.0 | 2026-12-16 | Dead pine (variant 4), the crash tree and the fallen tree across the road |
+| car_cadillac.glb | “Dirty Car - Cadillac 75 Sedan 1953” by roh3d, [Sketchfab](https://sketchfab.com/3d-models/e08f2486cc0c49a7a2102561fb9b3377) | CC BY 4.0 | 2026-12-16 | Crashed car at the spawn; meshes merged, alpha-tested, roughness/metal maps dropped, darkened |
+| tower.glb | “Broadcast tower (Game ready)” by PT34, [Sketchfab](https://sketchfab.com/3d-models/e0bd9e8f693c496280e0afeb32fece26) | CC BY 4.0 | 2026-12-16 | Comm tower scaled to 35 m; lattice alpha-tested, thin fog; 4 red aviation lights added in code |
+| cabin_wood.glb | “Wooden Cabin” by donnichols, [Sketchfab](https://sketchfab.com/3d-models/c90674a377864ac1b8fd141ad1917ee3) | CC BY 4.0 | 2026-12-16 | Cabin at the end of the road; meshes merged, darkened; warm window glow added in code |
+| stump_01.glb | “Realistic Cracked Tree Game-Ready prop” by aliosa123, [Sketchfab](https://sketchfab.com/3d-models/b0edfdc157e94ea093ee959c65db38de) | CC BY 4.0 | 2026-12-16 | Broken stumps beside the road (instanced, distance LOD) |
+| fallen_spruce.glb | “Fallen Spruce Tree” by kj3987, [Sketchfab](https://sketchfab.com/3d-models/8b1b542d948c418fa78b723040dc7b2d) | CC BY 4.0 | 2026-12-16 | Fallen logs past the corridor walls; scanned ground patch trimmed off at load (instanced, LOD) |
+| gun_emitter.glb | “Sci-Fi Style Pneumatic Revolver RX-ZCS” by valterjherson1, [Sketchfab](https://sketchfab.com/3d-models/a454d9835c7344f59676b76d8f2dfdf7) | CC BY 4.0 | 2026-12-16 | Held signal emitter; simplified 19k → 9k tris; blue emissive panels + halos added in code |
+| radio_prc152.glb | “PRC 152” by r4m, [Sketchfab](https://sketchfab.com/3d-models/00e19a0326c84dabb2a995d92985470b) | CC BY 4.0 | 2026-12-16 | Held radio + hood/stump radios; screen glows amber (emissive re-tinted) |
+| flashlight.glb | “[Horror game] Flashlight [Download Game-ready]” by Wenedi, [Sketchfab](https://sketchfab.com/3d-models/a8def4fb92ee4b3383726d053ff0f0e1) | CC BY 4.0 | 2026-12-16 | Held flashlight (left hand); lens flare sprite added in code |
+
 <!-- asset-batches:start -->
 
 ## Asset batches (merged from `public/assets/models/raw/ASSETS-BATCH*.md`)

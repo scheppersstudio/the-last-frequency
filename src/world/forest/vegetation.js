@@ -200,7 +200,7 @@ export function stumpGeometry() {
  * Builds all ground cover. `free(x, z, r)` says whether a spot is clear of props/landmarks.
  * Returns { group, colliders: [{type, ...}] } (logs/stumps inside the walkable corridor).
  */
-export function buildVegetation(rng, { barkMat, free, zFrom, zTo, corridor, stumps = [] }) {
+export function buildVegetation(rng, { barkMat, free, zFrom, zTo, corridor, stumps = [], logs = true }) {
   const group = new THREE.Group();
   group.name = 'vegetation';
   const colliders = [];
@@ -303,10 +303,11 @@ export function buildVegetation(rng, { barkMat, free, zFrom, zTo, corridor, stum
   leafMat.customProgramCacheKey = () => 'tlf-leaves';
   li.receiveShadow = true;
 
-  // Fallen logs and stumps (bark), colliders when inside the walkable corridor.
+  // Fallen logs (off when the fallen_spruce models are used) and stumps (bark), colliders when
+  // inside the walkable corridor.
   const logMat = barkMat.clone();
   logMat.color.set(0x5a534c);
-  const lg = inst(logGeometry(), logMat, 34, (k, im) => {
+  const lg = logs && inst(logGeometry(), logMat, 34, (k, im) => {
     const pt = spot(() => side() * (ROAD_HALF + 1.0 + rng() * 16), 2.2, 8);
     if (!pt) return false;
     const [x, z] = pt;
@@ -319,7 +320,7 @@ export function buildVegetation(rng, { barkMat, free, zFrom, zTo, corridor, stum
     if (roadDist(x, z) < corridor + 1) colliders.push({ type: 'box', position: p.clone(), size: new THREE.Vector3(len, 0.36 * rad, 0.36 * rad), quaternion: q.clone() });
     return true;
   }, 'logs');
-  lg.castShadow = lg.receiveShadow = true;
+  if (lg) lg.castShadow = lg.receiveShadow = true;
 
   const stumpMat = barkMat.clone();
   stumpMat.color.set(0x6a625a);

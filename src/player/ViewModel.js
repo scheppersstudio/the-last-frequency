@@ -1,16 +1,35 @@
 import * as THREE from 'three';
 import { assets } from '../core/assets.js';
 import { SIZES, scaleFor } from '../core/normalize.js';
+import { events } from '../core/EventBus.js';
+import { mergeGLB } from '../world/forest/props.js';
 
 /**
- * Bottom-right handheld item anchor (radio / emitter). Starts with simple placeholder
- * meshes; if assets/models/radio.glb or emitter.glb exist they replace the placeholders
- * automatically (scaled to fit the anchor).
+ * Bottom-right handheld item anchor (radio / emitter) + the flashlight in the left hand while it
+ * is on. Starts with simple placeholder meshes; GLBs replace them when they exist (first match).
+ * Free Sketchfab models (CC BY 4.0, CREDITS.md): radio_prc152 (r4m), gun_emitter (valterjherson1),
+ * flashlight (Wenedi). `fix`: rotation that brings the model to "front = -Z, up = +Y", glow =
+ * emissive tint × intensity (the emissive map limits it to the screen / coils / lens).
  */
 const ITEMS = {
-  radio: { files: ['assets/models/radio.glb', 'assets/models/handheld_radio.glb'], spec: SIZES.radio },
-  emitter: { files: ['assets/models/emitter.glb', 'assets/models/emitter_device.glb'], spec: SIZES.emitter },
+  radio: {
+    files: ['assets/models/radio_prc152.glb', 'assets/models/radio.glb', 'assets/models/handheld_radio.glb'], spec: SIZES.radio,
+    fix: { radio_prc152: { spec: { maxDim: 0.25 }, rot: [0, 0, 0], glow: [0xff8a3c, 0.6], screen: true, hand: [-0.012, 0.075, 0] } },
+  },
+  emitter: {
+    files: ['assets/models/gun_emitter.glb', 'assets/models/emitter.glb', 'assets/models/emitter_device.glb'], spec: SIZES.emitter,
+    // its emissive map only has a few dots: the near-black inset panels/coils glow too (panels)
+    fix: { gun_emitter: { spec: { maxDim: 0.3 }, rot: [0, Math.PI, 0], glow: [0x4fb6ff, 1.8], panels: 26, pose: [-0.07, 0.1, 0], hand: [-0.015, 0.02, -0.03],
+      // soft halos (bbox fractions x, y, z; z 0 = muzzle): barrel tip and the coil cylinder
+      halos: [[0.5, 0.8, 0.02, 0.045, 0.5], [0.5, 0.66, 0.56, 0.075, 0.32]] } },
+  },
+  flashlight: {
+    files: ['assets/models/flashlight.glb'], spec: { maxDim: 0.15 },
+    fix: { flashlight: { rot: [0, Math.PI / 2, 0], glow: [0xffe2b8, 1.2], lens: true } },
+  },
 };
+/** Dim cool fill from the upper left + a soft rim, view-model only (shader patch, no scene light). */
+const FILL = { color: [0.42, 0.48, 0.62], strength: 0.55, rim: 0.22 };
 
 export class ViewModel {
   constructor(camera, loader) {
@@ -26,6 +45,16 @@ export class ViewModel {
       obj.visible = false;
       this.anchor.add(obj);
     }
+    // Left hand: the flashlight, shown while it is switched on.
+    this.left = new THREE.Group();
+    this.left.name = 'viewmodel-left';
+    this.leftRest = new THREE.Vector3(-0.2, -0.205, -0.47);
+    this.left.position.copy(this.leftRest);
+    camera.add(this.left);
+    this.torch = null;
+    this.torchOn = true;
+    this.torchRaise = 1;
+    events.on('flashlight:toggle', ({ on }) => { this.torchOn = on; });
     this.current = null;
     this.raise = 1; // 0 = lowered, 1 = in hand
     this.pending = null;
@@ -41,19 +70,27 @@ export class ViewModel {
       if (!file) return;
       const gltf = await this.loader.tryGLB(file);
       if (!gltf) return;
-      const model = gltf.scene.clone(true);
-      fitToSize(model, def.spec);
+      const fix = def.fix?.[file.split('/').pop().replace('.glb', '')];
+      const model = fix ? prepareItem(gltf, fix, def.spec) : gltf.scene.clone(true);
+      if (!fix) fitToSize(model, def.spec);
       model.traverse((o) => {
         if (o.isMesh) {
           o.castShadow = false;
           o.receiveShadow = false;
         }
       });
+      if (name === 'flashlight') {
+        model.rotation.set(0.1, -0.16, 0.1); // pointing forward, a little in towards the centre
+        this.torch = model;
+        this.left.add(model);
+        return;
+      }
       const old = this.items[name];
       model.visible = old.visible;
       this.anchor.remove(old);
       disposeTree(old);
       this.items[name] = model;
+      if (this.current === name) this.hand = model.userData.hand ?? _zero;
       this.anchor.add(model);
       console.info(`[viewmodel] using ${file}`);
     }));
@@ -77,6 +114,7 @@ export class ViewModel {
   #show(name) {
     for (const [n, obj] of Object.entries(this.items)) obj.visible = n === name;
     this.current = name;
+    this.hand = this.items[name].userData.hand ?? _zero;
   }
 
   /** Recoil / pulse feedback for the emitter. */
@@ -101,14 +139,155 @@ export class ViewModel {
     this.kick += (0 - this.kick) * Math.min(1, dt * 9);
 
     const b = player.bobOffset;
+    const hand = this.hand ?? _zero;
     this.anchor.position.set(
-      this.restPos.x + this.sway.x - b.x * 0.35,
-      this.restPos.y + this.sway.y + b.y * 0.45 - (1 - this.raise) * 0.35 + player.landDip * 0.05,
-      this.restPos.z + this.kick * 0.06,
+      this.restPos.x + hand.x + this.sway.x - b.x * 0.35,
+      this.restPos.y + hand.y + this.sway.y + b.y * 0.45 - (1 - this.raise) * 0.35 + player.landDip * 0.05,
+      this.restPos.z + hand.z + this.kick * 0.06,
     );
     this.anchor.rotation.set(this.kick * 0.25 + this.sway.y * 2, this.sway.x * 2, -b.x * 1.2);
+
+    // flashlight: lowers out of view when switched off, same sway/bob (a touch behind the right hand)
+    this.torchRaise += ((this.torchOn ? 1 : 0) - this.torchRaise) * Math.min(1, dt * 10);
+    this.left.visible = !!this.torch && this.torchRaise > 0.03;
+    this.left.position.set(
+      this.leftRest.x + this.sway.x * 0.8 + b.x * 0.3,
+      this.leftRest.y + this.sway.y * 0.8 + b.y * 0.4 - (1 - this.torchRaise) * 0.3 + player.landDip * 0.05,
+      this.leftRest.z,
+    );
+    this.left.rotation.set(this.sway.y * 1.6, this.sway.x * 1.6, b.x * 1.0);
   }
 }
+
+/**
+ * GLB item -> group whose pose (rotation) is free for the hand / world placement; inside it the
+ * model is turned to front = -Z, scaled to `spec` and centred. Materials get the fill + glow.
+ */
+function prepareItem(gltf, fix, spec) {
+  const inner = mergeGLB(gltf).scene; // one draw per material
+  inner.rotation.set(...(fix.rot ?? [0, 0, 0]));
+  fitToSize(inner, fix.spec ?? spec);
+  const outer = new THREE.Group();
+  outer.add(inner);
+  const mats = new Map();
+  inner.traverse((o) => {
+    if (!o.isMesh) return;
+    if (!mats.has(o.material)) {
+      const m = o.material.clone();
+      for (const t of [m.map, m.normalMap, m.emissiveMap]) if (t) t.anisotropy = 8;
+      if (fix.glow && m.emissive) {
+        // grey emissive map: the tint alone decides the colour (the radio's LCD map is green)
+        if (m.emissiveMap) m.emissiveMap = fix.panels && m.map ? panelMap(m.map, m.emissiveMap, fix.panels) : greyMap(m.emissiveMap);
+        m.emissive.set(fix.glow[0]);
+        m.emissiveIntensity = fix.glow[1];
+      }
+      if (fix.screen) m.userData.screen = true; // ForestScene flickers this one on the car hood
+      addFill(m);
+      mats.set(o.material, m);
+    }
+    o.material = mats.get(o.material);
+  });
+  if (fix.halos) {
+    const box = new THREE.Box3().setFromObject(inner);
+    const c = new THREE.Color(fix.glow[0]);
+    for (const [fx, fy, fz, size, a] of fix.halos) {
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: flareTexture(), color: c, opacity: a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+      }));
+      halo.position.set(
+        THREE.MathUtils.lerp(box.min.x, box.max.x, fx), THREE.MathUtils.lerp(box.min.y, box.max.y, fy), THREE.MathUtils.lerp(box.min.z, box.max.z, fz),
+      );
+      halo.scale.setScalar(size);
+      halo.name = 'vm-halo';
+      outer.add(halo);
+    }
+  }
+  if (fix.lens) {
+    // soft warm flare on the lens (front = -Z after the fix rotation)
+    const box = new THREE.Box3().setFromObject(inner);
+    const flare = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: flareTexture(), color: new THREE.Color(1.0, 0.86, 0.62), transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending, fog: false,
+    }));
+    flare.position.set(0, (box.min.y + box.max.y) / 2, box.min.z - 0.004);
+    flare.scale.setScalar(0.07);
+    outer.add(flare);
+  }
+  outer.rotation.set(...(fix.pose ?? [0.04, -0.12, 0.02]));
+  outer.userData.hand = new THREE.Vector3(...(fix.hand ?? [0, 0, 0]));
+  return outer;
+}
+
+/** Emissive mask: the original map (grey) plus every near-black pixel of the albedo (lum < thr). */
+function panelMap(base, emis, thr) {
+  const w = base.image.width, h = base.image.height;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(base.image, 0, 0, w, h);
+  const b = g.getImageData(0, 0, w, h);
+  g.clearRect(0, 0, w, h);
+  g.drawImage(emis.image, 0, 0, w, h);
+  const e = g.getImageData(0, 0, w, h);
+  const lum = (d, i) => d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+  for (let i = 0; i < b.data.length; i += 4) {
+    const lb = lum(b.data, i);
+    const v = Math.max(lum(e.data, i) * 1.4, lb < thr ? 255 * Math.sqrt(1 - lb / thr) : 0);
+    e.data[i] = e.data[i + 1] = e.data[i + 2] = Math.min(255, v);
+    e.data[i + 3] = 255;
+  }
+  g.putImageData(e, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  for (const k of ['flipY', 'colorSpace', 'channel', 'wrapS', 'wrapT']) t[k] = emis[k];
+  t.anisotropy = 8;
+  return t;
+}
+
+function greyMap(tex) {
+  const img = tex.image;
+  const c = document.createElement('canvas');
+  c.width = img.width;
+  c.height = img.height;
+  const g = c.getContext('2d');
+  g.filter = 'grayscale(1)';
+  g.drawImage(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  for (const k of ['flipY', 'colorSpace', 'channel', 'wrapS', 'wrapT']) t[k] = tex[k];
+  t.anisotropy = 8;
+  return t;
+}
+
+function flareTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.25, 'rgba(255,240,210,0.5)');
+  grd.addColorStop(1, 'rgba(255,220,180,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+/** View-space fake fill light + rim, so the held items read in the dark without a scene light. */
+function addFill(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      {
+        vec3 fd = normalize(vec3(-0.45, 0.65, 0.6));
+        float f = max(dot(normal, fd), 0.0) * 0.75 + 0.25;
+        float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+        vec3 fc = vec3(${FILL.color.join(', ')});
+        reflectedLight.indirectDiffuse += material.diffuseColor * fc * (${FILL.strength.toFixed(2)} * f);
+        reflectedLight.indirectSpecular += fc * rim * ${FILL.rim.toFixed(2)} * (1.0 - material.roughness * 0.6);
+      }`);
+  };
+  mat.customProgramCacheKey = () => 'tlf-vm-fill';
+}
+
+const _zero = new THREE.Vector3();
 
 function fitToSize(model, spec) {
   const box = new THREE.Box3().setFromObject(model);

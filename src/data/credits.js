@@ -6,6 +6,19 @@ export const MODEL_CREDITS = [
   { title: 'Sci-Fi Corridor - Revisited 2019', author: 'mesh-masters', licence: 'CC BY 4.0', use: 'facility corridor' },
   { title: 'Sci-fi lab', author: 'a_wilczek', licence: 'CC BY 4.0', use: 'facility lab' },
   { title: 'SciFi Reactor Core', author: 'iedalton', licence: 'CC BY 4.0', use: 'reactor core' },
+  { title: 'Pine Tree', author: 'evolveduk', licence: 'CC BY 4.0', use: 'forest pines' },
+  { title: 'Spruce', author: 'evolveduk', licence: 'CC BY 4.0', use: 'forest spruces' },
+  { title: 'Conifer (medium-Poly)', author: 'Sereib', licence: 'CC BY 4.0', use: 'forest conifers' },
+  { title: 'Old tree', author: 'evolveduk', licence: 'CC BY 4.0', use: 'dead trees' },
+  { title: 'Mid Poly Dead Pine Tree', author: 'sujirour', licence: 'CC BY 4.0', use: 'dead pines' },
+  { title: 'Dirty Car - Cadillac 75 Sedan 1953', author: 'roh3d', licence: 'CC BY 4.0', use: 'crashed car' },
+  { title: 'Broadcast tower (Game ready)', author: 'PT34', licence: 'CC BY 4.0', use: 'radio tower' },
+  { title: 'Wooden Cabin', author: 'donnichols', licence: 'CC BY 4.0', use: 'cabin' },
+  { title: 'Realistic Cracked Tree Game-Ready prop', author: 'aliosa123', licence: 'CC BY 4.0', use: 'tree stumps' },
+  { title: 'Fallen Spruce Tree', author: 'kj3987', licence: 'CC BY 4.0', use: 'fallen trees' },
+  { title: 'Sci-Fi Style Pneumatic Revolver RX-ZCS', author: 'valterjherson1', licence: 'CC BY 4.0', use: 'signal emitter' },
+  { title: 'PRC 152', author: 'r4m', licence: 'CC BY 4.0', use: 'radio' },
+  { title: '[Horror game] Flashlight [Download Game-ready]', author: 'Wenedi', licence: 'CC BY 4.0', use: 'flashlight' },
 ];
 
 export const TEAM_CREDITS = [

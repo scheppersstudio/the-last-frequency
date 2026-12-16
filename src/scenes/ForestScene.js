@@ -15,7 +15,7 @@ import { buildTerrain, buildRoad } from '../world/forest/terrain.js';
 import { ForestTrees, SHADOW_LAYER } from '../world/forest/trees.js';
 import { placeTrees, sightline } from '../world/forest/scatter.js';
 import { buildVegetation, dropOnTerrain } from '../world/forest/vegetation.js';
-import { commTower, thinFog, bakeColors, buildRoadblock, buildBackpack, buildStumpRadio, buildRoadSign, buildFence } from '../world/forest/props.js';
+import { commTower, thinFog, bakeColors, buildRoadblock, buildBackpack, buildStumpRadio, buildRoadSign, buildFence, trimGround, mergeGLB } from '../world/forest/props.js';
 import { ForestParticles } from '../world/forest/particles.js';
 
 export { pathX };
@@ -33,7 +33,11 @@ const ECHO_POS = new THREE.Vector3(TOWER_X + 2.2, 0, TOWER_Z - 3);
 const CASE_Z = POI.supplyCase.z; // ≈12 s of walking from the car
 const CELLAR_POS = new THREE.Vector3(CABIN_X + 4.1, 0, CABIN_Z + 1.4); // beside the cabin
 const MOON_ELEVATION = THREE.MathUtils.degToRad(19); // drawn moon: low, behind the tower from the spawn
-const FAR_CULL2 = 46 * 46; // small props past 46 m are fully fogged (exp2 0.03 → <3 %): not drawn
+const CAR_SPEC = { length: 5.3 }; // car_cadillac: 1953 sedan
+const CABIN_SPEC = { width: 5 };
+const WINDOW = { x: -0.92, y: 2.1, w: 0.95, h: 1.05 }; // cabin_wood front window (centre from the cabin origin)
+const FAR_CULL2 = 46 * 46;
+const CELL_SPOTS = [new THREE.Vector3(pathX(-37) + 0.5, 0, -37), new THREE.Vector3(pathX(-55) - 0.9, 0, -55)]; // small props past 46 m are fully fogged (exp2 0.03 → <3 %): not drawn
 
 /**
  * Scene 1 — THE DEAD FOREST. A narrow old asphalt road from the crashed car to the cabin and
@@ -94,7 +98,7 @@ export class ForestScene extends BaseScene {
     this.sky = new ForestSky({ moonDir, fogColor: this.env.fogColor });
     this.root.add(this.sky.mesh);
     this.skyEnv = this.sky.bakeEnvironment(this.game.renderer.renderer);
-    this.carMaterials.forEach((m) => Object.assign(m, { envMap: this.skyEnv, envMapIntensity: 0.4 }));
+    this.carMaterials.forEach((m) => Object.assign(m, { envMap: this.skyEnv, envMapIntensity: this.models.carExt ? 0.18 : 0.4 }));
 
     const terrain = buildTerrain(groundMat, this.skyEnv);
     this.root.add(terrain);
@@ -105,6 +109,7 @@ export class ForestScene extends BaseScene {
     this.#buildCabin();
     this.#buildTower();
     this.#buildProps();
+    this.#buildGroundDetail();
     await this.#buildTrees();
     this.#buildRocks();
     this.#buildMarkings();
@@ -117,11 +122,24 @@ export class ForestScene extends BaseScene {
     this.#buildBounds();
   }
 
+  /** Free Sketchfab models first (CREDITS.md), the older Tripo GLBs / procedural props as fallback. */
   async #loadModels() {
     const l = this.game.loader;
-    const names = ['car', 'cabin', 'rock_01', 'rock_02'];
-    const res = await Promise.all(names.map((n) => l.tryGLB(`assets/models/${n}.glb`)));
-    return Object.fromEntries(names.map((n, i) => [n, res[i]]));
+    const pick = async (...files) => {
+      for (const f of files) {
+        const g = await l.tryGLB(`assets/models/${f}.glb`);
+        if (g) return { gltf: g, file: f };
+      }
+      return null;
+    };
+    const [car, cabin, tower, stump, fallen, rock1, rock2] = await Promise.all([
+      pick('car_cadillac', 'car'), pick('cabin_wood', 'cabin'), pick('tower'), pick('stump_01'), pick('fallen_spruce'),
+      pick('rock_01'), pick('rock_02'),
+    ]);
+    return {
+      car: car?.gltf, carExt: car?.file === 'car_cadillac', cabin: cabin?.gltf, cabinExt: cabin?.file === 'cabin_wood',
+      tower: tower?.gltf, stump: stump?.gltf, fallen: fallen?.gltf, rock_01: rock1?.gltf, rock_02: rock2?.gltf,
+    };
   }
 
   /** state: null for a new game, or a checkpoint from getState(). */
@@ -223,10 +241,10 @@ export class ForestScene extends BaseScene {
       this.radioLight.intensity = 2.2 * lamp;
       this.windowGlow.material.color.setRGB(1.7 * lamp, 0.9 * lamp, 0.34 * lamp);
     } else {
-      // Headlight spill on the hood, tinted green while the radio crackles.
+      // Headlight spill on the hood, tinted amber (the radio screen) while it crackles.
       const r = radioOn ? 0.9 * flick : 0;
       this.radioLight.intensity = 0.55 * hl.level + r;
-      this.radioLight.color.copy(_warm).lerp(_green, r / (r + 0.55 * hl.level + 1e-3));
+      this.radioLight.color.copy(_warm).lerp(_screen, r / (r + 0.55 * hl.level + 1e-3));
     }
     this.radioScreen.emissiveIntensity = radioOn ? 0.4 + 2.2 * flick : 0.05;
 
@@ -437,8 +455,10 @@ export class ForestScene extends BaseScene {
       const v = new THREE.Vector3(lx, 0, lz).applyAxisAngle(_up, rot).add(carPos);
       return heightAt(v.x, v.z);
     };
-    const fl = wheel(-0.78, -1.35), fr = wheel(0.78, -1.35), rl = wheel(-0.78, 1.35), rr = wheel(0.78, 1.35);
-    const pitch = Math.atan2((fl + fr - rl - rr) / 2, 2.7) - 0.035;
+    const ext = this.models.carExt;
+    const wb = ext ? 1.65 : 1.35; // half wheelbase
+    const fl = wheel(-0.78, -wb), fr = wheel(0.78, -wb), rl = wheel(-0.78, wb), rr = wheel(0.78, wb);
+    const pitch = Math.atan2((fl + fr - rl - rr) / 2, wb * 2) - 0.035;
     const roll = Math.atan2((fr + rr - fl - rl) / 2, 1.56);
     carPos.y = (fl + fr + rl + rr) / 4 - 0.04;
     const car = new THREE.Group();
@@ -447,13 +467,23 @@ export class ForestScene extends BaseScene {
     this.carMaterials = [];
     let model;
     if (this.models.car) {
-      model = fitGLB(this.models.car, SIZES.car);
-      model.rotation.y = Math.PI / 2; // Tripo car is modelled along X; the scene expects the nose at -Z
+      model = ext ? fitGLB(mergeGLB(this.models.car), CAR_SPEC) : fitGLB(this.models.car, SIZES.car);
+      // Cadillac nose is +Z, the Tripo car is modelled along X; the scene expects the nose at -Z
+      model.rotation.y = ext ? Math.PI : Math.PI / 2;
       model.traverse((o) => {
         if (!o.isMesh) return;
         const m = o.material;
-        m.color?.setRGB(0.13, 0.105, 0.09); // dark, rusted, wet
-        m.roughness = 0.55;
+        if (ext) {
+          // one BLEND material for body + glass: alpha-test instead (no sorting, broken windows)
+          Object.assign(m, { transparent: false, depthWrite: true, alphaTest: 0.45, side: THREE.DoubleSide });
+          // already dirty: darker, a touch rusty; no roughness/metal maps (the chrome read showroom-glossy)
+          m.color?.setRGB(0.42, 0.37, 0.33);
+          Object.assign(m, { roughnessMap: null, metalnessMap: null, roughness: 0.72, metalness: 0.35 });
+          o.castShadow = o.receiveShadow = true;
+        } else {
+          m.color?.setRGB(0.13, 0.105, 0.09); // dark, rusted, wet
+          m.roughness = 0.55;
+        }
         this.carMaterials.push(m);
       });
       car.add(model);
@@ -465,17 +495,27 @@ export class ForestScene extends BaseScene {
     this.root.add(car);
     car.updateMatrixWorld(true);
     const q = new THREE.Quaternion().setFromEuler(car.rotation);
-    this.physics.addBox(car.localToWorld(new THREE.Vector3(0, 0.45, 0)), new THREE.Vector3(1.8, 0.9, 4.5), q);
-    this.physics.addBox(car.localToWorld(new THREE.Vector3(0, 1.2, 0.5)), new THREE.Vector3(1.7, 0.6, 2.2), q);
+    const len = ext ? CAR_SPEC.length : 4.5;
+    // Cadillac: yaw-only colliders, the lower body as two halves whose outer faces lean out ~10°.
+    // The ground slopes into the car beside the spawn; with an upright (or rolled-in) side the wall
+    // and ground met at <90° and the character controller jammed instead of sliding round the nose.
+    const qc = ext ? new THREE.Quaternion().setFromAxisAngle(_up, rot) : q;
+    if (ext) {
+      for (const sx of [-1, 1]) {
+        const qs = qc.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sx * 0.18));
+        this.physics.addBox(car.localToWorld(new THREE.Vector3(sx * 0.42, 0.6, 0)), new THREE.Vector3(0.92, 0.75, len), qs);
+      }
+    } else this.physics.addBox(car.localToWorld(new THREE.Vector3(0, 0.45, 0)), new THREE.Vector3(1.8, 0.9, len), qc);
+    this.physics.addBox(car.localToWorld(new THREE.Vector3(0, 1.2, ext ? 0.3 : 0.5)), new THREE.Vector3(1.7, 0.6, ext ? 2.4 : 2.2), qc);
     // no rim light on the car: the fresnel edge made the crumpled hood read frosted
 
     // Spawn: beside the passenger door, looking at the tower; the radio goes on the hood on that line.
-    const spawn = car.localToWorld(new THREE.Vector3(1.38, 0, -0.1));
+    const spawn = car.localToWorld(ext ? new THREE.Vector3(1.58, 0, -0.9) : new THREE.Vector3(1.38, 0, -0.1));
     spawn.y = heightAt(spawn.x, spawn.z);
     const dir = new THREE.Vector3(TOWER_X - spawn.x, 0, TOWER_Z - spawn.z).normalize();
     const radioLocal = car.worldToLocal(spawn.clone().addScaledVector(dir, 1.75).setY(carPos.y + 2));
     radioLocal.x = THREE.MathUtils.clamp(radioLocal.x, -0.55, 0.55);
-    radioLocal.z = THREE.MathUtils.clamp(radioLocal.z, -2.0, -1.0);
+    radioLocal.z = THREE.MathUtils.clamp(radioLocal.z, ext ? -2.2 : -2.0, ext ? -1.2 : -1.0);
     const rc = new THREE.Raycaster(car.localToWorld(radioLocal.clone().setY(4)), new THREE.Vector3(0, -1, 0));
     const hit = rc.intersectObject(model, true)[0];
     const hood = hit ? car.worldToLocal(hit.point.clone()) : radioLocal.clone().setY(0.95);
@@ -485,10 +525,11 @@ export class ForestScene extends BaseScene {
     radio.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = true;
-      if (o.material.emissive && o.material.emissive.g > 0.5) this.radioScreen = o.material = o.material.clone();
+      if (o.material.userData.screen || (o.material.emissive && o.material.emissive.g > 0.5)) this.radioScreen = o.material = o.material.clone();
     });
     this.radioScreen ??= new THREE.MeshStandardMaterial();
-    radio.position.copy(hood).add(new THREE.Vector3(0, 0.09, 0));
+    if (this.game.viewModel.items.radio.userData.hand) radio.scale.multiplyScalar(1.35); // the PRC-152 reads small on the long hood
+    radio.position.copy(hood).add(new THREE.Vector3(0, this.game.viewModel.items.radio.userData.hand ? 0.13 : 0.09, 0));
     radio.rotation.set(-0.2, 0.9, 0.1);
     car.add(radio);
     bakeColors(radio, (m) => m === this.radioScreen); // one draw + the screen
@@ -500,7 +541,7 @@ export class ForestScene extends BaseScene {
     this.radioPick = this.interactable(pick, { prompt: 'Pick up radio', once: true, distance: 2.4, onInteract: () => this.#takeRadio() });
 
     // Broken front-right headlight (next to the radio): lens, glow, a weak stuttering beam.
-    const hlLocal = new THREE.Vector3(0.62, 0.68, -2.6);
+    const hlLocal = ext ? new THREE.Vector3(0.6, 0.78, -len / 2 - 0.6) : new THREE.Vector3(0.62, 0.68, -2.6);
     const hrc = new THREE.Raycaster(car.localToWorld(hlLocal.clone()), new THREE.Vector3(0, 0, 1).applyQuaternion(q));
     const hHit = hrc.intersectObject(model, true)[0];
     const lensPos = hHit ? car.worldToLocal(hHit.point.clone()).add(new THREE.Vector3(0, 0, -0.03)) : new THREE.Vector3(0.62, 0.68, -2.25);
@@ -524,10 +565,11 @@ export class ForestScene extends BaseScene {
     const radioWorld = radio.getWorldPosition(new THREE.Vector3());
     const dx = radioWorld.x - spawn.x, dz = radioWorld.z - spawn.z;
     this.spawn = { position: spawn, yaw: Math.atan2(-dx, -dz), pitch: -0.12 };
-    this.crashTree = car.localToWorld(new THREE.Vector3(2.5, 0, -3.3));
+    // the tree the car hit: right of the nose, clear of the walk from the spawn round the front
+    this.crashTree = car.localToWorld(ext ? new THREE.Vector3(3.1, 0, -4.1) : new THREE.Vector3(2.5, 0, -3.3));
     this.carPos = carPos;
     this.keepOut = [
-      { x: carPos.x, z: carPos.z, r: 3.2 },
+      { x: carPos.x, z: carPos.z, r: ext ? 3.7 : 3.2 },
       { x: spawn.x, z: spawn.z, r: 1.8 },
       { x: spawn.x + 0.4, z: spawn.z + 2.2, r: 1.6 }, // room to step back
     ];
@@ -538,14 +580,28 @@ export class ForestScene extends BaseScene {
     const y = heightAt(CABIN_X, CABIN_Z);
     if (this.models.cabin) {
       // GLB: solid exterior only, one box collider from its bounds (no interior).
-      const cabin = fitGLB(this.models.cabin, SIZES.cabin);
-      cabin.position.set(CABIN_X, y, CABIN_Z);
-      cabin.traverse((o) => o.isMesh && o.material?.isMeshStandardMaterial && addRim(o.material));
+      const ext = this.models.cabinExt;
+      const cabin = ext ? fitGLB(mergeGLB(this.models.cabin), CABIN_SPEC) : fitGLB(this.models.cabin, SIZES.cabin);
+      cabin.position.set(CABIN_X, y - (ext ? 0.08 : 0), CABIN_Z);
+      cabin.traverse((o) => {
+        if (!o.isMesh || !o.material?.isMeshStandardMaterial) return;
+        if (ext) {
+          o.material.color.setRGB(0.62, 0.58, 0.54); // weathered planks, a little darker at night
+          o.castShadow = o.receiveShadow = true;
+        }
+        addRim(o.material);
+      });
       this.root.add(cabin);
       cabin.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(cabin);
       this.cabinBox = box;
-      this.physics.addBox(box.getCenter(new THREE.Vector3()), box.getSize(new THREE.Vector3()));
+      this.physics.addBox(box.getCenter(new THREE.Vector3()), box.getSize(new THREE.Vector3()).multiplyScalar(ext ? 0.94 : 1));
+      if (ext) {
+        // road-facing window (left of the door): find the wall surface for the warm glow
+        const wx = CABIN_X + WINDOW.x, wy = y + WINDOW.y;
+        const hit = new THREE.Raycaster(new THREE.Vector3(wx, wy, box.max.z + 2), new THREE.Vector3(0, 0, -1)).intersectObject(cabin, true)[0];
+        this.cabinWindow = new THREE.Vector3(wx, wy, (hit?.point.z ?? box.max.z - 0.3) + 0.02);
+      }
     } else {
       const wood = addRim(new THREE.MeshStandardMaterial({ color: 0xa89a8a, roughness: 0.92, metalness: 0 }));
       Object.assign(wood, plankTextures(this.rng, [1.5, 1]), { bumpScale: 1.5 });
@@ -581,6 +637,7 @@ export class ForestScene extends BaseScene {
   }
 
   #buildTower() {
+    if (this.models.tower) return this.#buildTowerGLB();
     const steel = addRim(new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.6, metalness: 0.7 }));
     thinFog(steel, 0.42); // the lattice stays readable against the sky from the car
     const { geometry, lights, beacon } = commTower(TOWER_H);
@@ -609,6 +666,124 @@ export class ForestScene extends BaseScene {
     this.towerLights = towerLightPoints(lights, glowTexture());
     tower.add(this.towerLights);
     void beacon;
+  }
+
+  /**
+   * Broadcast tower GLB (PT34, CC BY 4.0) scaled to TOWER_H: alpha-tested lattice, thin fog so it
+   * reads against the sky from the car, colliders on its four legs, 4 red aviation lights.
+   */
+  #buildTowerGLB() {
+    const tower = fitGLB(this.models.tower, { height: TOWER_H });
+    tower.position.set(TOWER_X, heightAt(TOWER_X, TOWER_Z) - 0.15, TOWER_Z);
+    tower.rotation.y = 0.3;
+    tower.name = 'tower';
+    tower.traverse((o) => {
+      if (!o.isMesh) return;
+      const m = o.material;
+      // low alpha cut: the lattice's mipmapped alpha fades with distance and would vanish at 60 m
+      if (m.transparent) Object.assign(m, { transparent: false, depthWrite: true, alphaTest: 0.2, side: THREE.DoubleSide });
+      m.color.multiplyScalar(0.55);
+      thinFog(m, 0.42);
+      o.castShadow = true;
+      o.receiveShadow = true;
+    });
+    this.root.add(tower);
+    tower.updateMatrixWorld(true);
+    // Leg footprint (tower-local): the half-width of the lattice near the ground and near the top.
+    const inv = tower.matrixWorld.clone().invert();
+    const v = new THREE.Vector3();
+    const half = (y0, y1) => {
+      let h = 0;
+      tower.traverse((o) => {
+        if (!o.isMesh) return;
+        const p = o.geometry.attributes.position;
+        for (let i = 0; i < p.count; i += 3) {
+          v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
+          if (v.y > y0 && v.y < y1) h = Math.max(h, Math.abs(v.x), Math.abs(v.z));
+        }
+      });
+      return h;
+    };
+    const base = half(0.05, 1.2) || 2.5;
+    const top = half(TOWER_H * 0.93, TOWER_H * 0.995) || 1;
+    const legs = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    for (const [x, z] of legs) {
+      const p = new THREE.Vector3(x * (base - 0.2), 1.5, z * (base - 0.2)).applyAxisAngle(_up, 0.3).add(tower.position);
+      this.physics.addCylinder(p, 0.22, 3);
+    }
+    this.keepOut.push({ x: TOWER_X, z: TOWER_Z, r: base * 1.42 + 1.5 }, { x: ECHO_POS.x, z: ECHO_POS.z, r: 2 });
+    const midY = TOWER_H * 0.6, mid = THREE.MathUtils.lerp(base, top, 0.6) + 0.1;
+    const lights = [
+      new THREE.Vector3(top, TOWER_H + 0.15, -top), new THREE.Vector3(-top, TOWER_H + 0.15, top),
+      new THREE.Vector3(-mid, midY, -mid), new THREE.Vector3(mid, midY, mid),
+    ];
+    // (fitGLB wraps the scaled model, so `tower` space is metres)
+    this.towerLights = towerLightPoints(lights, glowTexture());
+    tower.add(this.towerLights);
+  }
+
+  /**
+   * Ground detail from the free models: big broken stumps (stump_01) beside the road and fallen
+   * spruce logs (fallen_spruce, its scanned ground patch trimmed off) just past the corridor walls.
+   * Both are instanced with distance LOD.
+   */
+  #buildGroundDetail() {
+    const rng = mulberry32(2207); // own seed: the shared rng keeps the tree/rock layout stable
+    // story props built later: keep the scatter passes (this one, trees, rocks) off them
+    this.keepOut.push({ x: pathX(CASE_Z) + POI.supplyCase.off, z: CASE_Z, r: 2.4 });
+    for (const c of CELL_SPOTS) this.keepOut.push({ x: c.x, z: c.z, r: 1.2 });
+    const spot = (minD, maxD, r) => {
+      for (let k = 0; k < 30; k++) {
+        const z = PATH_START + 6 - rng() * (PATH_START - DOOR_Z + 10);
+        const side = rng() > 0.5 ? 1 : -1;
+        const x = pathX(z) + side * (minD + rng() * (maxD - minD));
+        const sp = this.spawn.position;
+        if (Math.hypot(x - sp.x, z - sp.z) < 9) continue; // the walk from the car to the road stays clear
+        if (clearingMask(x, z) > 0.2 || !this.#free(x, z, r)) continue;
+        return new THREE.Vector3(x, heightAt(x, z), z);
+      }
+      return null;
+    };
+    const tint = (lod, k) => {
+      const mats = new Set();
+      lod.group.traverse((o) => o.isMesh && [o.material].flat().forEach((m) => mats.add(m)));
+      for (const m of mats) {
+        m.color?.multiplyScalar(k);
+        if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.8);
+      }
+    };
+    if (this.models.stump) {
+      const list = [];
+      for (let i = 0; i < 12; i++) {
+        const p = spot(ROAD_HALF + 1.2, CORRIDOR + 6, 1.2);
+        if (!p) continue;
+        list.push({ position: p.setY(p.y - 0.12), rotY: rng() * 6.28, scale: 0.7 + rng() * 0.6 });
+        this.keepOut.push({ x: p.x, z: p.z, r: 1.3 });
+      }
+      const spec = { height: 1.7 };
+      const lod = new InstancedLOD(trimGround(this.models.stump, -Infinity), list, spec, undefined, 1, 0.3);
+      tint(lod, 0.55);
+      for (const pr of lod.pairs) pr.far.castShadow = false; // far stumps: no shadow-pass draw
+      this.lods.push(lod);
+      this.root.add(lod.group);
+      for (const t of list) {
+        if (roadDist(t.position.x, t.position.z) < CORRIDOR + 1) this.physics.addCylinder(t.position.clone().setY(t.position.y + 0.8), 0.5 * t.scale, 1.6);
+      }
+    }
+    if (this.models.fallen) {
+      const list = [];
+      for (let i = 0; i < 7; i++) {
+        const p = spot(CORRIDOR + 1.2, CORRIDOR + 9, 3.2);
+        if (!p) continue;
+        list.push({ position: p.setY(p.y - 0.06), rotY: rng() * 6.28, scale: 0.85 + rng() * 0.3 });
+        this.keepOut.push({ x: p.x, z: p.z, r: 3.4 });
+      }
+      const lod = new InstancedLOD(trimGround(this.models.fallen, 0.1), list, { length: 6.5 }, undefined, 1, 0.2);
+      tint(lod, 0.6);
+      lod.group.traverse((o) => o.isMesh && (o.castShadow = false)); // low on the ground: not worth a shadow draw
+      this.lods.push(lod);
+      this.root.add(lod.group);
+    }
   }
 
   /** Something to look at every 10–15 m of road. */
@@ -668,7 +843,7 @@ export class ForestScene extends BaseScene {
   }
 
   async #buildTrees() {
-    const trees = new ForestTrees({ renderer: this.game.renderer.renderer, barkMat: this.barkMat });
+    const trees = new ForestTrees({ renderer: this.game.renderer.renderer, barkMat: this.barkMat, loader: this.game.loader });
     await trees.init();
     this.trees = trees;
     this.root.add(trees.group);
@@ -686,7 +861,7 @@ export class ForestScene extends BaseScene {
       blocked: [
         // tower + moon from the car: wide near the car (low crowns), narrower further out
         sightline(s, { x: TOWER_X, z: TOWER_Z }, (t) => Math.max(2.2, 4.2 - t * 0.05), 4),
-        sightline(s, { x: CABIN_X - 0.3, z: CABIN_Z + 2 }, 1.1, 6), // warm cabin window
+        sightline(s, { x: CABIN_X + (this.cabinWindow ? WINDOW.x : -0.3), z: CABIN_Z + 2 }, 1.1, 6), // warm cabin window
       ],
       fixed,
     });
@@ -858,7 +1033,7 @@ export class ForestScene extends BaseScene {
     const zFrom = PATH_START + 14;
     const zTo = CLEARING.zEnd - 2;
     const veg = buildVegetation(this.rng, {
-      barkMat: this.barkMat, free: (x, z, r) => this.#free(x, z, r), zFrom, zTo, corridor: CORRIDOR, stumps: this.fixedStumps,
+      barkMat: this.barkMat, free: (x, z, r) => this.#free(x, z, r), zFrom, zTo, corridor: CORRIDOR, stumps: this.fixedStumps, logs: !this.models.fallen,
     });
     this.root.add(veg.group);
     for (const c of veg.colliders) {
@@ -880,10 +1055,11 @@ export class ForestScene extends BaseScene {
     this.towerGlow.scale.setScalar(13);
     this.root.add(tf.fog, tf.glow);
     // Window on the road-facing wall, left of the door; a soft warm glow that reads from the car.
-    this.windowGlow = buildWindowGlow(1.05, 0.8);
+    this.windowGlow = this.cabinWindow ? buildWindowGlow(WINDOW.w, WINDOW.h) : buildWindowGlow(1.05, 0.8);
     this.windowGlow.material.fog = false;
     const front = this.cabinBox ? this.cabinBox.max.z - 0.32 : DOOR_Z + 0.05;
-    this.windowGlow.position.set(CABIN_X - 0.3, heightAt(CABIN_X, CABIN_Z) + 3.45, front - 0.04);
+    if (this.cabinWindow) this.windowGlow.position.copy(this.cabinWindow);
+    else this.windowGlow.position.set(CABIN_X - 0.3, heightAt(CABIN_X, CABIN_Z) + 3.45, front - 0.04);
     this.root.add(this.windowGlow);
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({
       map: glowTexture(), color: new THREE.Color(1.0, 0.5, 0.18), transparent: true, opacity: 0.55,
@@ -946,6 +1122,7 @@ export class ForestScene extends BaseScene {
     c.materials.forEach(addRim);
     const emitter = this.game.viewModel.items.emitter.clone(true);
     emitter.visible = true;
+    emitter.children.filter((o) => o.name === 'vm-halo').forEach((o) => o.removeFromParent()); // case has its own glow
     emitter.traverse((o) => {
       if (o.isMesh) o.material = o.material.clone();
     });
@@ -979,7 +1156,7 @@ export class ForestScene extends BaseScene {
 
   /** Two blue recharge cells: one past the case, one on the way to the cabin. */
   #buildCells() {
-    const spots = [new THREE.Vector3(pathX(-37) + 0.5, 0, -37), new THREE.Vector3(pathX(-55) - 0.9, 0, -55)];
+    const spots = CELL_SPOTS.map((v) => v.clone());
     const glowTex = glowTexture();
     this.cells = spots.map((p, i) => {
       const mesh = buildRechargeCell();
@@ -1079,7 +1256,7 @@ const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
 const _guide = new THREE.Vector3();
 const _warm = new THREE.Color(0xffe2b0);
-const _green = new THREE.Color(0x9ff5d0);
+const _screen = new THREE.Color(0xffb27a); // PRC-152 screen: amber
 
 function mulberry32(a) {
   return () => {
