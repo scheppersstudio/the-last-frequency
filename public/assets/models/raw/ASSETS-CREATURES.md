@@ -5,6 +5,9 @@ Source image: ChatGPT concept, 16 Dec (`C:\Projects\refs\echo_concept.png`, WebP
 | File | What | Size |
 |---|---|---|
 | echo.glb | Echo: mesh + 78-joint skeleton + 7 clips (Idle, Walk, Run, Attack, Hit, Twitch, Shamble), textures 1024, meshopt | 2.4 MB, ~17.3k tris (raw; `npm run optimize` simplifies towards the 10k character budget) |
+| listener.glb | Listener boss: 78-joint biped + 6 clips (Idle, Walk, Run, Attack, Hit, Roar), textures 1024 | 1.3 MB, 29.7k tris raw -> 9,998 (17 Dec) |
+| brute.glb | Brute: 78-joint biped + 5 clips (Idle, Walk, Run, Attack, Hit), textures 1024 | 1.4 MB, 29.8k tris raw -> 9,978 (17 Dec) |
+| crawler.glb | Crawler: 52-joint quadruped + Walk (bad retarget, unused: gait is procedural), textures 1024 | 0.9 MB, 29.8k tris raw -> 10,000 (17 Dec) |
 
 ## Tripo tasks
 | Step | Task id | Settings |
@@ -27,3 +30,5 @@ Source image: ChatGPT concept, 16 Dec (`C:\Projects\refs\echo_concept.png`, WebP
 3. No zombie/creature presets exist in the biped list (100 presets seen); Shamble was generated from text to cover that.
 
 Credits: not reported by the Tripo MCP; check the Tripo Studio dashboard.
+
+The 17 Dec creatures (listener, brute, crawler) were generated in Tripo Studio by the team; their task ids were not recorded in the repo.

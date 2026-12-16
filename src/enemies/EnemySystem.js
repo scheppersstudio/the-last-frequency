@@ -30,6 +30,7 @@ export class EnemySystem {
   /** spawn('brute', {position, yaw, emerge: {mode: 'ground'}}) */
   spawn(kind, opts) {
     const Cls = ENEMY_KINDS[kind] ?? Echo;
+    Cls.preload?.(this.game.loader); // no-op when cached; the body appears once its GLB is in
     return this.#add(new Cls(this.game, opts));
   }
 

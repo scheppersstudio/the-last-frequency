@@ -78,7 +78,7 @@ export class FacilityScene extends BaseScene {
     this.spawn = { position: new THREE.Vector3(0, STAIR.top, 7), yaw: 0 };
     this.env = {
       fogColor: 0x040508, fogDensity: 0.075, moonIntensity: 0, sky: false,
-      hemiIntensity: 0.6, hemiSky: 0x3c4a62, hemiGround: 0x0d0a0a, exposure: 1.15,
+      hemiIntensity: 0.8, hemiSky: 0x3c4a62, // 13C: 0.6 -> 0.8, the start read almost black on Medium hemiGround: 0x0d0a0a, exposure: 1.15,
     };
     this.surface = 'concrete';
     this.ambience = 'facility_hum';
@@ -668,6 +668,17 @@ export class FacilityScene extends BaseScene {
     this.genFill.decay = 1.4;
     this.anteLight = mk(0, H - 0.3, (ANTE + CORRIDOR_END) / 2, 0xff3a22, 1.8, 7);
     this.anteLight.decay = 1.5;
+    // 13C: a caged work light over the stairs on its own battery, so the first room reads without
+    // the flashlight (cold and dim; it spills down into the start of the corridor)
+    const sz = (STAIR.zTop + STAIR.zBottom) / 2 + 0.6;
+    this.stairLight = mk(0, STAIR.ceil - 0.45, sz, 0xa8bcdc, 22, 14);
+    this.stairLight.decay = 1.0;
+    this.#b([0.9, 0.1, 0.26], [0, STAIR.ceil - 0.06, sz], this.mats.dark, { collider: false });
+    const tube = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.04, 0.06), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 2.1, 2.6) }));
+    tube.position.set(0, STAIR.ceil - 0.14, sz);
+    this.root.add(tube);
+    this.stairTube = tube;
+    for (const x of [-0.3, 0, 0.3]) this.#b([0.015, 0.08, 0.1], [x, STAIR.ceil - 0.15, sz], this.mats.dark, { collider: false }); // cage
     this.corridorDust.setLights([this.lights[0].position, this.lights[1].position, this.anteLight.position], 3.4);
     this.labDust.setLights([this.roomLight.lab], 4);
   }
@@ -1081,6 +1092,8 @@ export class FacilityScene extends BaseScene {
       const bat = 0.85 + 0.15 * Math.sin(t * 0.9) - (Math.sin(t * 29) * Math.sin(t * 3.7) > 0.96 ? 0.5 : 0);
       this.mats.strip.emissiveIntensity = 0.45 * bat;
       this.genFill.intensity = 6 * bat;
+      this.stairLight.intensity = 22 * bat;
+      this.stairTube.material.color.setRGB(1.8 * bat, 2.1 * bat, 2.6 * bat);
       this.genFill.color.setHex(0x86a8ff);
       this.anteLight.intensity = 3 * red;
       this.genLampMat.color.setRGB(2.2 * blink, 0.12, 0.08);

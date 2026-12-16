@@ -152,30 +152,51 @@ export class Boss extends Listener {
   async #buildCrystals() {
     await this.ready;
     if (this.dead) return;
-    const geo = new THREE.OctahedronGeometry(0.16, 0).scale(0.8, 1.5, 0.8); // 13G: smaller, sits on the thin body
-    const hitGeo = new THREE.SphereGeometry(0.3, 8, 6);
+    // 13C: on listener.glb the crystals sit round its chest core, on a mount that follows the spine bone
+    const onCore = !this.crystalParent && !!this.coreMount;
+    const k = onCore ? 1.35 : 1;
+    const geo = new THREE.OctahedronGeometry(0.16 * k, 0).scale(0.8, 1.5, 0.8); // 13G: smaller, sits on the thin body
+    const hitGeo = new THREE.SphereGeometry(0.3 * k, 8, 6);
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-    // GLB body: no torso bone we can trust → mount on the rig at chest height
-    const glb = !this.crystalParent;
-    const parent = this.crystalParent ?? this.rig;
-    this.crystalMesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), MOUNTS.length);
+    // no core mount (GLB without a spine): mount on the rig at chest height
+    const glb = !this.crystalParent && !onCore;
+    const parent = this.crystalParent ?? this.coreMount ?? this.rig;
+    const mounts = onCore ? this.#coreMounts() : MOUNTS;
+    this.crystalMesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), mounts.length);
     this.crystalMesh.frustumCulled = false;
     this.crystalMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     parent.add(this.crystalMesh);
-    for (const [i, [x, y, z, ry]] of MOUNTS.entries()) {
+    for (const [i, [x, y, z, ry, isBack = z < 0]] of mounts.entries()) {
       const pivot = new THREE.Object3D();
       if (glb) pivot.position.set(x * BODY_SCALE, 1.0 * BODY_SCALE + y * BODY_SCALE, z * BODY_SCALE);
       else pivot.position.set(x, y, z);
-      pivot.rotation.set(z > 0 ? 0.5 : -0.5, ry, 0);
+      pivot.rotation.set(isBack ? -0.5 : 0.5, ry, 0);
       const hb = new THREE.Mesh(hitGeo, hitMat);
       hb.userData.enemy = this;
       hb.userData.part = i;
       pivot.add(hb);
       parent.add(pivot);
-      this.crystals.push({ i, hp: CRYSTAL_HP, pivot, hb, flash: 0, spin: i * 1.3, color: new THREE.Color(), back: z < 0 });
+      this.crystals.push({ i, hp: CRYSTAL_HP, pivot, hb, flash: 0, spin: i * 1.3, color: new THREE.Color(), back: isBack });
       this.hitboxes.push(hb);
       this.crystalMesh.setColorAt(i, new THREE.Color(1.2, 3.2, 5.5));
     }
+  }
+
+  /**
+   * Crystal mounts round the GLB chest core, in the core mount's frame (rig-aligned, before the
+   * MODEL_YAW turn): two flanking the core on the chest, one high between the shoulder blades.
+   */
+  #coreMounts() {
+    const yaw = -this.constructor.MODEL_YAW;
+    const f = new THREE.Vector3(0, 0, 1).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
+    const sd = new THREE.Vector3().crossVectors(THREE.Object3D.DEFAULT_UP, f);
+    const cp = this.corePoint;
+    const depth = cp ? cp.point.distanceTo(cp.rear) : 0.8;
+    const at = (side, up, fwd) => sd.clone().multiplyScalar(side).addScaledVector(f, fwd).setY(up);
+    const front = [at(-0.3, 0.18, 0.02), at(0.3, -0.12, 0.02)];
+    // the third sits high between the shoulder blades, sticking up past the shoulders: reachable from the front and the flanks
+    const back = at(0, 0.72, -depth * 0.55);
+    return [...front, back].map((p, i) => [p.x, p.y, p.z, (i === 2 ? Math.PI : 0) + yaw, i === 2]);
   }
 
   // --- hearing + damage ----------------------------------------------------------------

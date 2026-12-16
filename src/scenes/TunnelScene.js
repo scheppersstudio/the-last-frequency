@@ -7,6 +7,7 @@ import { DocumentReader } from '../ui/DocumentReader.js';
 import { mergeStatic } from './forest/props.js';
 import { rng, paperTexture, debrisGeometry } from './facility/dressing.js';
 import { buildCannonModel } from '../player/cannonModel.js';
+import { smokeTex } from '../enemies/Echo.js';
 
 // --- layout (metres): the lift cage at +z, the tunnel runs to -z, the armory opens to the left ---
 const W = 1.85; // half width (collider inner face)
@@ -107,12 +108,16 @@ export class TunnelScene extends BaseScene {
 
   async load() {
     const l = this.game.loader;
-    const [rock, concrete, metal] = await Promise.all([
+    const [rock, concrete, metal, rust] = await Promise.all([
       l.pbrMaterial('tunnel_rock', { color: 0x5a544c, roughness: 0.95 }),
       l.pbrMaterial('facility_wall', { color: 0x4a4d50, roughness: 0.9 }),
       l.pbrMaterial('facility_floor', { color: 0x2a2b2c, roughness: 0.7, metalness: 0.2 }),
+      l.pbrMaterial('metal_rust', { color: 0x7a706a, roughness: 0.75, metalness: 0.7 }),
       Echo.preload(l),
     ]);
+    rust.userData.tileM = 1.4;
+    const rustDark = rust.clone();
+    rustDark.color.setHex(0x4a4440);
     rock.color.setRGB(0.5, 0.5, 0.52); // cooler, less orange under the warm lamps
     const floor = rock.clone();
     floor.color.setRGB(0.36, 0.33, 0.3);
@@ -120,12 +125,15 @@ export class TunnelScene extends BaseScene {
     concrete.color.multiplyScalar(0.7);
     metal.userData.tileM = 1.6;
     this.mats = {
-      rock, floor, concrete, metal,
-      wood: new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.9 }),
+      rock, floor, concrete, metal, rust, rustDark,
+      // 13C: grained, stained timber (two grain directions: posts run along v, cap beams along u)
+      wood: woodMaterial(false, 0xa8866a),
+      woodBeam: woodMaterial(true, 0x9a7656),
       steel: new THREE.MeshStandardMaterial({ color: 0x3d4146, roughness: 0.45, metalness: 0.85 }),
       rail: new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.5, metalness: 0.8 }),
       dark: new THREE.MeshStandardMaterial({ color: 0x141619, roughness: 0.5, metalness: 0.7 }),
-      water: new THREE.MeshStandardMaterial({ color: 0x23272c, roughness: 0.08, metalness: 0.0, transparent: true, opacity: 0.82, polygonOffset: true, polygonOffsetFactor: -2 }),
+      // 13C: wet patches, not holes: soft ragged edge, mostly see-through, sharp lamp reflections
+      water: new THREE.MeshStandardMaterial({ color: 0x2a3036, roughness: 0.04, metalness: 0.35, transparent: true, opacity: 0.6, alphaMap: puddleAlpha(), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
       bulb: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.1, 1.1) }),
       bulbBad: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.1, 1.1) }),
       red: new THREE.MeshStandardMaterial({ color: 0x140303, emissive: 0xff2414, emissiveIntensity: 2 }),
@@ -219,27 +227,35 @@ export class TunnelScene extends BaseScene {
     this.#b([0.05, H, 0.05], [0, 2.7 + H / 2, (z0 + z1) / 2], dark, { collider: false });
   }
 
-  /** Timber frames every 4 m (posts + cap beam + braces), posts collide. */
+  /** Timber frames every 4 m (posts + cap beam + braces, iron straps and bolts), posts collide. */
   #supports() {
-    const { wood } = this.mats;
+    const { wood, woodBeam, rail, rustDark } = this.mats;
+    const r = rng(77);
     for (let z = -2; z > Z1 + 2; z -= 4) {
       const atArmory = z < ARM.door0 + 1 && z > ARM.door1 - 1;
+      const lean = (r() - 0.5) * 0.03; // old timber, not quite plumb
       for (const s of [-1, 1]) {
         if (s < 0 && atArmory) continue;
-        this.#b([0.22, 2.55, 0.22], [s * (W - 0.25), 1.27, z], wood);
+        const w = 0.2 + r() * 0.05;
+        this.#b([w, 2.55, w], [s * (W - 0.25), 1.27, z], wood).rotation.z = lean;
         this.#b([0.12, 0.7, 0.12], [s * (W - 0.55), 2.2, z], wood, { collider: false, rotY: 0 }).rotation.z = s * 0.8;
+        // iron strap round the post head + a foot plate, bolt heads on the strap
+        this.#b([w + 0.03, 0.09, w + 0.03], [s * (W - 0.25), 2.38, z], rustDark, { collider: false });
+        this.#b([w + 0.08, 0.05, w + 0.08], [s * (W - 0.25), 0.03, z], rustDark, { collider: false });
+        for (const y of [2.38, 0.7]) this.#b([0.05, 0.05, 0.03], [s * (W - 0.25), y, z + w / 2 + 0.015], rail, { collider: false });
       }
-      this.#b([2 * W - 0.2, 0.24, 0.26], [0, 2.62, z], wood, { collider: false });
-      this.#b([0.3, 0.3, 0.3], [-(W - 0.25), 0.15, z], this.mats.rail, { collider: false }).rotation.y = 0.7;
+      this.#b([2 * W - 0.2, 0.22 + r() * 0.05, 0.26], [0, 2.62, z], woodBeam, { collider: false }).rotation.z = (r() - 0.5) * 0.025;
+      for (const x of [-0.6, 0.6]) this.#b([0.08, 0.3, 0.3], [x, 2.62, z], rustDark, { collider: false }); // beam clamps
+      this.#b([0.3, 0.3, 0.3], [-(W - 0.25), 0.15, z], rail, { collider: false }).rotation.y = 0.7;
     }
   }
 
   /** Two rails on wooden sleepers, the whole length; a tipped-over mine cart. */
   #rails() {
-    const { rail, wood, dark } = this.mats;
+    const { rail, woodBeam, dark } = this.mats;
     const len = 0.4 - Z1 - 1;
     for (const x of [-0.55, 0.55]) this.#b([0.07, 0.09, len], [x, 0.07, 0.4 - len / 2], rail, { collider: false });
-    for (let z = 0.2; z > Z1 + 1.2; z -= 0.8) this.#b([1.6, 0.06, 0.2], [0, 0.03, z], wood, { collider: false });
+    for (let z = 0.2; z > Z1 + 1.2; z -= 0.8) this.#b([1.6, 0.06, 0.2], [0, 0.03, z], woodBeam, { collider: false });
     // mine cart, nose-down on its side
     const cart = new THREE.Group();
     const b = (s, p, m) => {
@@ -345,29 +361,101 @@ export class TunnelScene extends BaseScene {
     this.interactable(doc, { prompt: 'Read the maintenance log', distance: 2.4, onInteract: () => this.game.openModal(new DocumentReader(this.game, 'doc_06')) });
   }
 
-  /** Blast door into the reactor at the end of the tunnel. */
+  /**
+   * 13C blast door: a thick rusted steel slab with ribs, rivets, hazard bands, a central lock wheel
+   * and two locking bars, in a steel frame bolted into the rock. Status lamp red -> green when the
+   * shaft is clear, a cold seam glows round the slab once it unlocks. Opening: the wheel spins, the
+   * bars retract, the slab grinds up into the roof (dust, shake, the reactor's light spills through).
+   */
   #door() {
-    const { concrete, steel, dark, red, hazard } = this.mats;
+    const { concrete, steel, rust, rustDark, rail } = this.mats;
     const z = DOOR_Z;
     this.#b([0.5, H, 0.5], [-1.5, H / 2, z], concrete);
     this.#b([0.5, H, 0.5], [1.5, H / 2, z], concrete);
     this.#b([3.5, 0.6, 0.5], [0, 2.9, z], concrete, { collider: false });
-    this.#b([2.6, 0.12, 0.08], [0, 2.55, z + 0.27], hazard, { collider: false });
-    this.leaves = [-1, 1].map((s) => {
-      const g = new THREE.Group();
-      const m = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.55, 0.22), dark);
-      m.position.y = 1.275;
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.16, 0.02), hazard);
-      stripe.position.set(0, 1.0, 0.12);
-      g.add(m, stripe);
-      g.position.set(s * 0.65, 0, z);
-      this.root.add(g);
-      return g;
+    // frame: jambs + head + sill, anchor plates on the pillars, bolt heads
+    const fz = z + 0.2;
+    for (const s of [-1, 1]) {
+      this.#b([0.18, 2.7, 0.42], [s * 1.33, 1.35, fz - 0.05], rustDark, { collider: false });
+      for (const y of [0.45, 1.35, 2.25]) {
+        this.#b([0.26, 0.34, 0.04], [s * 1.6, y, z + 0.27], rustDark, { collider: false });
+        for (const [bx, by] of [[-0.08, -0.11], [0.08, -0.11], [-0.08, 0.11], [0.08, 0.11]]) this.#b([0.045, 0.045, 0.04], [s * 1.6 + bx, y + by, z + 0.3], rail, { collider: false });
+      }
+      for (let y = 0.25; y < 2.6; y += 0.32) this.#b([0.05, 0.05, 0.03], [s * 1.33, y, fz + 0.18], rail, { collider: false });
+    }
+    this.#b([2.84, 0.2, 0.42], [0, 2.71, fz - 0.05], rustDark, { collider: false });
+    this.#b([2.84, 0.06, 0.5], [0, 0.03, fz - 0.05], rustDark, { collider: false });
+    for (let x = -1.2; x <= 1.21; x += 0.3) this.#b([0.05, 0.05, 0.03], [x, 2.71, fz + 0.18], rail, { collider: false });
+
+    // the slab (moves): rust steel + ribs + stiffeners + rivets merged, hazard bands, lock wheel, bars
+    const slab = new THREE.Group();
+    slab.position.set(0, 0, z);
+    const part = (size, pos, mat) => this.box(size, pos, mat, { collider: false, cast: false, receive: true, parent: slab });
+    part([2.48, 2.58, 0.34], [0, 1.29, 0], rust);
+    for (const y of [0.62, 1.29, 1.96]) part([2.48, 0.12, 0.08], [0, y, 0.2], rust);
+    for (const x of [-1.16, 1.16]) part([0.12, 2.58, 0.08], [x, 1.29, 0.2], rust);
+    part([0.9, 0.9, 0.05], [0, 1.29, 0.19], rustDark); // wheel backing plate
+    const rivet = new THREE.SphereGeometry(0.022, 6, 4).scale(1, 1, 0.55);
+    const rivets = [];
+    for (const y of [0.62, 1.29, 1.96]) for (let x = -1.05; x <= 1.06; x += 0.21) if (Math.abs(x) > 0.5 || y !== 1.29) rivets.push(rivet.clone().translate(x, y + 0.035, 0.245));
+    for (const x of [-1.16, 1.16]) for (let y = 0.15; y < 2.5; y += 0.22) rivets.push(rivet.clone().translate(x, y, 0.245));
+    const rv = new THREE.Mesh(mergeGeometries(rivets), rust);
+    slab.add(rv);
+    const hz = new THREE.MeshStandardMaterial({ map: hazardTexture(), roughness: 0.75, metalness: 0.3 });
+    for (const y of [0.17, 2.42]) {
+      const band = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.26), hz);
+      band.position.set(0, y, 0.172);
+      slab.add(band);
+    }
+    mergeStatic(slab);
+    this.root.add(slab);
+    this.slab = slab;
+    // lock wheel (spins open)
+    const wheel = new THREE.Group();
+    wheel.position.set(0, 1.29, z + 0.3);
+    const wheelGeo = [new THREE.TorusGeometry(0.3, 0.035, 8, 28), new THREE.CylinderGeometry(0.08, 0.08, 0.1, 12).rotateX(Math.PI / 2)];
+    for (let i = 0; i < 4; i++) wheelGeo.push(new THREE.BoxGeometry(0.6, 0.035, 0.035).rotateZ((i * Math.PI) / 4));
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      wheelGeo.push(new THREE.SphereGeometry(0.03, 6, 4).translate(Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0.02)); // grip knobs
+    }
+    wheel.add(new THREE.Mesh(mergeGeometries(wheelGeo.map((g) => g.index ? g.toNonIndexed() : g)), steel));
+    this.root.add(wheel);
+    this.wheel = wheel;
+    // locking bars: from the hub into the jambs
+    this.bars = [-1, 1].map((s) => {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.1, 0.07), steel);
+      bar.position.set(s * 0.78, 1.29, z + 0.26);
+      this.root.add(bar);
+      return bar;
     });
+    // seam: glows round the slab once it unlocks
+    this.seamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 0.9, 1.6), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const seam = mergeGeometries([
+      new THREE.BoxGeometry(2.56, 0.025, 0.02).translate(0, 2.595, 0), new THREE.BoxGeometry(2.56, 0.025, 0.02).translate(0, 0.07, 0),
+      new THREE.BoxGeometry(0.025, 2.55, 0.02).translate(-1.255, 1.33, 0), new THREE.BoxGeometry(0.025, 2.55, 0.02).translate(1.255, 1.33, 0),
+    ]);
+    const seamMesh = new THREE.Mesh(seam, this.seamMat);
+    seamMesh.position.set(0, 0, z + 0.18);
+    this.root.add(seamMesh);
+    // the reactor's light behind the door, seen once the slab lifts
+    this.spill = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.0, 1.8), fog: false }));
+    this.spill.position.set(0, 1.3, z - 0.3);
+    this.spill.visible = false;
+    this.root.add(this.spill);
+
     this.doorCollider = this.physics.addBox(new THREE.Vector3(0, 1.3, z), new THREE.Vector3(2.6, 2.6, 0.3));
-    this.doorLamp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), red);
-    this.doorLamp.position.set(0, 3.05, z + 0.3);
+    // status lamp in a caged housing above the door: red until the shaft is clear, then green
+    this.#b([0.3, 0.2, 0.16], [0, 3.05, z + 0.3], rustDark, { collider: false });
+    this.doorLampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.25, 0.12) });
+    this.doorLamp = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), this.doorLampMat);
+    this.doorLamp.position.set(0, 3.05, z + 0.42);
     this.root.add(this.doorLamp);
+    this.doorHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex(), color: new THREE.Color(1, 0.1, 0.05), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 }));
+    this.doorHalo.scale.setScalar(0.7);
+    this.doorHalo.raycast = () => {}; // footstep/interaction rays skip it (Sprite.raycast needs a camera)
+    this.doorHalo.position.copy(this.doorLamp.position);
+    this.root.add(this.doorHalo);
     const panel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.4, 0.08), steel);
     panel.position.set(1.25, 1.3, z + 0.3);
     this.root.add(panel);
@@ -377,6 +465,35 @@ export class TunnelScene extends BaseScene {
     this.root.add(btn);
     this.doorEntry = this.interactable(panel, { prompt: 'Open the reactor door', distance: 2.6, onInteract: () => this.#useDoor() });
     this.doorPos = new THREE.Vector3(0, 1.2, z);
+    void rail;
+  }
+
+  /** Opening sequence (seconds since use): wheel spins, bars retract, slab grinds up into the roof. */
+  #animateDoor(dt) {
+    const t = (this.doorT += dt);
+    const ease = (x) => { x = THREE.MathUtils.clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+    const z = DOOR_Z;
+    this.wheel.rotation.z = -ease(t / 0.7) * Math.PI * 1.5;
+    const b = ease((t - 0.4) / 0.4);
+    for (const [i, bar] of this.bars.entries()) bar.position.x = (i ? 1 : -1) * (0.78 - 0.55 * b);
+    const k = ease((t - 0.85) / 1.5);
+    this.slab.position.y = 2.7 * k;
+    this.wheel.position.y = 1.29 + 2.7 * k;
+    for (const bar of this.bars) bar.position.y = 1.29 + 2.7 * k;
+    this.spill.visible = k > 0;
+    this.seamMat.opacity = t < 0.85 ? 0.5 + ease(t / 0.85) * 1.5 : Math.max(0, 2 - k * 4);
+    if (k > 0 && !this.dustDone) {
+      this.dustDone = true;
+      const g = this.game;
+      g.shake(0.3);
+      g.audio.staticBurst(1.2, 0.25, 260);
+      for (let x = -1.1; x <= 1.1; x += 0.55) g.combatFx?.dirt(_v.set(x, 0.1, z + 0.35), { count: 6, speed: 1.6, spread: 0.5, size: 0.04 });
+      for (let x = -1.1; x <= 1.1; x += 0.73) g.combatFx?.dirt(_v.set(x, 2.6, z + 0.35), { count: 4, speed: 0.8, spread: 0.4, size: 0.03 });
+    }
+    if (this.doorCollider && k > 0.6) {
+      this.physics.world.removeCollider(this.doorCollider, false);
+      this.doorCollider = null;
+    }
   }
 
   /** Puddles, rubble, loose rock, pickups. */
@@ -389,7 +506,9 @@ export class TunnelScene extends BaseScene {
       g.translate(x, 0.045, z);
       puddles.push(g);
     }
-    this.root.add(new THREE.Mesh(mergeGeometries(puddles), this.mats.water));
+    const water = new THREE.Mesh(mergeGeometries(puddles), this.mats.water);
+    water.renderOrder = 1;
+    this.root.add(water);
     const debris = new THREE.Mesh(debrisGeometry([
       { x: -1.4, z: -7, n: 10, spread: 0.5 }, { x: 1.4, z: -16, n: 12, spread: 0.6, slab: true }, { x: -1.3, z: -31, n: 9, spread: 0.5 },
       { x: 1.3, z: -40, n: 14, spread: 0.7 }, { x: -1.4, z: -48, n: 10, spread: 0.5, slab: true }, { x: 1.3, z: -56, n: 8, spread: 0.4 },
@@ -476,6 +595,8 @@ export class TunnelScene extends BaseScene {
   #ambushCleared(silent = false) {
     this.cleared = true;
     this.panelLamp.color.setRGB(0.2, 2.6, 0.6);
+    this.doorLampMat?.color.setRGB(0.25, 3, 0.7);
+    this.doorHalo?.material.color.setRGB(0.1, 1, 0.3);
     if (silent) return;
     const g = this.game;
     g.mark('tunnel_clear');
@@ -495,7 +616,7 @@ export class TunnelScene extends BaseScene {
     g.mark('reactor_door');
     g.objectives.complete('the-deep');
     g.audio.staticBurst(0.5, 0.15, 500);
-    this.#after(1.6, () => g.scenes.load('reactor'));
+    this.#after(2.4, () => g.scenes.load('reactor'));
   }
 
   #guidePoint() {
@@ -550,17 +671,12 @@ export class TunnelScene extends BaseScene {
     this.mats.bulbBad.color.setRGB(bad ? 0.2 : 3.2, bad ? 0.14 : 2.1, bad ? 0.07 : 1.1);
     this.armLight.intensity = 4 * (Math.sin(t * 17) * Math.sin(t * 3.3) > 0.92 ? 0.2 : 1);
     if (this.cannonProp.visible) this.cannonProp.userData.setCharge(0.08 + Math.max(0, Math.sin(t * 2.4)) * 0.12);
-    this.doorLamp.material.emissiveIntensity = this.cleared ? 0.3 : 1.2 + Math.sin(t * 5) * 0.8;
-    if (this.doorT !== undefined) {
-      this.doorT = Math.min(1, this.doorT + dt / 1.4);
-      const k = this.doorT * this.doorT * (3 - 2 * this.doorT);
-      this.leaves[0].position.x = -0.65 - 1.2 * k;
-      this.leaves[1].position.x = 0.65 + 1.2 * k;
-      if (this.doorCollider && k > 0.6) {
-        this.physics.world.removeCollider(this.doorCollider, false);
-        this.doorCollider = null;
-      }
-    }
+    // status lamp: slow red pulse while locked down, steady green once clear; seam breathes when unlocked
+    const pulse = this.cleared ? 1 : 0.55 + Math.sin(t * 5) * 0.45;
+    this.doorHalo.material.opacity = 0.6 * pulse;
+    if (!this.cleared) this.doorLampMat.color.setRGB(3 * pulse, 0.25 * pulse, 0.12 * pulse);
+    if (this.doorT !== undefined) this.#animateDoor(dt);
+    else this.seamMat.opacity = this.cleared ? 0.35 + Math.sin(t * 2.2) * 0.15 : 0;
     void _v;
   }
 
@@ -592,4 +708,108 @@ function signTexture(text) {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+/** Timber: grain streaks, knots, a water stain rising from the foot. horizontal: grain along u. */
+function woodMaterial(horizontal, tint) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 512;
+  const g = c.getContext('2d');
+  const r = rng(horizontal ? 5 : 9);
+  g.fillStyle = '#6e5238';
+  g.fillRect(0, 0, 128, 512);
+  for (let i = 0; i < 90; i++) {
+    const x = r() * 128;
+    const w = 0.6 + r() * 2.4;
+    const l = 30 + r() * 60;
+    g.strokeStyle = `rgba(${r() < 0.5 ? '40,26,16' : '150,118,84'},${0.15 + r() * 0.35})`;
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(x, 0);
+    for (let y = 0; y <= 512; y += 32) g.lineTo(x + Math.sin(y / l + i) * 3, y);
+    g.stroke();
+  }
+  for (let i = 0; i < 5; i++) { // knots
+    const x = 15 + r() * 98;
+    const y = r() * 512;
+    for (let k = 4; k > 0; k--) {
+      g.fillStyle = `rgba(45,28,16,${0.25 + (4 - k) * 0.12})`;
+      g.beginPath();
+      g.ellipse(x, y, k * 2.2, k * 5, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  const stain = g.createLinearGradient(0, 512, 0, 300); // damp from the floor (v = 0 at the bottom)
+  stain.addColorStop(0, 'rgba(20,16,12,0.65)');
+  stain.addColorStop(1, 'rgba(20,16,12,0)');
+  g.fillStyle = stain;
+  g.fillRect(0, 300, 128, 212);
+  for (let i = 0; i < 40; i++) { // grime blotches
+    g.fillStyle = `rgba(25,20,15,${r() * 0.2})`;
+    g.fillRect(r() * 128, r() * 512, 4 + r() * 18, 6 + r() * 40);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  if (horizontal) {
+    tex.center.set(0.5, 0.5);
+    tex.rotation = Math.PI / 2;
+  }
+  // faint bounce light so the grain still reads on faces turned away from the lamps
+  const m = new THREE.MeshStandardMaterial({ map: tex, color: tint, roughness: 0.88, emissive: 0x3a2818, emissiveMap: tex, emissiveIntensity: 0.55 });
+  m.userData.tileM = horizontal ? 1.6 : 2.6;
+  return m;
+}
+
+/** Yellow/black diagonal hazard stripes, worn at the edges. */
+function hazardTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 32;
+  const g = c.getContext('2d');
+  g.fillStyle = '#1a1712';
+  g.fillRect(0, 0, 256, 32);
+  g.fillStyle = '#b8901c';
+  for (let x = -32; x < 288; x += 32) {
+    g.beginPath();
+    g.moveTo(x, 32);
+    g.lineTo(x + 16, 32);
+    g.lineTo(x + 32, 0);
+    g.lineTo(x + 16, 0);
+    g.fill();
+  }
+  const r = rng(13);
+  for (let i = 0; i < 120; i++) { // chipped paint
+    g.fillStyle = `rgba(60,40,28,${0.3 + r() * 0.5})`;
+    g.fillRect(r() * 256, r() * 32, 1 + r() * 4, 1 + r() * 3);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** Ragged puddle shape: soft blotchy alpha so the edge never reads as a hole. */
+function puddleAlpha() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, 128, 128);
+  const r = rng(21);
+  for (let i = 0; i < 26; i++) {
+    const a = r() * Math.PI * 2;
+    const d = r() * 30;
+    const x = 64 + Math.cos(a) * d;
+    const y = 64 + Math.sin(a) * d;
+    const rad = 14 + r() * 22;
+    const grd = g.createRadialGradient(x, y, 0, x, y, rad);
+    grd.addColorStop(0, 'rgba(255,255,255,0.5)');
+    grd.addColorStop(0.7, 'rgba(255,255,255,0.25)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 128, 128);
+  }
+  return new THREE.CanvasTexture(c);
 }

@@ -557,3 +557,20 @@
   - CONTINUE: MAIN MENU from pause or SIGNAL LOST keeps the last checkpoint, and CONTINUE restores it. Returning after an ending clears it.
 - **Performance:** the first version ran at 32 FPS in the menu (in-game ~38 on this machine). Blend modes, an animated 200% grain layer and a full-screen sky mask cost ~10 FPS. The fix: normal blending, no grain, the mask only while a ripple runs, smaller fog layers, and the waveform at 30 Hz without shadowBlur. Result: **42–45 FPS** at Medium (High is capped to Medium while the menu is up).
 - **Tests:** build, test:smoke and test:opening pass. A ?smoke flow check passed: SIGNAL LOST → MAIN MENU → NEW GAME (4.5 s) and → CONTINUE (6.4 s), with no console errors. test:death fails at "waiting for echo encounter", the same as on unmodified main (it never reaches the menu). `npm run menu` saves reports/12M-menu-*.png.
+
+## 2026-12-17 · 13C Tunnel door, new creatures, character graphics
+- **Goal:** replace the cheap Deep end door and props; wire the new Tripo Listener, Brute and Crawler; give every enemy one shared "signal creature" look; make the facility start readable on Medium.
+- **Built:**
+  - Tunnel (`TunnelScene.js`): a blast door made of a rusted steel slab (metal_rust) with ribs, rivets and hazard bands, a lock wheel and two locking bars. Its frame is bolted to anchor plates on the rock. The status lamp goes red → green, and a cold seam glows once the door unlocks. To open, the wheel spins, the bars retract and the slab grinds up into the roof (dust, shake, reactor light spills through); the reactor loads at 2.4 s. The timber supports have a canvas grain texture (knots, damp stain, two grain directions) with straps and clamps. The puddles were dark discs; they are now soft-edged wet patches.
+  - Pickups: the white med canister is now an energy cell (steel caps and tie rods, glass sleeve, glowing core). It spins slowly and has a soft glow ring on the floor; the ammo cell gets a ring too.
+  - Creatures: `npm run optimize` takes listener/brute/crawler from about 30k to 10k triangles each (brute/crawler added to the character target). Brute is 2.2 m and Crawler 1.8 m long. The boss Listener is 4 m, and its weak-point crystals sit round the chest core on the spine bone. `EnemySystem.spawn` preloads a type's GLB.
+  - Look (`look.js`, `glitchMaterial`): metalness off, cooled skin, wet roughness variation, fine normal grain, a cold fresnel rim on the vertex normal and veins whose pulse speeds up while the creature hunts. Eyes have a colour per type. Hits flash and RGB-split; death is the existing static dissolve. Brute: red-orange core and veins. Crawler: green. Listener: blue core, crystals and veins. The Sleeper is dusty grey with dark eyes and ignites when it wakes.
+  - Facility start: a caged cold work light over the stairs; hemisphere fill raised from 0.6 to 0.8.
+- **Problems → fixes:**
+  - The Echo looked near-black. Textures survive optimization unchanged (WebP 1024, same channel means), but the shader multiplied a dark texture (~0.08 linear) by a forced `0x4a5260`, and the Brute's tint was 0.42 on top. Both were replaced by the look table.
+  - Vein noise covered the whole body because the positions are quantized; object space is now normalised per mesh.
+  - Tripo's quadruped Walk retarget folds the Crawler in half, so the gait (idle 0.15×, run 1.8×), the lunge and the flinch are procedural on its limb bones.
+  - The core and crystals landed about 11 m off. At setup the skinned vertex positions were stale: `updateWorldMatrix` skips SkinnedMesh's `bindMatrixInverse` refresh, and bone matrices update only at render. Setup now calls `updateMatrixWorld(true)` and `skeleton.update()` before measuring.
+  - Footstep rays crashed on the new sprites (`Sprite.raycast` needs a camera); the sprites are now non-raycastable.
+- **Tools:** Claude Code; Tripo Studio models (team); `scripts/creature-look.mjs` takes a close-up of each creature.
+- **Tests:** see reports/13C-graphics.md. test:death fails at "echo encounter" on clean HEAD too: the forest objective is now `first-echo-weapon` and the test expects `first-echo` (forest/Sun's area, not changed here).

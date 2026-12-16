@@ -34,6 +34,8 @@ const TUNNEL = [
   ['door', [0, -55], [0, 1.4, -63], null],
 ];
 const ONLY = process.env.ONLY; const VIEWS0 = sceneName === 'reactor' ? REACTOR : sceneName === 'tunnel' ? TUNNEL : sceneName === 'facility' ? [
+  ['start', [0, 7], [0, 2.6, -8], null],
+  ['stairfoot', [0, 1.2], [0, 1.3, -12], null],
   ['corridor', [0, -1.0], [0, 1.4, -20], null],
   ['generator', [-3.2, -9.6], [-7.5, 0.9, -15.5], null],
   ['junction', [0, -10.4], [-3, 1.2, -13.5], LIT],

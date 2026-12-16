@@ -5,6 +5,7 @@ import { RAPIER } from '../core/Physics.js';
 import { events } from '../core/EventBus.js';
 import { assets } from '../core/assets.js';
 import { SIZES, normalizeObject } from '../core/normalize.js';
+import { LOOKS, eyeMaterial, isEyeMaterial, frontPoint, nearestBone, alignedMount, glowTexture } from './look.js';
 
 export const ECHO_CFG = {
   radius: 0.3,
@@ -40,8 +41,8 @@ const CLIP_PATTERNS = {
 };
 /** Clips shorter than this (single-frame exports) are only used as held poses. */
 const MIN_CLIP = 0.2;
-/** Glowing white eye material (HDR colour -> bloom). Shared; never disposed. */
-const EYE_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 7, 8), fog: false });
+/** Creature GLBs preloaded with the Echo (encounters mix them in any scene). */
+const VARIANT_GLBS = ['assets/models/brute.glb', 'assets/models/crawler.glb'];
 const EYE_GEO = new THREE.SphereGeometry(1, 8, 6);
 
 const _to = new THREE.Vector3();
@@ -84,13 +85,20 @@ export class Echo extends Enemy {
   static TINT = 1;
   /** Body pose: scale.y squash and forward lean (radians) of the rig (the Crawler runs low). */
   static HUNCH = { squash: 1, lean: 0 };
+  /** Shared creature look (look.js LOOKS key). */
+  static LOOK = 'echo';
+  /** Chest band (fractions of height from the bottom) for the core accent. */
+  static CORE_BAND = [0.66, 0.72];
 
-  /** Loads the GLB once if it exists (call from the scene's load()). */
+  /** Loads the GLB once if it exists (call from the scene's load()). The Echo also loads its variants'. */
   static preload(loader) {
-    const path = this.GLB;
-    if (!assets.has(path)) return Promise.resolve(null);
-    if (!glbCache.has(path)) glbCache.set(path, loader.tryGLB(path));
-    return glbCache.get(path);
+    const load = (path) => {
+      if (!assets.has(path)) return Promise.resolve(null);
+      if (!glbCache.has(path)) glbCache.set(path, loader.tryGLB(path));
+      return glbCache.get(path);
+    };
+    if (this === Echo) VARIANT_GLBS.forEach(load);
+    return load(this.GLB);
   }
 
   /**
@@ -167,7 +175,7 @@ export class Echo extends Enemy {
     const path = this.constructor.GLB;
     const gltf = glbCache.has(path) ? await glbCache.get(path) : null;
     if (this.dead) return;
-    if (gltf) this.#setupModel(gltf);
+    if (gltf) this.setupModel(gltf);
     else {
       const body = this.buildFallback();
       this.parts = body.parts;
@@ -204,24 +212,34 @@ export class Echo extends Enemy {
     }
   }
 
-  #setupModel(gltf) {
+  setupModel(gltf) {
     fixClipUnits(gltf);
     const model = cloneSkinned(gltf.scene);
+    this.model = model;
     this.glitch = [];
+    this.look = LOOKS[this.constructor.LOOK] ?? LOOKS.echo;
     model.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = true;
       o.receiveShadow = false;
       o.frustumCulled = false; // skinned bounds are unreliable
-      o.material = glitchMaterial(o.material);
-      this.#tint(o.material);
+      o.material = glitchMaterial(o.material, this.look);
+      // quantized GLB positions: normalise object space to ~2 units over the mesh's longest side
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      const size = o.geometry.boundingBox.getSize(_a);
+      o.material.userData.glitch.uObjScale.value = 2 / Math.max(size.x, size.y, size.z, 1e-6);
       this.glitch.push(o.material.userData.glitch);
       this.meshes = [...(this.meshes ?? []), o];
     });
     this.visual = normalizeObject(model, this.constructor.SIZE);
-    if (this.constructor.EYES) this.#addEyes(model);
-    this.visual.rotation.y = this.constructor.MODEL_YAW;
     this.rig.add(this.visual);
+    // world matrices from the root down: the enemy may not have been rendered yet (stale matrixWorld)
+    this.object.updateWorldMatrix(true, false);
+    this.object.updateMatrixWorld(true); // (SkinnedMesh refreshes bindMatrixInverse only here)
+    for (const m of this.meshes ?? []) m.skeleton?.update(); // bone matrices are only refreshed at render time
+    if (this.constructor.EYES) this.#addEyes(model);
+    if (this.look.core) this.#addCore(model);
+    this.visual.rotation.y = this.constructor.MODEL_YAW;
 
     this.mixer = new THREE.AnimationMixer(model);
     this.clips = {};
@@ -233,56 +251,63 @@ export class Echo extends Enemy {
     this.#playClip(this.state);
   }
 
+  /** Model forward in world space (bind pose, before the MODEL_YAW turn). */
+  modelForward() {
+    return new THREE.Vector3(0, 0, 1).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -this.constructor.MODEL_YAW).applyQuaternion(this.rig.getWorldQuaternion(new THREE.Quaternion()));
+  }
+
   /**
-   * Two small HDR spheres on the head bone, so the eyes glow over the texture. Placed once per
-   * GLB from the bind-pose mesh: the front-most vertices of the eye band just below the crown.
+   * Two small HDR spheres on the head bone (nearest bone for rigs without one), so the eyes glow
+   * over the texture. Placed from the bind-pose mesh: the front-most vertices of the eye band.
    */
   #addEyes(model) {
-    model.updateMatrixWorld(true);
-    let head = null;
-    model.traverse((o) => { if (!head && o.isBone && /^head$/i.test(o.name)) head = o; });
-    model.traverse((o) => { if (!head && o.isBone && /head/i.test(o.name)) head = o; });
     const mesh = this.meshes?.[0];
-    if (!head || !mesh) return;
-    const H = this.cfg.height;
-    // model forward in visual space before the MODEL_YAW turn
-    const fwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -this.constructor.MODEL_YAW);
+    if (!mesh) return;
+    const fwd = this.modelForward();
     const side = new THREE.Vector3().crossVectors(THREE.Object3D.DEFAULT_UP, fwd);
-    const pos = mesh.geometry.attributes.position;
-    let top = -Infinity;
-    const pts = [];
-    for (let i = 0; i < pos.count; i += 1) {
-      mesh.getVertexPosition(i, _a).applyMatrix4(mesh.matrixWorld);
-      top = Math.max(top, _a.y);
-      pts.push(_a.x, _a.y, _a.z);
-    }
-    const lo = top - H * this.constructor.EYE_BAND[1];
-    const hi = top - H * this.constructor.EYE_BAND[0];
-    let front = -Infinity;
-    const c = new THREE.Vector3();
-    let n = 0;
-    for (let i = 0; i < pts.length; i += 3) {
-      if (pts[i + 1] < lo || pts[i + 1] > hi) continue;
-      _a.set(pts[i], pts[i + 1], pts[i + 2]);
-      front = Math.max(front, _a.dot(fwd));
-      c.add(_a);
-      n++;
-    }
-    if (!n) return;
-    c.divideScalar(n); // centre of the head band
-    const r = 0.017 * (H / 1.9);
-    const spread = 0.032 * (H / 1.9);
+    const [lo, hi] = this.constructor.EYE_BAND;
+    const fp = frontPoint(mesh, fwd, lo, hi, true);
+    if (!fp) return;
+    const head = nearestBone(model, fp.point, /^head$/i) ?? nearestBone(model, fp.point);
+    if (!head) return;
+    const H = this.cfg.height;
+    const r = 0.017 * (H / 1.9) * (this.constructor.EYE_SCALE ?? 1);
+    const spread = (this.constructor.EYE_SPREAD ?? 0.032) * (H / 1.9);
     this.eyes = [];
-    head.getWorldScale(_b);
+    const mount = alignedMount(head, this.rig, fp.point.clone().addScaledVector(fwd, -r * 0.5));
     for (const k of [-1, 1]) {
-      const w = c.clone().addScaledVector(fwd, front - c.dot(fwd) - r * 0.5).addScaledVector(side, k * spread);
-      w.y = (lo + hi) / 2;
-      const eye = new THREE.Mesh(EYE_GEO, EYE_MAT);
-      eye.position.copy(head.worldToLocal(w));
-      eye.scale.set(r / _b.x, (r * 0.6) / _b.y, r / _b.z);
-      head.add(eye);
+      const eye = new THREE.Mesh(EYE_GEO, eyeMaterial(this.constructor.LOOK));
+      eye.position.copy(side).multiplyScalar(k * spread).applyQuaternion(mount.getWorldQuaternion(new THREE.Quaternion()).invert());
+      eye.position.divide(mount.getWorldScale(new THREE.Vector3()));
+      eye.scale.set(r, r * 0.6, r).divide(mount.getWorldScale(new THREE.Vector3()));
+      mount.add(eye);
       this.eyes.push(eye);
     }
+  }
+
+  /** Glowing chest core (Brute red-orange, Listener blue): HDR bead + soft additive halo on the spine. */
+  #addCore(model) {
+    const mesh = this.meshes?.[0];
+    if (!mesh) return;
+    const fwd = this.modelForward();
+    const fp = frontPoint(mesh, fwd, ...this.constructor.CORE_BAND, false);
+    if (!fp) return;
+    const bone = nearestBone(model, fp.point, /spine/i) ?? nearestBone(model, fp.point);
+    const mount = alignedMount(bone, this.rig, fp.point);
+    const s = this.look.coreSize * (this.cfg.height / 1.9);
+    const ws = mount.getWorldScale(new THREE.Vector3()).x;
+    const col = new THREE.Color(...this.look.core);
+    const bead = new THREE.Mesh(EYE_GEO, new THREE.MeshBasicMaterial({ color: col, fog: false }));
+    bead.scale.setScalar((s * 0.45) / ws);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTexture(), color: col.clone().multiplyScalar(0.35), blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    }));
+    halo.scale.setScalar((s * 4) / ws);
+    halo.raycast = () => {}; // never a ray target (Sprite.raycast needs a camera)
+    mount.add(bead, halo);
+    this.core = { bead, halo, color: col, mount };
+    this.coreMount = mount;
+    this.corePoint = fp;
   }
 
   #playClip(state) {
@@ -298,6 +323,10 @@ export class Echo extends Enemy {
     const entry = this.clips[key];
     const action = entry.action;
     const once = key === 'attack' || key === 'hit' || key === 'twitch' || key === 'roar';
+    if (!once && key === this.currentKey) {
+      action.timeScale = this.clipSpeed(key, state, entry); // same loop, new pace (Crawler: Walk for every state)
+      return;
+    }
     action.reset();
     action.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
     action.clampWhenFinished = once;
@@ -603,13 +632,27 @@ export class Echo extends Enemy {
     }
     this.mixer.update(dt);
     const t = (this.glitchTime = (this.glitchTime ?? 0) + dt);
-    const glitch = Math.max(this.hitFlash, this.state === 'stunned' ? 0.8 : 0, this.lit ? 0.35 : 0);
+    const glitch = Math.max(this.hitFlash, this.state === 'stunned' ? 0.8 : 0, this.lit ? 0.15 : 0);
     const dissolve = this.state === 'dissolve' ? Math.min(1, this.stateTime / this.cfg.dissolveTime) : 0;
+    // veins pulse slowly, faster while it hunts; flare on hits; fade as it dissolves
+    const hunting = this.state === 'chase' || this.state === 'attack' || this.state === 'detect' || this.state === 'charge' || this.state === 'windup';
+    const L = this.look;
+    const rate = hunting ? L.pulse[1] : L.pulse[0];
+    this.veinPhase = (this.veinPhase ?? Math.random() * 6) + dt * rate;
+    const pulse = 0.55 + 0.45 * Math.sin(this.veinPhase);
+    this.veinLevel = this.veinOverride ?? (L.veinBase * (hunting ? 1.35 : 1));
+    const vein = this.veinLevel * pulse * (1 - dissolve) + this.hitFlash * 0.8;
     for (const u of this.glitch) {
       u.uTime.value = t;
       u.uHit.value = this.hitFlash;
       u.uGlitch.value = glitch;
       u.uDissolve.value = dissolve;
+      u.uVein.value = vein;
+    }
+    if (this.core) {
+      const k = (0.75 + 0.25 * pulse) * (1 - dissolve) * (Math.random() < 0.03 ? 0.4 : 1) + this.hitFlash;
+      this.core.bead.material.color.copy(this.core.color).multiplyScalar(k);
+      this.core.halo.material.opacity = k;
     }
     if (this.eyes) for (const e of this.eyes) e.visible = dissolve < 0.45 && !(this.state === 'stunned' && Math.random() < 0.3);
   }
@@ -681,7 +724,7 @@ export class Echo extends Enemy {
     this.object.removeFromParent();
     this.mixer?.stopAllAction();
     this.object.traverse((o) => {
-      if (o.material === EYE_MAT) return;
+      if (isEyeMaterial(o.material)) return;
       if (!this.mixer) o.geometry?.dispose();
       // GLB path: geometry/textures are shared with the cached GLB; only the cloned material is ours.
       if (o.material) [o.material].flat().forEach((m) => m.dispose());
@@ -726,39 +769,73 @@ const GLSL_NOISE = /* glsl */ `
   }`;
 
 /**
- * Clones a lit GLB material and layers the Echo look on top of its textures: glitch bands
- * that shear the skinned mesh, signal scan lines, static speckle, a cold smoky fresnel edge,
- * hit flash and the noise dissolve (with a bright static edge).
+ * Clones a lit GLB material and layers the shared signal-creature look (LOOKS in look.js) on its
+ * Tripo textures: cooled skin colour, metalness off (no env map: metal reads black), wet roughness
+ * variation and fine normal grain, a cold blue fresnel rim (silhouettes read in the dark), emissive
+ * veins that pulse (uVein), glitch bands that shear the skinned mesh, an RGB split + white-blue
+ * flash on hits and the noise dissolve into static (bright edge).
  */
-export function glitchMaterial(src) {
+export function glitchMaterial(src, look = LOOKS.echo) {
   const m = src.clone();
-  m.color?.set(0x4a5260); // darken + cool the pale Tripo skin: a figure made of shadow and static
-  m.roughness = Math.max(m.roughness ?? 1, 0.8);
-  const u = { uTime: { value: 0 }, uGlitch: { value: 0 }, uDissolve: { value: 0 }, uHit: { value: 0 } };
+  m.color?.set(look.skin);
+  m.metalness = 0;
+  m.metalnessMap = null;
+  m.roughness = look.rough;
+  const u = {
+    uTime: { value: 0 }, uGlitch: { value: 0 }, uDissolve: { value: 0 }, uHit: { value: 0 },
+    uVein: { value: look.veinBase }, uVeinColor: { value: new THREE.Color(...look.vein) },
+    uRimColor: { value: new THREE.Color(...look.rim) }, uDust: { value: look.dusty ? 1 : 0 },
+    uObjScale: { value: 1 },
+  };
   m.userData.glitch = u;
-  m.customProgramCacheKey = () => 'echo-glitch';
+  m.customProgramCacheKey = () => 'echo-glitch-13c';
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uGlitch; varying vec3 vGlW;')
+      .replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uGlitch; uniform float uObjScale; varying vec3 vGlW; varying vec3 vObj;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position * uObjScale;')
       .replace('#include <skinning_vertex>', /* glsl */ `#include <skinning_vertex>
         {
           float band = step(0.9, fract(sin(floor(transformed.y * 7.0) * 91.7 + floor(uTime * 8.0) * 13.1) * 4375.5));
-          transformed.x += band * (0.012 + uGlitch * 0.1) * sin(uTime * 60.0 + transformed.y * 20.0);
-          transformed.z += band * (0.008 + uGlitch * 0.07) * cos(uTime * 47.0);
+          transformed.x += band * (0.006 + uGlitch * 0.1) * sin(uTime * 60.0 + transformed.y * 20.0);
+          transformed.z += band * (0.004 + uGlitch * 0.07) * cos(uTime * 47.0);
         }
         vGlW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform float uTime; uniform float uGlitch; uniform float uDissolve; uniform float uHit; varying vec3 vGlW;\n${GLSL_NOISE}`)
+      .replace('#include <common>', `#include <common>
+        uniform float uTime; uniform float uGlitch; uniform float uDissolve; uniform float uHit;
+        uniform float uVein; uniform vec3 uVeinColor; uniform vec3 uRimColor; uniform float uDust;
+        varying vec3 vGlW; varying vec3 vObj;\n${GLSL_NOISE}`)
+      .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        float wet = n3(vObj * 9.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb * (0.75 + 0.5 * wet), vec3(dot(diffuseColor.rgb, vec3(0.33))) * 1.25, uDust * 0.75);`)
+      .replace('#include <roughnessmap_fragment>', /* glsl */ `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor * mix(0.7 + 0.6 * wet, 1.3, uDust), 0.38, 1.0);`)
+      .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
+        {
+          vec3 q = vObj * 22.0;
+          vec3 g = vec3(n3(q) - 0.5, n3(q + 17.3) - 0.5, n3(q + 31.7) - 0.5);
+          normal = normalize(normal + g * 0.1 * (1.0 - uDust * 0.5));
+        }`)
+      .replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
+        {
+          float frE = pow(1.0 - saturate(abs(dot(normalize(vNormal), normalize(vViewPosition)))), 4.0); // vertex normal: no normal-map sparkle
+          totalEmissiveRadiance += uRimColor * frE * (1.0 - uDust * 0.7);
+          float v1 = 1.0 - abs(n3(vObj * 5.0 + 3.1) * 2.0 - 1.0);
+          float v2 = 1.0 - abs(n3(vObj * 11.0 + 7.7) * 2.0 - 1.0);
+          float vein = smoothstep(0.955, 0.995, v1) + 0.5 * smoothstep(0.97, 0.997, v2) * step(0.55, n3(vObj * 3.0));
+          float flow = 0.7 + 0.3 * sin(vObj.y * 18.0 - uTime * 3.0);
+          totalEmissiveRadiance += uVeinColor * vein * uVein * flow;
+        }`)
       .replace('#include <opaque_fragment>', /* glsl */ `
         float dn = n3(vGlW * 7.0 + uTime * 0.3);
         if (dn < uDissolve) discard;
         float st = h3(vec3(floor(gl_FragCoord.xy / 2.0), floor(uTime * 24.0)));
-        float frE = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.0);
-        outgoingLight *= 0.72 + 0.28 * step(0.35, fract(vGlW.y * 38.0 - uTime * 2.5));
-        outgoingLight += vec3(0.05, 0.07, 0.11) * frE * (0.6 + 0.4 * n3(vGlW * 5.0 + vec3(0.0, uTime * 1.6, 0.0)));
-        outgoingLight += vec3(0.12, 0.16, 0.24) * step(0.93 - uGlitch * 0.25, st) * (0.25 + frE + uGlitch);
-        outgoingLight += vec3(0.7, 0.95, 1.5) * uHit * (0.4 + st);
+        outgoingLight *= 0.86 + 0.14 * step(0.35, fract(vGlW.y * 38.0 - uTime * 2.5));
+        outgoingLight += vec3(0.1, 0.14, 0.22) * step(0.985 - uGlitch * 0.3, st) * (0.15 + uGlitch);
+        float split = step(0.5, fract(gl_FragCoord.y / 6.0 + floor(uTime * 30.0) * 0.37));
+        outgoingLight *= mix(vec3(1.0), mix(vec3(1.7, 0.5, 0.6), vec3(0.4, 1.2, 1.8), split), min(1.0, uGlitch * 0.8));
+        outgoingLight += vec3(0.7, 0.95, 1.5) * uHit * (0.5 + st);
         outgoingLight += vec3(0.8, 1.1, 1.8) * (1.0 - smoothstep(uDissolve, uDissolve + 0.1, dn)) * step(0.001, uDissolve) * 2.0;
         #include <opaque_fragment>`);
   };

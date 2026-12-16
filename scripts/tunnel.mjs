@@ -82,6 +82,8 @@ try {
   await aimAt(...nav.panel);
   await page.screenshot({ path: shot('09-door') });
   await use('Open the reactor door', nav.panel);
+  await page.waitForTimeout(1700);
+  await page.screenshot({ path: shot('13C-after-door-open') }); // slab mid-lift: dust, seam, reactor light
   await until(() => window.__game.scenes.currentKey === 'reactor' && !window.__game.transitioning, 'reactor scene', 20_000);
 
   const s = await state();

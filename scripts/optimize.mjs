@@ -52,7 +52,7 @@ const TARGETS = [
   [/^tree_dead/i, 5000],
   [/^rock/i, 2000],
   [/^cabin/i, 8000],
-  [/^(echo|listener|lost|mara|character|elias)/i, 10000],
+  [/^(echo|listener|brute|crawler|lost|mara|character|elias)/i, 10000],
   [/^(facility|reactor|prop)/i, 4000],
   [/^(access_card|warning_sign)/i, 600],
   [/^(cable_bundle|pipes|server_rack|containment_tube|lab_table|terminal)/i, 2500],

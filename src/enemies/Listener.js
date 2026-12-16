@@ -46,7 +46,9 @@ export class Listener extends Echo {
   static CFG = CFG;
   static KIND = 'listener';
   static EYES = false; // it has none
-  static MODEL_YAW = 0;
+  static LOOK = 'listener';
+  static CORE_BAND = [0.64, 0.7];
+  static MODEL_YAW = -Math.PI / 2; // GLB only (Tripo faces +X); the procedural body ignores it
   static STATE_CLIPS = {
     idle: ['idle'], patrol: ['walk'], detect: ['roar', 'idle'], chase: ['run', 'walk'], search: ['idle'],
     attack: ['attack'], stunned: ['hit', 'idle'], dissolve: ['hit', 'idle'],

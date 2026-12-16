@@ -22,8 +22,9 @@ export class Pickups {
     this.time = 0;
     this.kinds = {};
     for (const [type, parts] of Object.entries({ health: buildHealth(), ammo: buildAmmo() })) {
-      this.kinds[type] = parts.map(({ geometry, material }) => {
+      this.kinds[type] = parts.map(({ geometry, material, ground = false }) => {
         const im = new THREE.InstancedMesh(geometry, material, CAP);
+        im.userData.ground = ground; // glow ring: stays on the floor, no spin
         im.count = 0;
         im.visible = false;
         im.frustumCulled = false;
@@ -59,10 +60,14 @@ export class Pickups {
     for (const [type, meshes] of Object.entries(this.kinds)) {
       const items = this.list.filter((p) => p.type === type);
       for (const im of meshes) {
+        const ground = im.userData.ground;
         items.forEach((p, i) => {
-          _q.setFromAxisAngle(_up, p.obj.rotation.y);
+          _q.setFromAxisAngle(_up, ground ? 0 : p.obj.rotation.y);
           _s.setScalar(p.obj.visible ? 1 : 0);
-          im.setMatrixAt(i, _m.compose(p.obj.position, _q, _s));
+          if (ground) _s.multiplyScalar(0.92 + Math.sin(this.time * 2.2 + p.phase) * 0.08); // breathes with the bob
+          _v.copy(p.obj.position);
+          if (ground) _v.y = p.base + 0.03;
+          im.setMatrixAt(i, _m.compose(_v, _q, _s));
         });
         im.count = items.length;
         im.visible = items.some((p) => p.obj.visible);
@@ -83,8 +88,8 @@ export class Pickups {
         }
         continue;
       }
-      p.obj.rotation.y = this.time * 1.4 + p.phase;
-      p.obj.position.y = p.base + 0.35 + Math.sin(this.time * 2.2 + p.phase) * 0.06;
+      p.obj.rotation.y = this.time * 0.9 + p.phase; // slow spin
+      p.obj.position.y = p.base + 0.38 + Math.sin(this.time * 2.2 + p.phase) * 0.05;
       if (!live) continue;
       _v.copy(p.obj.position).setY(pp.y + 0.35);
       if (_v.distanceTo(pp) > 1.25 || Math.abs(p.base - pp.y) > 1.6) continue;
@@ -116,23 +121,51 @@ export class Pickups {
   }
 }
 
-/** White canister with a glowing cross band (no red: it reads as a medkit by shape). */
+/**
+ * Med cell (13C): an energy cell, not a white tin. Brushed-steel end caps with collars and three
+ * tie rods, a clear glass sleeve, a glowing green core with a bright filament, and a soft glow ring
+ * on the floor. 4 instanced draws while any is out.
+ */
 function buildHealth() {
-  const body = new THREE.CylinderGeometry(0.11, 0.11, 0.34, 12);
-  const caps = new THREE.CylinderGeometry(0.125, 0.125, 0.05, 12);
-  const cap2 = caps.clone().translate(0, 0.17, 0);
-  caps.translate(0, -0.17, 0);
-  const shell = mergeSimple([body, caps, cap2]);
-  const band = mergeSimple([
-    new THREE.BoxGeometry(0.235, 0.06, 0.02).translate(0, 0, 0.11),
-    new THREE.BoxGeometry(0.06, 0.18, 0.02).translate(0, 0, 0.115),
-    new THREE.BoxGeometry(0.235, 0.06, 0.02).translate(0, 0, -0.11),
-    new THREE.BoxGeometry(0.06, 0.18, 0.02).translate(0, 0, -0.115),
+  const caps = [];
+  for (const sy of [-1, 1]) {
+    caps.push(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 16).translate(0, sy * 0.155, 0));
+    caps.push(new THREE.CylinderGeometry(0.075, 0.09, 0.025, 16).translate(0, sy * 0.19, 0)); // collar
+    caps.push(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 8).translate(0, sy * 0.215, 0)); // terminal
+  }
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    caps.push(new THREE.CylinderGeometry(0.008, 0.008, 0.27, 5).translate(Math.cos(a) * 0.088, 0, Math.sin(a) * 0.088));
+  }
+  const glass = new THREE.CylinderGeometry(0.078, 0.078, 0.26, 18, 1, true);
+  const core = mergeSimple([
+    new THREE.CylinderGeometry(0.03, 0.03, 0.24, 10),
+    new THREE.CylinderGeometry(0.05, 0.05, 0.012, 12).translate(0, 0.06, 0),
+    new THREE.CylinderGeometry(0.05, 0.05, 0.012, 12).translate(0, -0.06, 0),
   ]);
+  const ring = new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2);
   return [
-    { geometry: shell, material: new THREE.MeshStandardMaterial({ color: 0xd8dde2, roughness: 0.45, metalness: 0.3 }) },
-    { geometry: band, material: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 2.6, 1.2) }) },
+    { geometry: mergeSimple(caps), material: new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.32, metalness: 0.9, emissive: 0x1a2a20, emissiveIntensity: 0.6 }) },
+    { geometry: core, material: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 3.0, 1.3) }) },
+    { geometry: glass, material: new THREE.MeshStandardMaterial({ color: 0x9fe8c0, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.28, emissive: 0x2a7a4a, emissiveIntensity: 0.5, depthWrite: false, side: THREE.DoubleSide }) },
+    { geometry: ring, ground: true, material: glowRing(new THREE.Color(0.25, 1.0, 0.5)) },
   ];
+}
+
+/** Soft additive glow disc on the floor under a pickup. */
+function glowRing(color) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, 'rgba(255,255,255,0.9)');
+  grd.addColorStop(0.35, 'rgba(255,255,255,0.35)');
+  grd.addColorStop(0.62, 'rgba(255,255,255,0.5)'); // faint ring at the edge of the pool
+  grd.addColorStop(0.75, 'rgba(255,255,255,0.08)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 });
 }
 
 /** Resonance Cannon cell: dark casing, bright amber-white core. */
@@ -149,6 +182,7 @@ function buildAmmo() {
   return [
     { geometry: casing, material: new THREE.MeshStandardMaterial({ color: 0x23272c, roughness: 0.5, metalness: 0.8 }) },
     { geometry: core, material: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.2, 0.9) }) },
+    { geometry: new THREE.PlaneGeometry(0.8, 0.8).rotateX(-Math.PI / 2), ground: true, material: glowRing(new THREE.Color(1.0, 0.7, 0.3)) },
   ];
 }
 
