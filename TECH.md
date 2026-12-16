@@ -5,7 +5,8 @@
 - JavaScript (ES2022 modules), runs in the browser only
 - HTML + CSS for the UI overlay
 - No game engine. Rendering, physics and audio come from the libraries below.
-- Browser Web Audio API (built in, no library) synthesises the radio crackle, scanner beeps and static.
+- Browser Web Audio API (built in, no library) synthesises the radio crackle, scanner beeps and static, and applies the radio voice effect (band-pass + light distortion + static bed) to voice lines.
+- Audio files (mp3) are AI-generated with ElevenLabs by `npm run gen:audio` (`scripts/gen-audio.mjs`, reads `ELEVENLABS_API_KEY` from `.env.local`, skips existing files). `src/audio/AudioManager.js` (Howler) plays them: music crossfades per scene/state, per-scene ambience, 3D positional enemy sounds, footsteps by surface, heartbeat, master/music/SFX/voice sliders.
 
 ## Runtime libraries
 
@@ -39,7 +40,7 @@ transcoder (Apache-2.0), meshoptimizer decoder (MIT).
 | --- | --- |
 | Claude Code via Amazon Bedrock (Claude Opus 5.5, Claude Sonnet 5.5) | Code, docs, debugging. Session logs are in `ai-logs/` |
 | Tripo | 3D models (GLB), optimised with `npm run optimize` before use |
-| ElevenLabs | Voice lines and sound effects |
+| ElevenLabs (TTS Eleven v4 / v4 Turbo, Sound Effects v3, Music v2) | All voice lines, sound effects, ambience and music (`public/assets/audio`). Prompts in `src/audio/` |
 | ChatGPT | Concept images only. No ChatGPT output ships in the game |
 
 ## Services

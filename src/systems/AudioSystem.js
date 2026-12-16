@@ -17,8 +17,9 @@ export class AudioSystem {
     this.footsteps = new Map(); // surface -> [Howl]
     this.ambience = null;
     this.ambienceName = null;
+    this.mixSfx = 1; // SFX slider (set by AudioManager)
 
-    for (const path of assets.find('assets/audio', /^footstep[_-]/i)) {
+    for (const path of assets.find('assets/audio', /^(?:sfx\/)?footstep[_-]/i)) {
       const m = path.match(/footstep[_-]([a-z]+)/i);
       const surface = m ? m[1].toLowerCase() : 'dirt';
       if (!this.footsteps.has(surface)) this.footsteps.set(surface, []);
@@ -44,9 +45,10 @@ export class AudioSystem {
     events.on('game:resume', () => this.ambience && !this.ambience.playing() && this.ambience.play());
   }
 
-  #get(name, opts = {}) {
+  /** Howl for 'name' (assets/audio/{sfx,amb,music}/name.ext, or a sub-path such as 'vo/id'); null if there is no file. */
+  get(name, opts = {}) {
     if (this.sounds.has(name)) return this.sounds.get(name);
-    const file = assets.find('assets/audio', new RegExp(`^${name}${AUDIO_EXT.source}`, 'i'))[0];
+    const file = assets.find('assets/audio', new RegExp(`^(?:(?:sfx|amb|music)/)?${name}${AUDIO_EXT.source}`, 'i'))[0];
     const howl = file ? new Howl({ src: [assets.url(file)], ...opts }) : null;
     this.sounds.set(name, howl);
     return howl;
@@ -54,14 +56,14 @@ export class AudioSystem {
 
   /** Voice-over clip (e.g. 'vo/f_mara_01') or null if the file does not exist. */
   voice(name) {
-    return this.#get(name);
+    return this.get(name);
   }
 
   play(name, { volume = 1, rate = 1 } = {}) {
-    const h = this.#get(name);
+    const h = this.get(name);
     if (!h) return null;
     const id = h.play();
-    h.volume(volume, id);
+    h.volume(volume * this.mixSfx, id);
     h.rate(rate, id);
     return id;
   }
@@ -71,7 +73,7 @@ export class AudioSystem {
     if (!set?.length) return;
     const h = set[(Math.random() * set.length) | 0];
     const id = h.play();
-    h.volume(crouch ? 0.12 : (sprint ? 0.55 : 0.4) + extra * 0.3, id);
+    h.volume((crouch ? 0.12 : (sprint ? 0.55 : 0.4) + extra * 0.3) * this.mixSfx, id);
     h.rate(0.92 + Math.random() * 0.16, id);
   }
 
@@ -84,7 +86,7 @@ export class AudioSystem {
       setTimeout(() => old.stop(), 1300);
     }
     this.ambienceName = name;
-    this.ambience = name ? this.#get(name, { loop: true, volume: 0 }) : null;
+    this.ambience = name ? this.get(name, { loop: true, volume: 0 }) : null;
     if (this.ambience) {
       this.ambience.play();
       this.ambienceVolume = volume;
@@ -94,6 +96,11 @@ export class AudioSystem {
 
   // --- Procedural radio sounds (Web Audio, no files needed) -------------------------
   // The AudioContext is created lazily on first use, which always follows a key press.
+
+  /** The shared Web Audio context (created on demand after a user gesture). */
+  context() {
+    return this.#ctx();
+  }
 
   #ctx() {
     if (!this.ctx) {
@@ -119,7 +126,7 @@ export class AudioSystem {
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     }
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-    this.out.gain.value = Howler.volume();
+    this.out.gain.value = Howler.volume() * this.mixSfx;
     return this.ctx;
   }
 
@@ -300,5 +307,6 @@ export class AudioSystem {
 
   setMasterVolume(v) {
     Howler.volume(v);
+    if (this.out) this.out.gain.value = v * this.mixSfx;
   }
 }

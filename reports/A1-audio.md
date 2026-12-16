@@ -1,0 +1,10 @@
+# A1: audio (ElevenLabs) + AudioManager
+
+**Generated:** 132 mp3 in `public/assets/audio/{vo,sfx,amb,music}`, 7.7 MB in `dist` (limit ~30). 35 voice lines (20 story/ad-hoc + 15 new Elias `st_*` lines), 80 SFX, 5 ambience loops, 10 music tracks. Re-run `npm run gen:audio` after adding lines (existing files are skipped).
+**Voices:** MARA Karla, ELIAS Miles Reed, UNKNOWN Tony Smyles, THE LOST Blondie. Full Eleven v4 for 8 key lines, v4 Turbo for the rest. Transcription confirmed the delivery tags are not read aloud.
+**Credits:** spent 7,179; used 7,267 / 131,000 (includes a few transcription checks); remaining 123,733.
+**AudioManager (Howler):** music crossfades (menu, explore per scene, combat, reactor finale, boss, endings), per-scene ambience, 3D positional enemy sounds, footsteps by surface, heartbeat under 35 % HP, hurt/death stings, pickups/doors/power/elevator/nodes/core from `mark` events, radio voice effect in code, interference rising near enemies (kept procedural), master/music/SFX/voice sliders, subtitle timing from the clip length.
+**Self-talk:** `SelfTalk.js` plays each Elias line once, only when Mara is not speaking. `st_tunnel` and `st_boss` wait for `tunnel:enter` / `boss:intro`.
+**For the teammate (events to emit):** `boss:start|end|intro|roar|slam|shockwave|weakpoint|stagger|death`, `cannon:equip|fire|vent`, `cannon:charge {state:'start'|'update'|'stop', level}`, `enemy:emerge {position}`, `tube:crack|shatter`, `sleeper:wake`, `tunnel:rockfall|creak|enter`. Enemy kinds `brute`, `crawler`, `boss` (`enemy.kind`) pick their sounds automatically.
+**Tests:** build, test:smoke, test:opening pass (radio line at 3 s). `scripts/audio/audio-check.mjs`: music, ambience, radio clip decode OK.
+**Notes:** the new key has no `voices_write` (library voices used directly, fine). The old key is still preset in the shell environment; the script ignores it. The explore music is quiet on purpose (0.23 volume); tune `BASE` in AudioManager.js by ear. Not listened to by a human yet: please check the voices and mix.

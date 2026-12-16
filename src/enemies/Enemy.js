@@ -1,3 +1,5 @@
+import { events } from '../core/EventBus.js';
+
 /**
  * Base class for enemies: a tiny state machine (state + time in state).
  * Subclasses implement fixedUpdate(dt) (AI + movement, 60 Hz), update(dt) (visuals),
@@ -16,5 +18,6 @@ export class Enemy {
     this.state = state;
     this.stateTime = 0;
     this.onStateChange?.(state, prev);
+    events.emit('enemy:state', { enemy: this, state, prev });
   }
 }

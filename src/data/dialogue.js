@@ -27,6 +27,25 @@ export const DIALOGUE = {
   r_mara_08: { speaker: 'MARA', radio: false, text: 'If you stabilise it, the world hears itself again — but I stay inside. If you free us... something else wakes up.' },
   endA_mara: { speaker: 'MARA', radio: true, clear: true, text: 'You did it, Dad. I can hear the world again.' },
   endB_mara: { speaker: 'MARA', radio: false, text: 'You gave us back our voices. Now let the world speak.' },
+  // Elias self-talk (triggered by src/systems/SelfTalk.js; st_tunnel / st_boss wait for the planned events)
+  st_wake: { speaker: 'ELIAS', radio: false, text: 'My head... the car. What happened out here?' },
+  st_radio_wait: { speaker: 'ELIAS', radio: false, text: "Pick it up, Elias. Just pick up the radio." },
+  st_scanner: { speaker: 'ELIAS', radio: false, text: 'Numbers painted on the trees. Someone wanted me to find these.' },
+  st_echo: { speaker: 'ELIAS', radio: false, text: 'That was a person once. I saw a face in the static.' },
+  st_hatch: { speaker: 'ELIAS', radio: false, text: "A cellar hatch under the cabin. Of course the way is down." },
+  st_facility: { speaker: 'ELIAS', radio: false, text: 'Emergency lights. Whoever worked here left in a hurry.' },
+  st_kessler_1: { speaker: 'ELIAS', radio: false, text: 'It answers when we listen. Kessler, what did you wake up?' },
+  st_kessler_2: { speaker: 'ELIAS', radio: false, text: 'Volunteers: none. Then who are all these people in the tubes?' },
+  st_lost: { speaker: 'ELIAS', radio: false, text: "They aren't monsters. They're people, trapped in the signal." },
+  st_listener: { speaker: 'ELIAS', radio: false, text: "It can't see. It only listens. Stay low, stay quiet." },
+  st_lift: { speaker: 'ELIAS', radio: false, text: "Down again. Hold on, Mara. I'm almost there." },
+  st_reactor: { speaker: 'ELIAS', radio: false, text: 'Three nodes. Three numbers. I remember every one.' },
+  st_tunnel: { speaker: 'ELIAS', radio: false, text: 'Old mine shafts. They dug straight down to it.' },
+  st_boss: { speaker: 'ELIAS', radio: false, text: "So that's what has been listening to us all this time." },
+  st_choice: { speaker: 'ELIAS', radio: false, text: "Whatever I choose, there's no taking it back. Forgive me, Mara." },
+  // ad-hoc lines that used to be hard-coded
+  f_elias_pack: { speaker: 'ELIAS', radio: false, text: "Strap torn clean through. Whoever carried this didn’t stop to pick it up." },
+  ui_elias_gameover: { speaker: 'ELIAS', radio: false, text: '...Mara...' },
 };
 
 /** Returns the line with its id, or throws for typos (caught early in dev). */

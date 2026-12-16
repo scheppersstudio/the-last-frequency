@@ -19,7 +19,7 @@ export class EpilogueScene extends BaseScene {
       hemiIntensity: 0.75, hemiSky: 0xd8c0b0, hemiGround: 0x2a2620, sky: false, hdri: false, exposure: 1.15,
     };
     this.surface = 'dirt';
-    this.ambience = null;
+    this.ambience = 'epilogue_dawn';
     this.radioOn = true;
     this.crackleT = 0;
   }

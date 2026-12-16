@@ -399,6 +399,7 @@ export class Echo extends Enemy {
           if (dist < C.attackRange + 0.4) {
             g.health.damage(C.attackDamage, this);
             this.onStrike?.();
+            events.emit('enemy:strike', { enemy: this });
           }
         }
         if (this.stateTime >= C.attackCooldown) {

@@ -293,3 +293,16 @@
   | cabin | 76 → 70 | 127k → 190k | 60 → 56 |
 
   Triangle counts include the shadow pass. build, `test:smoke` (87 draws, no console errors) and `test:opening` pass.
+
+## 2026-12-16: A1 audio (ElevenLabs voices, SFX, ambience, music + AudioManager)
+- **Goal:** replace the procedural-only sound with real audio: 35 voice lines, SFX, ambience, music, all wired through the events bus.
+- **Built:**
+  - `scripts/gen-audio.mjs` (`npm run gen:audio`) generates every file from `src/audio/voices.js` + `sounds.js` + `dialogue.js`, skips files that exist, and prints the credits spent. 132 mp3 in `public/assets/audio/{vo,sfx,amb,music}` (7.7 MB).
+  - `src/audio/AudioManager.js` (extends AudioSystem, Howler): music crossfades (menu, explore per scene, combat when an enemy is detect/chase/attack, finale while the reactor waves run, boss, ending A/B), ambience per scene, 3D positional enemy sounds (alert, step, strike, dissolve, breathing loops), footsteps by surface, low-health heartbeat, hurt/death stings, marks → pickups, doors, power, elevator, nodes, core. `src/audio/VoiceClip.js` plays voice lines through Web Audio: radio effect in code for `radio:true` lines (band-pass, light distortion, static bed, squelch), UNKNOWN layered with 2 detuned copies, subtitle timing from the clip length.
+  - `src/systems/SelfTalk.js` + 15 Elias lines (`st_*` in dialogue.js; `st_tunnel` and `st_boss` wait for the `tunnel:enter` / `boss:intro` events). The two ad-hoc lines (backpack, game over) got ids.
+  - Settings: master / music / SFX / voice sliders (saved). New one-line emits: `mark`, `game:new`, `game:title`, `game:over`, `enemy:state`, `enemy:strike`, `viewmodel:equip`. Planned-feature sounds (boss, cannon, ground spawn, Brute, Crawler, Sleepers, tunnel) have files and event handlers: see the comment above `PLANNED` in AudioManager.
+- **Tools / models:** ElevenLabs API (TTS Eleven v4 for 8 hero lines, v4 Turbo for the rest; Sound Effects `eleven_text_to_sound_v3`; Music `music_v2`). Voices: Karla (MARA), Miles Reed (ELIAS), Tony Smyles (UNKNOWN), Blondie (THE LOST).
+- **Problems:** the first key was the old free account and a preset shell variable overrode `.env.local` (the script now reads the file itself); the new key lacks `voices_write`, so library voices could not be added, but TTS accepts them directly; two lines failed once with a 409 "already_running" on the first call to a new voice and passed on re-run.
+- **Decisions:** keep beeps, static bursts, interference and UI ticks procedural (0 credits) and layer samples over them; radio effect in code; tags checked by transcription (not read aloud); mp3 64 kbps for SFX/voice, 128 for music.
+- **Credits:** used 7,179 of 131,000 (123,821 left; the plan had estimated about 25,000, music was cheaper than the 50 cr/s guess).
+- **Checks:** `npm run build`, `test:smoke`, `test:opening` pass; `scripts/audio/audio-check.mjs` (headless) shows music, ambience, decoded radio clip and surfaces loaded.

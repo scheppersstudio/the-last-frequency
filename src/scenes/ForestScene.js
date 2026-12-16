@@ -818,9 +818,7 @@ export class ForestScene extends BaseScene {
     this.interactable(pack, {
       prompt: 'Search backpack',
       distance: 2.2,
-      onInteract: () => this.game.dialogue.say([
-        { speaker: 'ELIAS', text: 'Strap torn clean through. Whoever carried this didn’t stop to pick it up.' },
-      ]),
+      onInteract: () => this.game.dialogue.play('f_elias_pack'),
     });
     this.keepOut.push({ x: bx, z: bz, r: 1 });
 

@@ -37,6 +37,7 @@ src/player    Player (Rapier character controller, head bob, footsteps), Flashli
 src/systems   interaction, scanner, weapon, objectives, dialogue, endings, audio
 src/enemies   enemy base class (stub)
 src/scenes    BaseScene, ForestScene, FacilityScene, ReactorScene
+src/audio      AudioManager (music, ambience, 3D, radio voice fx), VoiceClip, voices.js + sounds.js (ElevenLabs prompts)
 src/ui        UI overlay, DebugOverlay (F3), style.css
 scripts/      optimize.mjs, smoke.mjs
 public/assets models/raw, models, textures, audio, hdri

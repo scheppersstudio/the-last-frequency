@@ -109,6 +109,7 @@ export class ViewModel {
       return;
     }
     this.pending = name; // lower, swap, raise
+    events.emit('viewmodel:equip', { name });
   }
 
   #show(name) {

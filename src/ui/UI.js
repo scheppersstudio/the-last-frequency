@@ -334,7 +334,10 @@ export class UI {
     this.#showScreen(`
       <h2>SETTINGS</h2>
       <div class="settings">
-        <label>VOLUME <input type="range" data-s="volume" min="0" max="1" step="0.05" value="${settings.volume}"></label>
+        <label>MASTER VOLUME <input type="range" data-s="volume" min="0" max="1" step="0.05" value="${settings.volume}"></label>
+        <label>MUSIC <input type="range" data-s="musicVolume" min="0" max="1" step="0.05" value="${settings.musicVolume}"></label>
+        <label>SOUND EFFECTS <input type="range" data-s="sfxVolume" min="0" max="1" step="0.05" value="${settings.sfxVolume}"></label>
+        <label>VOICE <input type="range" data-s="voiceVolume" min="0" max="1" step="0.05" value="${settings.voiceVolume}"></label>
         <label>MOUSE SENSITIVITY <input type="range" data-s="sensitivity" min="0.3" max="2.5" step="0.05" value="${settings.sensitivity}"></label>
         <div class="quality">QUALITY ${QUALITY_LEVELS.map((l) =>
           `<button data-q="${l}" class="${l === quality.level ? 'active' : ''}">${QUALITY_PRESETS[l].label}</button>`).join('')}</div>

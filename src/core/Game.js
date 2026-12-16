@@ -16,7 +16,8 @@ import { WeaponSystem } from '../systems/WeaponSystem.js';
 import { ObjectiveSystem } from '../systems/ObjectiveSystem.js';
 import { DialogueSystem } from '../systems/DialogueSystem.js';
 import { EndingSystem } from '../systems/EndingSystem.js';
-import { AudioSystem } from '../systems/AudioSystem.js';
+import { AudioManager } from '../audio/AudioManager.js';
+import { SelfTalk } from '../systems/SelfTalk.js';
 import { HealthSystem } from '../systems/HealthSystem.js';
 import { CheckpointSystem } from '../systems/CheckpointSystem.js';
 import { Effects } from '../systems/Effects.js';
@@ -69,7 +70,7 @@ export class Game {
     this.flashlight = new Flashlight(this.camera);
     this.viewModel = new ViewModel(this.camera, this.loader);
 
-    this.audio = new AudioSystem();
+    this.audio = new AudioManager(this);
     this.effects = new Effects(this.scene);
     this.interaction = new InteractionSystem(this);
     this.scanner = new ScannerSystem(this);
@@ -79,6 +80,7 @@ export class Game {
     this.objectives = new ObjectiveSystem(this);
     this.dialogue = new DialogueSystem(this);
     this.endings = new EndingSystem(this);
+    this.selfTalk = new SelfTalk(this);
     this.debug = new DebugOverlay(this);
     this.scenes = new SceneManager(this);
     this.checkpoints = new CheckpointSystem(this);
@@ -108,7 +110,10 @@ export class Game {
 
   /** Records the first time a milestone happens (playTime seconds). */
   mark(name) {
-    if (this.metrics[name] === undefined) this.metrics[name] = +this.playTime.toFixed(2);
+    if (this.metrics[name] === undefined) {
+      this.metrics[name] = +this.playTime.toFixed(2);
+      events.emit('mark', { name });
+    }
   }
 
   /** Opens a terminal overlay ({open(), update(dt, input), close()}); play freezes until it closes. */
@@ -159,6 +164,7 @@ export class Game {
   #newGame() {
     this.playTime = 0;
     this.metrics = {};
+    events.emit('game:new');
   }
 
   #pause() {
@@ -171,6 +177,7 @@ export class Game {
 
   #showTitle() {
     this.state = 'title';
+    events.emit('game:title');
     this.ui.setHudVisible(false);
     this.ui.showTitle({
       new: () => this.#enterPlay(),
@@ -200,6 +207,7 @@ export class Game {
 
   #applySettings() {
     this.audio.setMasterVolume(this.settings.volume);
+    for (const k of ['musicVolume', 'sfxVolume', 'voiceVolume']) this.audio.setMix(k, this.settings[k]);
     this.player.cfg.lookSensitivity = BASE_SENSITIVITY * this.settings.sensitivity;
   }
 
@@ -216,6 +224,7 @@ export class Game {
     this.ui.setHudVisible(false);
     this.ui.showGameOver({ retry: () => this.#retry(), menu: () => this.#toMainMenu() });
     this.ui.fadeIn(0.6);
+    events.emit('game:over');
   }
 
   async #retry() {
@@ -326,6 +335,8 @@ export class Game {
     this.effects.update(this.state === 'paused' ? 0 : dt);
     this.scanner.update(dt, playing);
     this.dialogue.update(dt);
+    this.selfTalk.update(dt);
+    this.audio.update(dt);
     this.endings.update(dt, input);
     this.scenes.update(dt);
     this.environment.update(this.player.position, this.camera);
