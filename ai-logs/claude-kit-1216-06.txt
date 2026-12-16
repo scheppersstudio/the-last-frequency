@@ -1,0 +1,1823 @@
+ ▐▛███▛█   Claude Code v2.1.348
+▝▜██████▀  Opus 5.5 · Amazon Bedrock
+ ▝▝   ▝▝   ~\Projects\the-last-frequency
+
+
+❯ /clear                                                                        
+
+❯ Read CLAUDE.md. git pull --rebase --autostash first. This session: wire the   
+  real Echo model, then build Scene 2 THE FORGOTTEN FACILITY as a real playable 
+  level. Keep all budgets (≥40 FPS on Medium, ≤90 draw calls).                  
+                                                                                
+  1. Echo model: public/assets/models/raw/echo.glb (run npm run optimize;       
+  skinned mesh target 10k) has clips Idle, Walk, Run, Attack, Hit, Twitch,      
+  Shamble. Patrol = Shamble (fallback Walk at 0.8×), chase = Run, attack =      
+  Attack, hit-stun = Hit, idle = Idle with Twitch at random every 4–8 s. Keep   
+  the static/glitch shader overlay + glowing white eyes on top of its textures, 
+  and the dissolve on death. Height ~1.9 m. Check it in the forest encounter    
+  with screenshots.                                                             
+                                                                                
+  2. Facility layout (one compact level, indoor, no moon shadow): stairwell     
+  from the hatch → main corridor with red emergency lighting (emissive strips + 
+  max 3 small point lights, no shadows; the flashlight is the main light) →     
+  three rooms:                                                                  
+     a. GENERATOR ROOM: generator.glb + pipes.glb + freq_console.glb. Frequency 
+  puzzle 1 restores power (corridor lights flicker on, doors unlock).           
+     b. LAB: lab_table.glb, server_rack.glb, terminal.glb, containment_tube.glb 
+  (one tube holds a faint hologram figure = "the Lost", a static human          
+  silhouette with a blue hologram shader; when approached it whispers lost_01). 
+  Access card (access_card.glb) on the lab table.                               
+     c. SECURITY DOOR (door_security.glb, slides open with the card) →          
+  CONTAINMENT HALL: a wide dark hall with containment_tube rows; the Listener   
+  guards it (see 5) → ELEVATOR at the far end → fade → reactor scene (keep the  
+  existing reactor stub).                                                       
+     Materials: textures in public/assets/textures (concrete walls, metal_floor 
+  floors, metal_rust details) with proper normal/ARM maps. Add                  
+  warning_sign.glb, cables, debris and puddles for realism. 2 Echoes patrol the 
+  corridor after power returns.                                                 
+                                                                                
+  3. Frequency puzzle UI (reused later for the reactor): a terminal screen      
+  overlay in the mockup style — target waveform vs player waveform; the player  
+  tunes frequency with A/D or mouse wheel and gain with W/S; a readout shows    
+  MHz. Match within tolerance for 1.5 s → success sound hook + screen           
+  confirmation. The answer for puzzle 1 is 147.3 (seen on the forest markings); 
+  show "SIGNAL LOCK" when matched. Esc exits.                                   
+                                                                                
+  4. Documents: E on a document opens a readable note overlay (author line at   
+  the top, like a speaker label). 4 documents:                                  
+     - doc_01 (DR. ADA KESSLER — RESEARCH LOG, DAY 1): "We found the signal     
+  three kilometres down. It answers when we listen."                            
+     - doc_02 (DR. ADA KESSLER — RESEARCH LOG, DAY 40): "The network only holds 
+  if someone stays connected. Volunteers so far: none."                         
+     - doc_03 (SECURITY MEMO): "Subjects report hearing family members on the   
+  radio. Do not let them answer."                                               
+     - doc_04 (MARA VALE — HANDWRITTEN NOTE): "Dad, if you find this: I chose   
+  to connect. Don't shut it down. Not yet."                                     
+                                                                                
+  5. The Listener: if public/assets/models/raw/listener.glb exists use it       
+  (clips by name: Idle, Walk, Run, Attack, Hit, Roar); otherwise a procedural   
+  hulking 2.5 m fallback (never a box). It is blind: it hears sprinting (15 m), 
+  shooting (25 m) and footsteps within 4 m when walking; crouch-walk (Ctrl) is  
+  silent. Walking slowly past it is the intended path; if alerted it charges    
+  (Run) and hits hard (40 damage). It takes 8 emitter hits; stunned 2 s per     
+  hit. Radio interference is strong near it.                                    
+                                                                                
+  6. Dialogue lines (src/data/dialogue.js, speaker always shown):               
+     - fa_mara_04 (MARA, radio): "You're inside. The generators are dead. The   
+  numbers on the trees — remember them."                                        
+     - fa_elias_03 (ELIAS): "One four seven point three. She wanted me to see   
+  it."                                                                          
+     - lost_01 (THE LOST, whisper): "...we were only listening... and it        
+  listened back..."                                                             
+     - fa_unknown_02 (UNKNOWN, radio): "...stay... stay with us..."             
+     - fa_mara_05 (MARA, radio): "Something guards the lift. It can't see you.  
+  Don't run."                                                                   
+  7. Objectives in order: BELOW ZERO — "Restore power" → PROJECT LULLABY —      
+  "Search the lab" → THE LOST — "Find out what happened here" (after the Lost   
+  hologram + 2 documents) → HER VOICE — "Get past the containment hall" (after  
+  doc_04 + the card) → THE HEART — "Take the elevator down".                    
+  8. Tests: add test:facility (scripted run: solve the puzzle with a cheat-free 
+  scripted tune, read docs, take card, sneak past the Listener, reach the       
+  elevator) and keep smoke/opening/death passing. Use npm run look to save 4    
+  facility screenshots + FPS.                                                   
+                                                                                
+  Build, all tests pass, update DEVLOG/CREDITS/TECH, commit "06 Echo model +    
+  facility" and push. Write reports/06-facility.md (max 25 lines).              
+
+  Read 4 files, listed 1 directory, ran 1 shell command (ctrl+o to expand)
+
+● Pulled (already up to date). I've read the core, scene and enemy code; next
+  the player, UI, systems and test scripts before building.
+
+  Searched for 1 pattern, listed 1 directory, ran 4 shell commands · 1 failed (ctrl+o to expand)
+
+● Asset pipeline understood. Adding per-asset triangle targets for the facility
+  props, then optimizing echo + facility GLBs.
+
+● Update(scripts\optimize.mjs)
+  ⎿  Added 3 lines
+      30    [/^cabin/i, 8000],
+      31    [/^(echo|listener|lost|mara|character|elias)/i, 10000],
+      32    [/^(facility|reactor|prop)/i, 4000],
+      33 +  [/^(access_card|warning_sign)/i, 600],                       
+      34 +  [/^(cable_bundle|pipes|server_rack|containment_tube|lab_table
+         +|terminal)/i, 2500],                                           
+      35 +  [/^(generator|freq_console|door_security|machinery_hanging|co
+         +ntrol_panel)/i, 4000],                                         
+      36  ];
+      37  const DEFAULT_TARGET = 4000; // any other prop
+      38  const SKINNED_FLOOR = 8000;
+
+  Ran 6 shell commands · 1 failed (ctrl+o to expand)
+
+● I've gathered the context and am planning the Echo refactor, Listener
+  subclass, crouch and wheel input, overlays, the FacilityScene rebuild, and
+  tests. Checking the Echo model's bone names first. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The echo.glb Run and Hit clips are only 0.04 s long, a broken export, while
+  Attack runs 6.6 s. I'm checking for root motion, then adding fallbacks: chase
+  uses a sped-up Walk and stun holds the Hit pose with jitter. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Clips are in-place (no root motion), good. Now checking the UI stylesheet so
+  the new overlays match the existing look.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Now rewriting Echo.js as an extensible base (GLB clips, glitch overlay on the
+  textured material, bone-attached glowing eyes, patrol routes + idle pauses
+  with Twitch).
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Write(~\AppData\Local\Temp\echo_head.js)
+  ⎿  Wrote 637 lines to ~\AppData\Local\Temp\echo_head.js
+       1 import * as THREE from 'three';
+       2 import { clone as cloneSkinned } from 'three/addons/utils/Skelet
+         onUtils.js';
+       3 import { Enemy } from './Enemy.js';
+       4 import { RAPIER } from '../core/Physics.js';
+       5 import { events } from '../core/EventBus.js';
+       6 import { assets } from '../core/assets.js';
+       7 import { SIZES, normalizeObject } from '../core/normalize.js';
+       8 
+       9 export const ECHO_CFG = {
+     … +628 lines (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Echo rewritten. Now a quick visual check script to verify the model's
+  orientation, scale and eyes in the forest before going further.
+
+● Write(scripts\echo-look.mjs)
+  ⎿  Wrote 46 lines to scripts\echo-look.mjs
+       1 // node scripts/echo-look.mjs  (after npm run build)
+       2 // Spawns the Echo 3.5 m in front of the player in the forest an
+         d saves one screenshot per
+       3 // animation state: reports/echo-<state>.png. Fails on console e
+         rrors.
+       4 import { preview } from 'vite';
+       5 import { chromium } from 'playwright';
+       6 import { resolve } from 'node:path';
+       7 
+       8 const root = resolve(import.meta.dirname, '..');
+     … +38 lines (ctrl+o to expand)
+
+  Read 2 files, ran 2 shell commands (ctrl+o to expand)
+
+● The Echo renders as a thin, tiny sliver, so the skinning is broken. Hip
+  translation in the clips is about 100× the rest pose, which points at the
+  optimize step. Testing the raw GLB to isolate it.
+
+  Read 1 file, ran 2 shell commands (ctrl+o to expand)
+
+● The Tripo clips collapse the body because only 39 of 78 bones carry
+  translation tracks while the root scale is 0.01, so I'm dropping the uniform
+  root-scale track and rescaling the descendant position tracks at load. 
+  · summary
+
+  Read 2 files, ran 1 shell command (ctrl+o to expand)
+
+● The body renders correctly now, but the shots still face +X, read too pale,
+  have the eye glow off the face, and chase picked the one-frame Run clip. I'm
+  checking clip durations in the browser next. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Three.js gives Run as 1.31 s and Hit as 1.34 s, so the clip timing is fine
+  after all; I'm now fixing the facing, tint and eye placement. · summary
+
+  Read 2 files, ran 1 shell command (ctrl+o to expand)
+
+● Facing, eyes and the static overlay now look right. Checking the dissolve
+  frame.
+
+  Read 1 file (ctrl+o to expand)
+
+● Dissolve looks right. Now the Listener: a procedural, hulking 2.5 m blind
+  figure (no listener.glb in the repo) that extends the Echo base with
+  hearing-only perception.
+
+● Write(src\enemies\Listener.js)
+  ⎿  Wrote 275 lines to src\enemies\Listener.js
+       1 import * as THREE from 'three';
+       2 import { Echo, ECHO_CFG, echoMaterial, smokeWisps } from './Echo
+         .js';
+       3 import { events } from '../core/EventBus.js';
+       4 import { SIZES } from '../core/normalize.js';
+       5 
+       6 const CFG = {
+       7   ...ECHO_CFG,
+       8   radius: 0.55,
+       9   halfHeight: 0.7, // capsule -> 2.5 m
+     … +266 lines (ctrl+o to expand)
+  Ran 1 shell command (ctrl+o to expand)
+
+● Now player crouch (Ctrl or C), mouse wheel in Input, and quieter crouch
+  footsteps.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Now the modal plumbing in Game (puzzle/document overlays freeze the player and
+  enemies; Esc or E closes), then the two overlays.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Now the frequency puzzle overlay (reusable for the reactor) and the document
+  reader.
+
+● Write(src\ui\FrequencyPuzzle.js)
+  ⎿  Wrote 217 lines to src\ui\FrequencyPuzzle.js
+       1 import { events } from '../core/EventBus.js';
+       2 
+       3 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+       4 
+       5 /**
+       6  * Frequency-match terminal (used at the generator and again at
+         the reactor).
+       7  * The target waveform (white) vs the player's (blue). A/D or th
+         e mouse wheel tune the frequency,
+       8  * W/S the gain; the readout shows MHz. Near the right frequency
+     … +210 lines (~9 KB) (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Now the dialogue lines, then the facility scene itself.
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● Python on Windows read the file as cp1252, so the em dash didn't match.
+  Re-running in UTF-8 mode.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Overlays and dialogue are in. Now the facility level, split into a dressing
+  module (hologram, puddles, debris, cables, paper) and the scene itself.
+
+● Write(src\scenes\facility\dressing.js)
+  ⎿  Wrote 192 lines to src\scenes\facility\dressing.js
+       1 import * as THREE from 'three';
+       2 import { mergeGeometries } from 'three/addons/utils/BufferGeomet
+         ryUtils.js';
+       3 
+       4 /** Small deterministic RNG (mulberry32) so the dressing is the 
+         same every load. */
+       5 export function rng(seed = 1) {
+       6   let a = seed >>> 0;
+       7   return () => {
+       8     a = (a + 0x6d2b79f5) >>> 0;
+     … +184 lines (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Writing FacilityScene.js now: the full layout, story stages, doors, lights,
+  Echoes, the Listener and checkpoint state.
+
+● Write(src\scenes\FacilityScene.js)
+  ⎿  Added 856 lines, removed 98 lines
+        1  import * as THREE from 'three';
+        2  import { BaseScene } from './BaseScene.js';
+        3 +import { events } from '../core/EventBus.js';                 
+        4 +import { Echo } from '../enemies/Echo.js';                    
+        5 +import { Listener } from '../enemies/Listener.js';            
+        6 +import { instancedFromGLB, fitGLB, mergeStatic } from './fores
+          +t/props.js';                                                  
+        7 +import { FrequencyPuzzle } from '../ui/FrequencyPuzzle.js';   
+        8 +import { DocumentReader } from '../ui/DocumentReader.js';     
+        9 +import { FOREST_MARKINGS } from '../data/signals.js';         
+       10 +import { rng, buildHologram, puddleGeometry, debrisGeometry, c
+          +ableGeometry, paperGeometry, paperTexture } from './facility/d
+          +ressing.js';                                                  
+       11 
+        4 -const W = 3; // corridor width                                
+        5 -const H = 3; // ceiling height                                
+        6 -const LEN = 30; // corridor length (z: 0 -> -LEN)             
+        7 -const ROOM = 6;                                               
+        8 -const DOOR = 1.4;                                             
+        9 -const T = 0.2; // wall thickness                              
+       10 -const ROOMS = [                                               
+       11 -  { z: -6, side: -1 },                                        
+       12 -  { z: -15, side: 1 },                                        
+       13 -  { z: -24, side: -1 },                                       
+       14 -];                                                            
+       12 +// --- layout (metres; the player walks towards -z) ----------
+          +--------------------------                                    
+       13 +const T = 0.25; // wall thickness                             
+       14 +const H = 3; // corridor / room ceiling                       
+       15 +const CW = 1.5; // corridor half width                        
+       16 +const STAIR = { top: 3.2, zTop: 5, zBottom: 0.5, zBack: 8, cei
+          +l: 6.4 };                                                     
+       17 +const CORRIDOR_END = -34;                                     
+       18 +const GEN = { x0: -10.5, x1: -CW, z0: -1.5, z1: -10.5, door: -
+          +6 };                                                          
+       19 +const LAB = { x0: CW, x1: 11.5, z0: -12, z1: -23, door: -17 };
+       20 +const HALL = { x: 8, z0: CORRIDOR_END, z1: -66, h: 6 };       
+       21 +const LIFT = { w: 1.6, z1: -69 };                             
+       22 +const DOOR_W = 1.6;                                           
+       23 +const SEC_W = 2.4; // security door opening                   
+       24 +const PUZZLE_FREQ = Number(FOREST_MARKINGS[0].label); // 147.3
+          +, seen on the tree in the forest                              
+       25 
+       26 +/** GLB props: how each is sized (normalize spec) and turned t
+          +o face +z. */                                                 
+       27 +const PROPS = {                                               
+       28 +  generator: { spec: { length: 1 }, yaw: 0 },                 
+       29 +  pipes: { spec: { height: 1 }, yaw: 0 },                     
+       30 +  freq_console: { spec: { height: 1 }, yaw: 0 },              
+       31 +  lab_table: { spec: { length: 1 }, yaw: 0 },                 
+       32 +  server_rack: { spec: { height: 1 }, yaw: 0 },               
+       33 +  terminal: { spec: { height: 1 }, yaw: 0 },                  
+       34 +  containment_tube: { spec: { height: 1 }, yaw: 0 },          
+       35 +  access_card: { spec: { maxDim: 1 }, yaw: 0 },               
+       36 +  door_security: { spec: { height: 1 }, yaw: Math.PI / 2 },   
+       37 +  warning_sign: { spec: { height: 1 }, yaw: Math.PI / 2 },    
+       38 +  cable_bundle: { spec: { maxDim: 1 }, yaw: 0 },              
+       39 +};                                                            
+       40 +                                                              
+       41 +const _v = new THREE.Vector3();                               
+       42 +const _q = new THREE.Quaternion();                            
+       43 +const _up = new THREE.Vector3(0, 1, 0);                       
+       44 +const _guide = new THREE.Vector3();                           
+       45 +                                                              
+       46  /**
+       17 - * Scene 2 — STUB facility: one corridor + 3 rooms built from 
+          -boxes, ready to be                                            
+       18 - * replaced by a GLB environment. Lit by emissive ceiling pane
+          -ls and a few                                                  
+       19 - * non-shadow point lights (the moon is disabled indoors).    
+       47 + * Scene 2 — THE FORGOTTEN FACILITY.                          
+       48 + * Stairwell from the cabin hatch → corridor in red emergency 
+          +light → three rooms:                                          
+       49 + *  GENERATOR ROOM: frequency puzzle (147.3 MHz, from the fore
+          +st markings) restores power: corridor                         
+       50 + *    lights flicker on, the lab unlocks and two Echoes start 
+          +patrolling the corridor.                                      
+       51 + *  LAB: Project Lullaby records, the Lost (hologram in a cont
+          +ainment tube), the access card.                               
+       52 + *  SECURITY DOOR (card) → CONTAINMENT HALL guarded by the bli
+          +nd Listener → ELEVATOR → reactor.                             
+       53 + * Objectives: BELOW ZERO → PROJECT LULLABY → THE LOST → HER V
+          +OICE → THE HEART.                                             
+       54 + * Lighting: emissive strips/panels + 3 small point lights (no
+          + shadows); the flashlight does the rest.                      
+       55 + * Static geometry is merged per material (~10 draws); repeate
+          +d GLB props are instanced.                                    
+       56   */
+       57  export class FacilityScene extends BaseScene {
+       58    constructor(game) {
+       59      super(game);
+       24 -    this.spawn = { position: new THREE.Vector3(0, 0, -1), yaw:
+          - 0 };                                                         
+       60 +    this.spawn = { position: new THREE.Vector3(0, STAIR.top, 7
+          +), yaw: 0 };                                                  
+       61      this.env = {
+       26 -      fogColor: 0x05060a, fogDensity: 0.07, moonIntensity: 0, 
+          -sky: false,                                                   
+       27 -      hemiIntensity: 0.15, hemiSky: 0x303844, hemiGround: 0x0a
+          -0a0a,                                                         
+       62 +      fogColor: 0x040508, fogDensity: 0.075, moonIntensity: 0,
+          + sky: false,                                                  
+       63 +      hemiIntensity: 0.12, hemiSky: 0x3a3438, hemiGround: 0x0a
+          +0808, exposure: 1.1,                                          
+       64      };
+       65      this.surface = 'concrete';
+       66      this.ambience = 'facility_hum';
+       31 -    this.flickerLights = [];                                  
+       67 +    this.offs = [];                                           
+       68 +    this.timers = [];                                         
+       69 +    this.static = new THREE.Group();                          
+       70 +    this.static.name = 'facility-static';                     
+       71 +    this.root.add(this.static);                               
+       72 +    // story state                                            
+       73 +    this.stage = 'power'; // power → lab → lost → hall → heart
+       74 +    this.power = false;                                       
+       75 +    this.docs = new Set();                                    
+       76 +    this.card = false;                                        
+       77 +    this.lostSeen = false;                                    
+       78 +    this.doorOpen = false;                                    
+       79 +    this.echoes = [];                                         
+       80 +    this.echoesKilled = 0;                                    
+       81 +    this.listener = null;                                     
+       82 +    this.listenerDead = false;                                
+       83 +    this.powerT = -1;                                         
+       84 +    this.flags = {};                                          
+       85    }
+       86 
+       87 +  // --- build -----------------------------------------------
+          +--------------------------                                    
+       88 +                                                              
+       89    async load() {
+       35 -    const loader = this.game.loader;                          
+       36 -    const [wallMat, floorMat] = await Promise.all([           
+       37 -      loader.pbrMaterial('facility_wall', { color: 0x4a4d50, r
+          -oughness: 0.85 }),                                            
+       38 -      loader.pbrMaterial('facility_floor', { color: 0x2a2b2c, 
+          -roughness: 0.75, metalness: 0.1 }),                           
+       90 +    const l = this.game.loader;                               
+       91 +    const names = Object.keys(PROPS);                         
+       92 +    const [glbs, wall, floor, rust] = await Promise.all([     
+       93 +      Promise.all(names.map((n) => l.tryGLB(`assets/models/${n
+          +}.glb`))).then((r) => Object.fromEntries(names.map((n, i) => [
+          +n, r[i]]))),                                                  
+       94 +      l.pbrMaterial('facility_wall', { color: 0x4a4d50, roughn
+          +ess: 0.9 }),                                                  
+       95 +      l.pbrMaterial('facility_floor', { color: 0x2a2b2c, rough
+          +ness: 0.7, metalness: 0.2 }),                                 
+       96 +      l.pbrMaterial('metal_rust', { color: 0x3d4238, roughness
+          +: 0.7, metalness: 0.4 }),                                     
+       97 +      Echo.preload(l),                                        
+       98 +      Listener.preload(l),                                    
+       99      ]);
+       40 -    const ceilMat = new THREE.MeshStandardMaterial({ color: 0x
+          -2c2e30, roughness: 0.9 });                                    
+       41 -    const propMat = await loader.pbrMaterial('metal_rust', { c
+          -olor: 0x3d4238, roughness: 0.7, metalness: 0.3 });            
+       42 -    propMat.color.multiplyScalar(0.6);                        
+       43 -    const box = (s, p, m = wallMat, o) => this.box(s, p, m, { 
+          -cast: false, ...o });                                         
+      100 +    this.glbs = glbs;                                         
+      101 +    wall.userData.tileM = 2.5;                                
+      102 +    wall.color.multiplyScalar(0.8);                           
+      103 +    floor.userData.tileM = 1.6;                               
+      104 +    rust.userData.tileM = 1.2;                                
+      105 +    const ceil = wall.clone();                                
+      106 +    ceil.color.multiplyScalar(0.55);                          
+      107 +    ceil.userData.tileM = 3;                                  
+      108 +    this.mats = {                                             
+      109 +      wall, floor, rust, ceil,                                
+      110 +      dark: new THREE.MeshStandardMaterial({ color: 0x1a1c1f, 
+          +roughness: 0.55, metalness: 0.7 }),                           
+      111 +      red: new THREE.MeshStandardMaterial({ color: 0x120202, e
+          +missive: 0xff2a1a, emissiveIntensity: 1.6 }),                 
+      112 +      panel: new THREE.MeshStandardMaterial({ color: 0x15171a,
+          + emissive: 0xdde8ff, emissiveIntensity: 0 }),                 
+      113 +      cyan: new THREE.MeshStandardMaterial({ color: 0x02080a, 
+          +emissive: 0x3fd0ff, emissiveIntensity: 0.9 }),                
+      114 +      water: new THREE.MeshStandardMaterial({ color: 0x050608,
+          + roughness: 0.04, metalness: 0.1, polygonOffset: true, polygon
+          +OffsetFactor: -2 }),                                          
+      115 +      paper: new THREE.MeshStandardMaterial({ map: paperTextur
+          +e(), roughness: 0.95, color: 0x9a968c, side: THREE.DoubleSide 
+          +}),                                                           
+      116 +      cable: new THREE.MeshStandardMaterial({ color: 0x0b0b0c,
+          + roughness: 0.6 }),                                           
+      117 +      glass: new THREE.MeshStandardMaterial({ color: 0x9fc8e0,
+          + roughness: 0.08, metalness: 0.2, transparent: true, opacity: 
+          +0.12, depthWrite: false, side: THREE.DoubleSide }),           
+      118 +    };                                                        
+      119 
+       45 -    // Floor & ceiling over the whole footprint               
+       46 -    box([2 * (W / 2 + ROOM) + 1, T, LEN + 3], [0, -T / 2, -LEN
+          - / 2], floorMat);                                             
+       47 -    box([2 * (W / 2 + ROOM) + 1, T, LEN + 3], [0, H + T / 2, -
+          -LEN / 2], ceilMat);                                           
+      120 +    this.#shell();                                            
+      121 +    this.#stairwell();                                        
+      122 +    this.#corridor();                                         
+      123 +    this.#generatorRoom();                                    
+      124 +    this.#lab();                                              
+      125 +    this.#securityDoor();                                     
+      126 +    this.#hall();                                             
+      127 +    this.#elevator();                                         
+      128 +    this.#dressing();                                         
+      129 +    this.#lights();                                           
+      130 +    mergeStatic(this.static);                                 
+      131 +  }                                                           
+      132 
+       49 -    // Corridor side walls with door gaps                     
+       50 -    for (const side of [-1, 1]) {                             
+       51 -      const doors = ROOMS.filter((r) => r.side === side).map((
+          -r) => r.z).sort((a, b) => b - a);                             
+       52 -      let from = 1.5;                                         
+       53 -      for (const dz of [...doors, null]) {                    
+       54 -        const to = dz === null ? -LEN : dz + DOOR / 2;        
+       55 -        const len = from - to;                                
+       56 -        if (len > 0.01) box([T, H, len], [side * (W / 2 + T / 
+          -2), H / 2, from - len / 2]);                                  
+       57 -        if (dz !== null) {                                    
+       58 -          box([T, H - 2.2, DOOR], [side * (W / 2 + T / 2), 2.2
+          - + (H - 2.2) / 2, dz], wallMat); // lintel                    
+       59 -          from = dz - DOOR / 2;                               
+       60 -        }                                                     
+      133 +  /** Box into the merged static group (mesh + collider). */  
+      134 +  #b(size, pos, mat, opts = {}) {                             
+      135 +    return this.box(size, pos, mat, { cast: false, parent: thi
+          +s.static, ...opts });                                         
+      136 +  }                                                           
+      137 +                                                              
+      138 +  /** Floors, ceilings and walls of every area. */            
+      139 +  #shell() {                                                  
+      140 +    const { wall, floor, ceil } = this.mats;                  
+      141 +    const b = (s, p, m = wall, o) => this.#b(s, p, m, o);     
+      142 +    // floors                                                 
+      143 +    b([2 * CW + 2 * T, 0.2, STAIR.zBack - CORRIDOR_END], [0, -
+          +0.1, (STAIR.zBack + CORRIDOR_END) / 2], floor);               
+      144 +    b([GEN.x1 - GEN.x0, 0.2, GEN.z0 - GEN.z1], [(GEN.x0 + GEN.
+          +x1) / 2, -0.1, (GEN.z0 + GEN.z1) / 2], floor);                
+      145 +    b([LAB.x1 - LAB.x0, 0.2, LAB.z0 - LAB.z1], [(LAB.x0 + LAB.
+          +x1) / 2, -0.1, (LAB.z0 + LAB.z1) / 2], floor);                
+      146 +    b([2 * HALL.x, 0.2, HALL.z0 - LIFT.z1], [0, -0.1, (HALL.z0
+          + + LIFT.z1) / 2], floor);                                     
+      147 +    // ceilings                                               
+      148 +    b([2 * CW, 0.2, STAIR.zBottom - CORRIDOR_END], [0, H + 0.1
+          +, (STAIR.zBottom + CORRIDOR_END) / 2], ceil);                 
+      149 +    b([2 * CW, 0.2, STAIR.zBack - STAIR.zBottom], [0, STAIR.ce
+          +il + 0.1, (STAIR.zBack + STAIR.zBottom) / 2], ceil);          
+      150 +    b([2 * CW, STAIR.ceil - H, T], [0, (H + STAIR.ceil) / 2, S
+          +TAIR.zBottom - T / 2], wall); // bulkhead over the stairs     
+      151 +    b([GEN.x1 - GEN.x0, 0.2, GEN.z0 - GEN.z1], [(GEN.x0 + GEN.
+          +x1) / 2, H + 0.1, (GEN.z0 + GEN.z1) / 2], ceil);              
+      152 +    b([LAB.x1 - LAB.x0, 0.2, LAB.z0 - LAB.z1], [(LAB.x0 + LAB.
+          +x1) / 2, H + 0.1, (LAB.z0 + LAB.z1) / 2], ceil);              
+      153 +    b([2 * HALL.x, 0.2, HALL.z0 - HALL.z1], [0, HALL.h + 0.1, 
+          +(HALL.z0 + HALL.z1) / 2], ceil);                              
+      154 +    b([2 * LIFT.w, 0.2, HALL.z1 - LIFT.z1], [0, H + 0.1, (HALL
+          +.z1 + LIFT.z1) / 2], ceil);                                   
+      155 +                                                              
+      156 +    // corridor + stairwell side walls, with the generator and
+          + lab doorways                                                 
+      157 +    const sideWall = (side, doorZ) => {                       
+      158 +      const x = side * (CW + T / 2);                          
+      159 +      const top = STAIR.zBack;                                
+      160 +      b([T, STAIR.ceil, top - STAIR.zBottom], [x, STAIR.ceil /
+          + 2, (top + STAIR.zBottom) / 2]);                              
+      161 +      const a = STAIR.zBottom;                                
+      162 +      b([T, H, a - (doorZ + DOOR_W / 2)], [x, H / 2, (a + door
+          +Z + DOOR_W / 2) / 2]);                                        
+      163 +      b([T, H, doorZ - DOOR_W / 2 - CORRIDOR_END], [x, H / 2, 
+          +(doorZ - DOOR_W / 2 + CORRIDOR_END) / 2]);                    
+      164 +      b([T, H - 2.3, DOOR_W], [x, 2.3 + (H - 2.3) / 2, doorZ])
+          +; // lintel                                                   
+      165 +    };                                                        
+      166 +    sideWall(-1, GEN.door);                                   
+      167 +    sideWall(1, LAB.door);                                    
+      168 +    b([2 * CW + 2 * T, STAIR.ceil, T], [0, STAIR.ceil / 2, STA
+          +IR.zBack + T / 2]); // stairwell back wall                    
+      169 +                                                              
+      170 +    // generator room                                         
+      171 +    b([GEN.x1 - GEN.x0 + T, H, T], [(GEN.x0 + GEN.x1) / 2, H /
+          + 2, GEN.z0 + T / 2]);                                         
+      172 +    b([GEN.x1 - GEN.x0 + T, H, T], [(GEN.x0 + GEN.x1) / 2, H /
+          + 2, GEN.z1 - T / 2]);                                         
+      173 +    b([T, H, GEN.z0 - GEN.z1], [GEN.x0 - T / 2, H / 2, (GEN.z0
+          + + GEN.z1) / 2]);                                             
+      174 +    // lab                                                    
+      175 +    b([LAB.x1 - LAB.x0 + T, H, T], [(LAB.x0 + LAB.x1) / 2, H /
+          + 2, LAB.z0 + T / 2]);                                         
+      176 +    b([LAB.x1 - LAB.x0 + T, H, T], [(LAB.x0 + LAB.x1) / 2, H /
+          + 2, LAB.z1 - T / 2]);                                         
+      177 +    b([T, H, LAB.z0 - LAB.z1], [LAB.x1 + T / 2, H / 2, (LAB.z0
+          + + LAB.z1) / 2]);                                             
+      178 +                                                              
+      179 +    // corridor end wall = hall north wall, with the security 
+          +door opening                                                  
+      180 +    const zN = CORRIDOR_END - T / 2;                          
+      181 +    const side = (HALL.x - SEC_W / 2);                        
+      182 +    b([side, HALL.h, T], [-(SEC_W / 2 + side / 2), HALL.h / 2,
+          + zN]);                                                        
+      183 +    b([side, HALL.h, T], [SEC_W / 2 + side / 2, HALL.h / 2, zN
+          +]);                                                           
+      184 +    b([SEC_W, HALL.h - 2.6, T], [0, 2.6 + (HALL.h - 2.6) / 2, 
+          +zN]);                                                         
+      185 +    // hall side walls                                        
+      186 +    for (const s of [-1, 1]) b([T, HALL.h, HALL.z0 - HALL.z1],
+          + [s * (HALL.x + T / 2), HALL.h / 2, (HALL.z0 + HALL.z1) / 2]);
+      187 +    // hall south wall with the lift opening                  
+      188 +    const zS = HALL.z1 - T / 2;                               
+      189 +    const sw = HALL.x - LIFT.w;                               
+      190 +    b([sw, HALL.h, T], [-(LIFT.w + sw / 2), HALL.h / 2, zS]); 
+      191 +    b([sw, HALL.h, T], [LIFT.w + sw / 2, HALL.h / 2, zS]);    
+      192 +    b([2 * LIFT.w, HALL.h - H, T], [0, H + (HALL.h - H) / 2, z
+          +S]);                                                          
+      193 +    // lift car                                               
+      194 +    for (const s of [-1, 1]) b([T, H, HALL.z1 - LIFT.z1], [s *
+          + (LIFT.w + T / 2), H / 2, (HALL.z1 + LIFT.z1) / 2], this.mats.
+          +rust);                                                        
+      195 +    b([2 * LIFT.w + 2 * T, H, T], [0, H / 2, LIFT.z1 - T / 2],
+          + this.mats.rust);                                             
+      196 +  }                                                           
+      197 +                                                              
+      198 +  /** Steps down from the hatch: visual treads on a smooth ram
+          +p collider, ladder up to the hatch. */                        
+      199 +  #stairwell() {                                              
+      200 +    const { rust, dark, floor } = this.mats;                  
+      201 +    const steps = 16;                                         
+      202 +    const run = (STAIR.zTop - STAIR.zBottom) / steps;         
+      203 +    const rise = STAIR.top / steps;                           
+      204 +    for (let i = 0; i < steps; i++) {                         
+      205 +      const top = (i + 1) * rise;                             
+      206 +      this.#b([2 * CW, top, run], [0, top / 2, STAIR.zBottom +
+          + (i + 0.5) * run], floor, { collider: false });               
+      207 +      this.#b([2 * CW, 0.03, 0.05], [0, top + 0.012, STAIR.zBo
+          +ttom + (i + 1) * run - 0.03], this.mats.red, { collider: false
+          + }); // glow nosing                                           
+      208 +    }                                                         
+      209 +    // landing                                                
+      210 +    this.#b([2 * CW, 0.2, STAIR.zBack - STAIR.zTop], [0, STAIR
+          +.top - 0.1, (STAIR.zBack + STAIR.zTop) / 2], floor);          
+      211 +    // ramp collider (35°) under the treads                   
+      212 +    const dz = STAIR.zTop - STAIR.zBottom;                    
+      213 +    const angle = Math.atan2(STAIR.top, dz);                  
+      214 +    const len = Math.hypot(dz, STAIR.top);                    
+      215 +    _q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -angle);  
+      216 +    const n = new THREE.Vector3(0, Math.cos(angle), -Math.sin(
+          +angle));                                                      
+      217 +    const c = new THREE.Vector3(0, STAIR.top / 2, (STAIR.zTop 
+          ++ STAIR.zBottom) / 2).addScaledVector(n, -0.12 + rise / 2);   
+      218 +    this.physics.addBox(c, new THREE.Vector3(2 * CW, 0.2, len)
+          +, _q);                                                        
+      219 +    // handrails                                              
+      220 +    for (const s of [-1, 1]) {                                
+      221 +      const rail = this.#b([0.05, 0.05, len], [s * (CW - 0.08)
+          +, STAIR.top / 2 + 0.95, (STAIR.zTop + STAIR.zBottom) / 2], dar
+          +k, { collider: false });                                      
+      222 +      rail.rotation.x = angle;                                
+      223 +      for (let k = 0; k < 4; k++) {                           
+      224 +        const z = STAIR.zBottom + 0.4 + k * (dz - 0.6) / 3;   
+      225 +        const y = ((z - STAIR.zBottom) / dz) * STAIR.top;     
+      226 +        this.#b([0.04, 0.95, 0.04], [s * (CW - 0.08), y + 0.47
+          +5, z], dark, { collider: false });                            
+      227        }
+      228      }
+       63 -    box([W + 2 * T, H, T], [0, H / 2, 1.5 + T / 2]); // start 
+          -wall                                                          
+       64 -    box([W + 2 * T, H, T], [0, H / 2, -LEN - T / 2]); // end w
+          -all                                                           
+      229 +    // ladder up to the cellar hatch + the hatch, with cold mo
+          +onlight leaking around it                                     
+      230 +    const zl = STAIR.zBack - 0.12;                            
+      231 +    for (const x of [-0.25, 0.25]) this.#b([0.05, STAIR.ceil -
+          + STAIR.top, 0.05], [x, (STAIR.top + STAIR.ceil) / 2, zl], rust
+          +, { collider: false });                                       
+      232 +    for (let y = STAIR.top + 0.3; y < STAIR.ceil; y += 0.32) t
+          +his.#b([0.5, 0.035, 0.035], [0, y, zl], rust, { collider: fals
+          +e });                                                         
+      233 +    this.#b([0.9, 0.06, 0.9], [0, STAIR.ceil - 0.03, zl - 0.45
+          +], rust, { collider: false });                                
+      234 +    const leak = new THREE.MeshBasicMaterial({ color: new THRE
+          +E.Color(0.35, 0.5, 0.9), fog: false });                       
+      235 +    this.leakMat = leak;                                      
+      236 +    for (const [sx, sz, px, pz] of [[0.92, 0.02, 0, -0.45 + 0.
+          +46], [0.92, 0.02, 0, -0.45 - 0.46], [0.02, 0.92, 0.46, -0.45],
+          + [0.02, 0.92, -0.46, -0.45]]) {                               
+      237 +      this.#b([sx, 0.01, sz], [px, STAIR.ceil - 0.065, zl + pz
+          +], leak, { collider: false });                                
+      238 +    }                                                         
+      239 +    this.#sign(-CW + 0.03, 2.6 + STAIR.top - 1.2, 3.4, Math.PI
+          + / 2, 0.55);                                                  
+      240 +  }                                                           
+      241 
+       66 -    // Rooms                                                  
+       67 -    for (const r of ROOMS) {                                  
+       68 -      const inner = W / 2;                                    
+       69 -      const outer = inner + ROOM;                             
+       70 -      const cx = r.side * (inner + ROOM / 2);                 
+       71 -      box([T, H, ROOM], [r.side * (outer + T / 2), H / 2, r.z]
+          -); // back wall                                               
+       72 -      box([ROOM, H, T], [cx, H / 2, r.z + ROOM / 2 + T / 2]); 
+       73 -      box([ROOM, H, T], [cx, H / 2, r.z - ROOM / 2 - T / 2]); 
+       74 -      // placeholder props                                    
+       75 -      box([1.6, 0.8, 0.8], [cx + r.side * 1.5, 0.4, r.z - 2], 
+          -propMat);                                                     
+       76 -      box([0.9, 1.8, 0.6], [cx + r.side * 2.3, 0.9, r.z + 2.2]
+          -, propMat);                                                   
+       77 -      this.#ceilingLight(cx, r.z, 0.55);                      
+      242 +  #corridor() {                                               
+      243 +    const { red, panel, rust, dark } = this.mats;             
+      244 +    const len = STAIR.zBottom - CORRIDOR_END;                 
+      245 +    const mid = (STAIR.zBottom + CORRIDOR_END) / 2;           
+      246 +    // red emergency strips low on both walls, and along the c
+          +eiling edges                                                  
+      247 +    for (const s of [-1, 1]) {                                
+      248 +      this.#b([0.03, 0.04, len - 1], [s * (CW - 0.02), 0.28, m
+          +id], red, { collider: false });                               
+      249 +      this.#b([0.05, 0.03, len - 1], [s * (CW - 0.05), H - 0.0
+          +6, mid], red, { collider: false });                           
+      250      }
+      251 +    // ceiling light panels (dead until the power comes back) 
+      252 +    for (let z = -2; z > CORRIDOR_END + 1; z -= 4) this.#b([0.
+          +9, 0.04, 0.32], [0, H - 0.03, z], panel, { collider: false });
+      253 +    // pipes + cable tray along the ceiling                   
+      254 +    for (const [x, y, r] of [[-1.15, 2.72, 0.07], [-0.92, 2.78
+          +, 0.045], [1.12, 2.7, 0.09]]) {                               
+      255 +      const pipe = this.#b([r * 2, r * 2, len], [x, y, mid], r
+          +ust, { collider: false });                                    
+      256 +      pipe.geometry.dispose();                                
+      257 +      pipe.geometry = new THREE.CylinderGeometry(r, r, len, 10
+          +).rotateX(Math.PI / 2);                                       
+      258 +    }                                                         
+      259 +    this.#b([0.4, 0.03, len], [0.55, 2.9, mid], dark, { collid
+          +er: false });                                                 
+      260 +    // wall ribs every 4 m                                    
+      261 +    for (let z = -0.5; z > CORRIDOR_END; z -= 4) {            
+      262 +      if (Math.abs(z - GEN.door) < 1.3 || Math.abs(z - LAB.doo
+          +r) < 1.3) continue;                                           
+      263 +      for (const s of [-1, 1]) this.#b([0.12, H, 0.22], [s * (
+          +CW - 0.06), H / 2, z], rust, { collider: false });            
+      264 +    }                                                         
+      265 +    // door frames                                            
+      266 +    for (const [x, z] of [[-CW, GEN.door], [CW, LAB.door]]) { 
+      267 +      for (const dz of [-1, 1]) this.#b([T + 0.1, 2.3, 0.1], [
+          +x, 1.15, z + dz * (DOOR_W / 2 + 0.05)], rust, { collider: fals
+          +e });                                                         
+      268 +      this.#b([T + 0.1, 0.1, DOOR_W + 0.2], [x, 2.35, z], rust
+          +, { collider: false });                                       
+      269 +    }                                                         
+      270 +    // lab door: sliding panel, locked until the power returns
+          + (red/green lamp above)                                       
+      271 +    this.labDoor = this.box([0.08, 2.3, DOOR_W], [CW + T / 2, 
+          +1.15, LAB.door], rust, { cast: false });                      
+      272 +    this.labDoorCollider = this.physics.addBox(new THREE.Vecto
+          +r3(CW + T / 2, 1.15, LAB.door), new THREE.Vector3(T, 2.3, DOOR
+          +_W));                                                         
+      273 +    this.labLampMat = new THREE.MeshBasicMaterial({ color: new
+          + THREE.Color(3, 0.2, 0.15) });                                
+      274 +    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.
+          +08, 0.2), this.labLampMat);                                   
+      275 +    lamp.position.set(CW - 0.03, 2.55, LAB.door);             
+      276 +    this.root.add(lamp);                                      
+      277 +    this.interactable(this.labDoor, {                         
+      278 +      prompt: 'Lab door',                                     
+      279 +      onInteract: () => !this.power && this.#denied('NO POWER 
+          +— DOOR LOCKED'),                                              
+      280 +    });                                                       
+      281 +  }                                                           
+      282 
+       80 -    // Corridor lights: emissive panels everywhere, real point
+          - lights on a few.                                             
+       81 -    for (let z = -3; z > -LEN; z -= 6) this.#ceilingLight(0, z
+          -, z === -15 ? 0.2 : 1);                                       
+       82 -    this.#pointLight(0, -4, 0xc8dcff, 4);                     
+       83 -    this.#pointLight(0, -16, 0xc8dcff, 4, true);              
+       84 -    this.#pointLight(0, -27, 0xc8dcff, 4);                    
+       85 -    this.#pointLight(ROOMS[1].side * 4.5, ROOMS[1].z, 0xff3322
+          -, 2.5); // red emergency light                                
+       86 -                                                              
+       87 -    // Terminal in room 2                                     
+       88 -    const term = this.box([0.6, 0.45, 0.08], [ROOMS[1].side * 
+          -3.2, 1.05, ROOMS[1].z - 2],                                   
+       89 -      new THREE.MeshStandardMaterial({ color: 0x0a1410, emissi
+          -ve: 0x3dff8a, emissiveIntensity: 0.8 }), { collider: false });
+       90 -    this.interactable(term, {                                 
+       91 -      prompt: 'Read terminal',                                
+       92 -      onInteract: () => this.game.dialogue.say([              
+       93 -        { speaker: 'Log 14', text: 'Signal strength rising aga
+          -in. The relay is transmitting on its own.' },                 
+       94 -        { speaker: 'Log 14', text: 'Reactor access is at the e
+          -nd of the corridor.' },                                       
+       95 -      ]),                                                     
+      283 +  #generatorRoom() {                                          
+      284 +    const g = this.glbs;                                      
+      285 +    const cx = (GEN.x0 + GEN.x1) / 2;                         
+      286 +    const cz = (GEN.z0 + GEN.z1) / 2;                         
+      287 +    this.#single('generator', { x: cx - 1, z: cz + 0.2, size: 
+          +3.2 });                                                       
+      288 +    this.#instances('pipes', [                                
+      289 +      { x: GEN.x0 + 0.4, z: cz + 1.5, rotY: Math.PI / 2, size:
+          + 2.6 },                                                       
+      290 +      { x: GEN.x0 + 0.4, z: cz - 1.6, rotY: Math.PI / 2, size:
+          + 2.6 },                                                       
+      291 +      { x: cx - 2.5, z: GEN.z0 - 0.45, rotY: Math.PI, size: 2.
+          +4 },                                                          
+      292 +    ]);                                                       
+      293 +    this.#instances('cable_bundle', [                         
+      294 +      { x: cx + 1.4, z: cz - 0.6, rotY: 0.6, size: 1.0 },     
+      295 +      { x: cx - 3.2, z: cz - 2.6, rotY: 2.2, size: 0.8 },     
+      296 +    ], { collide: false });                                   
+      297 +    // frequency console against the south wall, facing into t
+          +he room                                                       
+      298 +    const con = this.#single('freq_console', { x: cx + 1.2, z:
+          + GEN.z1 + 0.55, rotY: 0, size: 1.25 });                       
+      299 +    this.consolePos = new THREE.Vector3(cx + 1.2, 1.2, GEN.z1 
+          ++ 0.6);                                                       
+      300 +    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.55
+          +, 0.32), this.screenMat = new THREE.MeshBasicMaterial({ color:
+          + new THREE.Color(0.2, 0.9, 1.6) }));                          
+      301 +    screen.position.set(cx + 1.2, 1.38, GEN.z1 + 0.95);       
+      302 +    screen.visible = false; // only a glow helper if the GLB i
+          +s missing                                                     
+      303 +    this.root.add(screen);                                    
+      304 +    this.consoleEntry = this.interactable(con ?? screen, {    
+      305 +      prompt: 'Use the frequency console',                    
+      306 +      distance: 2.8,                                          
+      307 +      onInteract: () => this.#openPuzzle(),                   
+      308      });
+      309 +    // breaker lamps on the generator: red now, green with pow
+          +er                                                            
+      310 +    this.genLampMat = new THREE.MeshBasicMaterial({ color: new
+          + THREE.Color(2.5, 0.15, 0.1) });                              
+      311 +    for (let i = 0; i < 3; i++) {                             
+      312 +      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.0
+          +35, 8, 6), this.genLampMat);                                  
+      313 +      lamp.position.set(cx - 2 + i * 0.18, 1.62, cz + 0.2);   
+      314 +      this.root.add(lamp);                                    
+      315 +    }                                                         
+      316 +    // desk by the door with the security memo                
+      317 +    this.#b([1.2, 0.05, 0.6], [GEN.x1 - 1.1, 0.76, GEN.z0 - 0.
+          +6], this.mats.rust);                                          
+      318 +    for (const [dx, dz] of [[-0.55, -0.25], [0.55, -0.25], [-0
+          +.55, 0.25], [0.55, 0.25]]) this.#b([0.04, 0.74, 0.04], [GEN.x1
+          + - 1.1 + dx, 0.37, GEN.z0 - 0.6 + dz], this.mats.dark, { colli
+          +der: false });                                                
+      319 +    this.#document('doc_03', GEN.x1 - 1.0, 0.79, GEN.z0 - 0.6,
+          + 0.4);                                                        
+      320 +    this.#sign(GEN.x0 + 0.03, 1.9, cz, Math.PI / 2, 0.6);     
+      321 +    this.#b([0.4, 0.05, 0.6], [cx + 1.2, 2.995, cz], this.mats
+          +.panel, { collider: false });                                 
+      322 +  }                                                           
+      323 
+       98 -    // Door to the reactor                                    
+       99 -    const door = this.box([1.4, 2.2, 0.08], [0, 1.1, -LEN + 0.
+          -05], new THREE.MeshStandardMaterial({ color: 0x5a3a20, roughne
+          -ss: 0.6, metalness: 0.6 }), { collider: false });             
+      100 -    this.interactable(door, {                                 
+      101 -      prompt: 'Go down to the reactor',                       
+      102 -      once: true,                                             
+      103 -      onInteract: () => {                                     
+      104 -        this.game.objectives.complete('find-reactor');        
+      105 -        this.game.scenes.load('reactor');                     
+      106 -      },                                                      
+      324 +  #lab() {                                                    
+      325 +    const cx = (LAB.x0 + LAB.x1) / 2;                         
+      326 +    this.tables = this.#instances('lab_table', [              
+      327 +      { x: cx - 0.3, z: -15.2, rotY: 0, size: 2.1 },          
+      328 +      { x: cx - 0.3, z: -18.4, rotY: Math.PI, size: 2.1 },    
+      329 +    ]);                                                       
+      330 +    const tableTop = this.tables.top ?? 0.95;                 
+      331 +    this.#instances('server_rack', [                          
+      332 +      { x: LAB.x1 - 0.4, z: -13.2, rotY: -Math.PI / 2, size: 2
+          +.1 },                                                         
+      333 +      { x: LAB.x1 - 0.4, z: -14.2, rotY: -Math.PI / 2, size: 2
+          +.1 },                                                         
+      334 +      { x: LAB.x1 - 0.4, z: -15.2, rotY: -Math.PI / 2, size: 2
+          +.1 },                                                         
+      335 +    ]);                                                       
+      336 +    // terminal with Kessler's day-40 log                     
+      337 +    const term = this.#single('terminal', { x: LAB.x1 - 0.65, 
+          +z: -18.0, rotY: -Math.PI / 2, size: 1.45 });                  
+      338 +    const termScreen = new THREE.Mesh(new THREE.PlaneGeometry(
+          +0.34, 0.24), new THREE.MeshBasicMaterial({ color: new THREE.Co
+          +lor(0.25, 1.1, 0.7) }));                                      
+      339 +    termScreen.position.set(LAB.x1 - 1.0, 1.25, -18.0);       
+      340 +    termScreen.rotation.y = -Math.PI / 2;                     
+      341 +    termScreen.visible = !term;                               
+      342 +    this.root.add(termScreen);                                
+      343 +    this.interactable(term ?? termScreen, { prompt: 'Read term
+          +inal log', onInteract: () => this.#read('doc_02') });         
+      344 +    // containment tubes along the back wall: the middle one i
+          +s open glass with the Lost inside                             
+      345 +    this.#instances('containment_tube', [                     
+      346 +      { x: cx - 2.2, z: LAB.z1 + 0.9, rotY: 0, size: 2.7 },   
+      347 +      { x: cx + 2.4, z: LAB.z1 + 0.9, rotY: 0, size: 2.7 },   
+      348 +    ]);                                                       
+      349 +    this.lostPos = new THREE.Vector3(cx + 0.1, 0, LAB.z1 + 1.0
+          +);                                                            
+      350 +    this.#lostTube(this.lostPos);                             
+      351 +    // card + day-1 log on the first table                    
+      352 +    this.#document('doc_01', cx - 0.75, tableTop + 0.012, -15.
+          +1, -0.3);                                                     
+      353 +    this.cardObj = this.#single('access_card', { x: cx + 0.15,
+          + y: tableTop + 0.005, z: -15.05, size: 0.11, lay: true, collid
+          +e: false });                                                  
+      354 +    if (this.cardObj) {                                       
+      355 +      const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.16
+          +, 0.12), new THREE.MeshBasicMaterial({ color: 0x4fb4ff, transp
+          +arent: true, opacity: 0.25, depthWrite: false, blending: THREE
+          +.AdditiveBlending }));                                        
+      356 +      glow.rotation.x = -Math.PI / 2;                         
+      357 +      glow.position.y = 0.004;                                
+      358 +      this.cardObj.add(glow);                                 
+      359 +      this.cardEntry = this.interactable(this.cardObj, { promp
+          +t: 'Take the access card', distance: 2.4, once: true, onIntera
+          +ct: () => this.#takeCard() });                                
+      360 +    }                                                         
+      361 +    this.#sign(LAB.x0 + 0.03, 1.9, -13.2, Math.PI / 2, 0.5);  
+      362 +    for (const z of [-14, -17, -20.5]) this.#b([0.4, 0.05, 1.2
+          +], [cx, 2.995, z], this.mats.panel, { collider: false });     
+      363 +  }                                                           
+      364 +                                                              
+      365 +  /** Procedural glass tube (so the hologram shows through) wi
+          +th the Lost hologram. */                                      
+      366 +  #lostTube(p) {                                              
+      367 +    const { rust, glass, cyan } = this.mats;                  
+      368 +    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.7
+          +, 0.78, 0.35, 20), rust);                                     
+      369 +    base.position.set(p.x, 0.175, p.z);                       
+      370 +    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.72
+          +, 0.62, 0.3, 20), rust);                                      
+      371 +    cap.position.set(p.x, 2.55, p.z);                         
+      372 +    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 
+          +0.025, 6, 28).rotateX(Math.PI / 2), cyan);                    
+      373 +    ring.position.set(p.x, 0.37, p.z);                        
+      374 +    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.6
+          +2, 0.62, 2.05, 24, 1, true), glass);                          
+      375 +    tube.position.set(p.x, 1.38, p.z);                        
+      376 +    tube.renderOrder = 3;                                     
+      377 +    this.static.add(base, cap, ring);                         
+      378 +    this.root.add(tube);                                      
+      379 +    this.physics.addCylinder(new THREE.Vector3(p.x, 1.3, p.z),
+          + 0.75, 2.6);                                                  
+      380 +    this.holo = buildHologram();                              
+      381 +    this.holo.mesh.position.set(p.x, 0.38, p.z);              
+      382 +    this.holo.mesh.rotation.y = 0.25;                         
+      383 +    this.holo.mesh.scale.setScalar(1.02);                     
+      384 +    this.root.add(this.holo.mesh);                            
+      385 +  }                                                           
+      386 +                                                              
+      387 +  #securityDoor() {                                           
+      388 +    const z = CORRIDOR_END;                                   
+      389 +    const door = this.#single('door_security', { x: 0, z: z - 
+          +0.05, size: 2.6, collide: false });                           
+      390 +    this.secDoor = door ?? this.box([SEC_W, 2.6, 0.15], [0, 1.
+          +3, z - 0.05], this.mats.rust, { cast: false, collider: false }
+          +);                                                            
+      391 +    this.secDoorCollider = this.physics.addBox(new THREE.Vecto
+          +r3(0, 1.3, z - 0.1), new THREE.Vector3(SEC_W, 2.6, 0.3));     
+      392 +    this.secDoorX = this.secDoor.position.x;                  
+      393 +    // card reader on the corridor wall beside the door       
+      394 +    const reader = new THREE.Group();                         
+      395 +    const body = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.
+          +26, 0.16), this.mats.dark);                                   
+      396 +    this.readerMat = new THREE.MeshBasicMaterial({ color: new 
+          +THREE.Color(2.4, 0.2, 0.1) });                                
+      397 +    const led = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.0
+          +4, 0.1), this.readerMat);                                     
+      398 +    led.position.set(-0.03, 0.08, 0);                         
+      399 +    reader.add(body, led);                                    
+      400 +    reader.position.set(CW - 0.03, 1.3, z + 0.6);             
+      401 +    this.root.add(reader);                                    
+      402 +    const open = { prompt: 'Use the access card', onInteract: 
+          +() => this.#useDoor() };                                      
+      403 +    this.readerEntry = this.interactable(reader, open);       
+      404 +    this.doorEntry = this.interactable(this.secDoor, { ...open
+          +, distance: 2.4 });                                           
+      405 +    // Mara's note taped to the wall on the other side        
+      406 +    this.#document('doc_04', -CW + 0.02, 1.45, z + 0.7, 0, tru
+          +e);                                                           
+      407 +    this.#sign(0, 2.95, z + 0.02, 0, 0.5, true);              
+      408 +  }                                                           
+      409 +                                                              
+      410 +  #hall() {                                                   
+      411 +    const { red, cyan, dark } = this.mats;                    
+      412 +    const tubes = [];                                         
+      413 +    for (const x of [-4.5, 4.5]) for (let z = -39; z >= -57.5;
+          + z -= 4.6) tubes.push({ x, z, rotY: x < 0 ? Math.PI / 2 : -Mat
+          +h.PI / 2, size: 2.6 });                                       
+      414 +    this.#instances('containment_tube', tubes);               
+      415 +    // cold glow rings at each tube base + floor strips       
+      416 +    for (const t of tubes) {                                  
+      417 +      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62
+          +, 0.02, 5, 24).rotateX(Math.PI / 2), cyan);                   
+      418 +      ring.position.set(t.x, 0.03, t.z);                      
+      419 +      this.static.add(ring);                                  
+      420 +    }                                                         
+      421 +    for (const s of [-1, 1]) {                                
+      422 +      this.#b([0.04, 0.04, HALL.z0 - HALL.z1 - 1], [s * (HALL.
+          +x - 0.03), 0.25, (HALL.z0 + HALL.z1) / 2], red, { collider: fa
+          +lse });                                                       
+      423 +    }                                                         
+      424 +    // gantry beams across the ceiling                        
+      425 +    for (let z = -37; z > HALL.z1; z -= 6) this.#b([2 * HALL.x
+          +, 0.35, 0.3], [0, HALL.h - 0.35, z], dark, { collider: false }
+          +);                                                            
+      426 +    // a few surviving ceiling lights, very dim               
+      427 +    for (const z of [-44, -58]) this.#b([0.4, 0.05, 1.4], [0, 
+          +HALL.h - 0.55, z], this.mats.panel, { collider: false });     
+      428 +    this.#sign(-HALL.x + 0.03, 2.2, -45, Math.PI / 2, 0.7);   
+      429 +    this.#sign(HALL.x - 0.03, 2.2, -52, -Math.PI / 2, 0.7);   
+      430 +  }                                                           
+      431 +                                                              
+      432 +  #elevator() {                                               
+      433 +    const z = HALL.z1;                                        
+      434 +    const { rust, cyan } = this.mats;                         
+      435 +    // open doors slid into the frame + call panel at the back
+      436 +    for (const s of [-1, 1]) this.#b([0.7, H - 0.1, 0.08], [s 
+          +* (LIFT.w - 0.3), (H - 0.1) / 2, z - 0.1], rust, { collider: f
+          +alse });                                                      
+      437 +    this.#b([2 * LIFT.w, 0.08, 0.3], [0, H - 0.04, z - 0.1], c
+          +yan, { collider: false });                                    
+      438 +    const panel = new THREE.Group();                          
+      439 +    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.
+          +45, 0.05), this.mats.dark);                                   
+      440 +    this.liftLampMat = new THREE.MeshBasicMaterial({ color: ne
+          +w THREE.Color(0.4, 1.6, 2.2) });                              
+      441 +    const btn = new THREE.Mesh(new THREE.CircleGeometry(0.045,
+          + 14), this.liftLampMat);                                      
+      442 +    btn.position.set(0, -0.05, 0.03);                         
+      443 +    const arrow = new THREE.Mesh(new THREE.CircleGeometry(0.03
+          +, 3), this.liftLampMat);                                      
+      444 +    arrow.rotation.z = -Math.PI / 2;                          
+      445 +    arrow.position.set(0, 0.1, 0.03);                         
+      446 +    panel.add(plate, btn, arrow);                             
+      447 +    panel.position.set(LIFT.w - 0.35, 1.25, LIFT.z1 + 0.06);  
+      448 +    this.root.add(panel);                                     
+      449 +    this.liftPos = new THREE.Vector3(0, 1.2, (z + LIFT.z1) / 2
+          +);                                                            
+      450 +    this.interactable(panel, { prompt: 'Take the elevator down
+          +', distance: 2.8, once: true, onInteract: () => this.#takeLift
+          +() });                                                        
+      451 +  }                                                           
+      452 +                                                              
+      453 +  /** Puddles, rubble, papers, cables. */                     
+      454 +  #dressing() {                                               
+      455 +    const r = rng(7);                                         
+      456 +    const { water, wall, paper, cable } = this.mats;          
+      457 +    const add = (geo, mat) => {                               
+      458 +      const m = new THREE.Mesh(geo, mat);                     
+      459 +      this.root.add(m);                                       
+      460 +      return m;                                               
+      461 +    };                                                        
+      462 +    add(puddleGeometry([                                      
+      463 +      { x: 0.4, z: -4.5, r: 0.5 }, { x: -0.6, z: -12, r: 0.7 }
+          +, { x: 0.3, z: -23, r: 0.6 }, { x: -0.2, z: -29.5, r: 0.45 }, 
+      464 +      { x: -6, z: -3.5, r: 0.8 }, { x: 4.5, z: -21, r: 0.5 }, 
+          +{ x: -2.2, z: -40, r: 1.1 }, { x: 2.5, z: -50, r: 0.9 },      
+      465 +      { x: -1.4, z: -60, r: 1.2 }, { x: 0.8, z: -63.5, r: 0.6 
+          +},                                                            
+      466 +    ], r), water);                                            
+      467 +    add(debrisGeometry([                                      
+      468 +      { x: 1.1, z: -9, n: 10, spread: 0.4, slab: true }, { x: 
+          +-1.0, z: -26, n: 12, spread: 0.45 }, { x: -9.5, z: -9.5, n: 8 
+          +},                                                            
+      469 +      { x: 10.6, z: -22.2, n: 9, spread: 0.5, slab: true }, { 
+          +x: -7.2, z: -36, n: 14, spread: 0.6, slab: true },            
+      470 +      { x: -7.3, z: -62, n: 10, spread: 0.5 }, { x: 0.9, z: -3
+          +1.5, n: 6, spread: 0.3 },                                     
+      471 +    ], r), wall);                                             
+      472 +    add(paperGeometry([                                       
+      473 +      { x: -0.3, z: -14, n: 5 }, { x: 6, z: -17, n: 6, spread:
+          + 1.0 }, { x: -3.5, z: -3.2, n: 3 }, { x: 0.4, z: -33, n: 4 }, 
+      474 +      { x: -2.5, z: -46, n: 4, spread: 1.2 },                 
+      475 +    ], r), paper);                                            
+      476 +    add(cableGeometry([                                       
+      477 +      [-0.9, 2.95, -7.5, 0.8, 2.95, -10.5, 0.9], [0.9, 2.95, -
+          +19, -0.6, 2.95, -22, 1.4], [-0.7, 2.95, -27, 0.9, 2.95, -29.5,
+          + 0.7],                                                        
+      478 +      [-3, 5.6, -41, 2.6, 5.6, -47, 2.2], [3.5, 5.6, -50, -2.0
+          +, 5.6, -55, 2.8], [-6, 2.95, -5, -3, 2.95, -8.5, 0.8],        
+      479 +      [4, 2.95, -13, 8, 2.95, -15, 0.6],                      
+      480 +    ]), cable);                                               
+      481 +    this.#instances('cable_bundle', [                         
+      482 +      { x: -1.05, z: -20.5, rotY: 1.2, size: 0.7 }, { x: 6.6, 
+          +z: -64.5, rotY: 0.4, size: 0.9 }, { x: -6.5, z: -47.5, rotY: 2
+          +.0, size: 1.0 },                                              
+      483 +    ], { collide: false });                                   
+      484 +    this.#sign(CW - 0.03, 1.7, -9, -Math.PI / 2, 0.5);        
+      485 +    this.#sign(-CW + 0.03, 1.7, -24, Math.PI / 2, 0.5);       
+      486 +  }                                                           
+      487 +                                                              
+      488 +  /** Exactly three small point lights (no shadows): two in th
+          +e corridor, one in the generator room. */                     
+      489 +  #lights() {                                                 
+      490 +    const mk = (x, y, z, color, intensity, dist) => {         
+      491 +      const l = new THREE.PointLight(color, intensity, dist, 1
+          +.8);                                                          
+      492 +      l.position.set(x, y, z);                                
+      493 +      l.castShadow = false;                                   
+      494 +      l.userData.base = intensity;                            
+      495 +      this.root.add(l);                                       
+      496 +      return l;                                               
+      497 +    };                                                        
+      498 +    this.lights = [                                           
+      499 +      mk(0, 2.6, -3.5, 0xff2a18, 2.4, 9),                     
+      500 +      mk(0, 2.6, -20, 0xff2a18, 2.4, 9),                      
+      501 +      mk((GEN.x0 + GEN.x1) / 2 + 1, 2.5, GEN.z1 + 2, 0xff3a1e,
+          + 1.6, 8),                                                     
+      502 +    ];                                                        
+      503 +  }                                                           
+      504 +                                                              
+      505 +  // --- prop helpers ----------------------------------------
+          +--------------------------                                    
+      506 +                                                              
+      507 +  /**                                                         
+      508 +   * Instanced GLB copies, normalised to 1 m on the prop's spe
+          +c key, then scaled by `size`.                                 
+      509 +   * Adds a box collider per instance (shrunk a little so inte
+          +ract rays are not blocked).                                   
+      510 +   * Returns the group with .top = top height of the first ins
+          +tance.                                                        
+      511 +   */                                                         
+      512 +  #instances(name, list, { collide = true, shrink = 0.85 } = {
+          +}) {                                                          
+      513 +    const gltf = this.glbs[name];                             
+      514 +    const P = PROPS[name];                                    
+      515 +    const transforms = list.map((t) => ({ position: new THREE.
+          +Vector3(t.x, t.y ?? 0, t.z), rotY: (t.rotY ?? 0) + P.yaw, scal
+          +e: t.size }));                                                
+      516 +    let group;                                                
+      517 +    let bb;                                                   
+      518 +    if (gltf) {                                               
+      519 +      group = instancedFromGLB(gltf, transforms, P.spec, 1);  
+      520 +      const im = group.children[0];                           
+      521 +      im.geometry.computeBoundingBox();                       
+      522 +      bb = im.geometry.boundingBox.clone();                   
+      523 +      group.traverse((o) => o.isMesh && (o.castShadow = o.rece
+          +iveShadow = false));                                          
+      524 +    } else {                                                  
+      525 +      group = new THREE.Group();                              
+      526 +      bb = new THREE.Box3(new THREE.Vector3(-0.4, 0, -0.3), ne
+          +w THREE.Vector3(0.4, 1, 0.3));                                
+      527 +      const geo = new THREE.BoxGeometry(0.8, 1, 0.6).translate
+          +(0, 0.5, 0);                                                  
+      528 +      const im = new THREE.InstancedMesh(geo, this.mats.rust, 
+          +transforms.length);                                           
+      529 +      const m = new THREE.Matrix4();                          
+      530 +      transforms.forEach((t, i) => im.setMatrixAt(i, m.compose
+          +(t.position, _q.setFromAxisAngle(_up, t.rotY), _v.setScalar(t.
+          +scale))));                                                    
+      531 +      group.add(im);                                          
+      532 +    }                                                         
+      533 +    this.root.add(group);                                     
+      534 +    if (collide) {                                            
+      535 +      for (const t of transforms) {                           
+      536 +        const size = bb.getSize(new THREE.Vector3()).multiplyS
+          +calar(t.scale);                                               
+      537 +        size.x *= shrink;                                     
+      538 +        size.z *= shrink;                                     
+      539 +        const centre = bb.getCenter(new THREE.Vector3()).multi
+          +plyScalar(t.scale).applyAxisAngle(_up, t.rotY).add(t.position)
+          +;                                                             
+      540 +        this.physics.addBox(centre, size, _q.setFromAxisAngle(
+          +_up, t.rotY).clone());                                        
+      541 +      }                                                       
+      542 +    }                                                         
+      543 +    group.top = bb.max.y * (list[0]?.size ?? 1) + (list[0]?.y 
+          +?? 0);                                                        
+      544 +    return group;                                             
+      545 +  }                                                           
+      546 +                                                              
+      547 +  /** One GLB clone (own material, interactable). lay: rotate 
+          +a standing card flat. Null if missing. */                     
+      548 +  #single(name, { x, y = 0, z, rotY = 0, size, lay = false, co
+          +llide = true, shrink = 0.8 }) {                               
+      549 +    const gltf = this.glbs[name];                             
+      550 +    if (!gltf) return null;                                   
+      551 +    const P = PROPS[name];                                    
+      552 +    const obj = fitGLB(gltf, P.spec, size);                   
+      553 +    obj.traverse((o) => o.isMesh && (o.castShadow = o.receiveS
+          +hadow = false));                                              
+      554 +    if (lay) {                                                
+      555 +      // the card GLB stands upright (thin along x): lie it do
+          +wn on the table                                               
+      556 +      const inner = obj.children[0];                          
+      557 +      inner.rotation.z = Math.PI / 2;                         
+      558 +      inner.updateMatrixWorld(true);                          
+      559 +      const bb = new THREE.Box3().setFromObject(inner);       
+      560 +      inner.position.y -= bb.min.y;                           
+      561 +    }                                                         
+      562 +    obj.position.set(x, y, z);                                
+      563 +    obj.rotation.y = rotY + P.yaw;                            
+      564 +    this.root.add(obj);                                       
+      565 +    if (collide) {                                            
+      566 +      obj.updateMatrixWorld(true);                            
+      567 +      const local = new THREE.Box3().setFromObject(obj.childre
+          +n[0]);                                                        
+      568 +      obj.children[0].updateMatrixWorld(true);                
+      569 +      const bb = new THREE.Box3();                            
+      570 +      obj.children[0].traverse((o) => {                       
+      571 +        if (!o.isMesh) return;                                
+      572 +        o.geometry.computeBoundingBox();                      
+      573 +        bb.union(o.geometry.boundingBox.clone().applyMatrix4(n
+          +ew THREE.Matrix4().multiplyMatrices(new THREE.Matrix4().copy(o
+          +bj.matrixWorld).invert(), o.matrixWorld)));                   
+      574 +      });                                                     
+      575 +      const s = bb.getSize(new THREE.Vector3());              
+      576 +      s.x *= shrink;                                          
+      577 +      s.z *= shrink;                                          
+      578 +      const c = bb.getCenter(new THREE.Vector3()).applyAxisAng
+          +le(_up, obj.rotation.y).add(obj.position);                    
+      579 +      obj.userData.collider = this.physics.addBox(c, s, _q.set
+          +FromAxisAngle(_up, obj.rotation.y).clone());                  
+      580 +      void local;                                             
+      581 +    }                                                         
+      582 +    return obj;                                               
+      583 +  }                                                           
+      584 +                                                              
+      585 +  /** Warning sign (instanced GLB) on a wall. rotY turns its f
+          +ace; ceiling=true hangs it above a door. */                   
+      586 +  #sign(x, y, z, rotY, size) {                                
+      587 +    (this.signList ??= []).push({ x, y: y - size / 2, z, rotY,
+          + size });                                                     
+      588 +    if (!this.signTimer) {                                    
+      589 +      this.signTimer = true;                                  
+      590 +      queueMicrotask(() => {});                               
+      591 +    }                                                         
+      592 +  }                                                           
+      593 +                                                              
+      594 +  /** A readable sheet of paper (own mesh, faintly self-lit so
+          + it can be found with the flashlight). */                     
+      595 +  #document(id, x, y, z, rotY = 0, onWall = false) {          
+      596 +    const mat = new THREE.MeshStandardMaterial({ map: paperTex
+          +ture(), color: 0xd8d2c4, roughness: 0.9, emissive: 0x6d6a60, e
+          +missiveIntensity: 0.18, side: THREE.DoubleSide });            
+      597 +    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.21,
+          + 0.297), mat);                                                
+      598 +    if (onWall) {                                             
+      599 +      sheet.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2;  
+      600 +      sheet.rotation.z = 0.06;                                
+      601 +    } else {                                                  
+      602 +      sheet.rotation.x = -Math.PI / 2;                        
+      603 +      sheet.rotation.z = rotY;                                
+      604 +    }                                                         
+      605 +    sheet.position.set(x, y, z);                              
+      606 +    this.root.add(sheet);                                     
+      607 +    (this.docObjs ??= {})[id] = sheet;                        
+      608 +    this.interactable(sheet, { prompt: id === 'doc_04' ? 'Read
+          + the handwritten note' : 'Read document', distance: 2.4, onInt
+          +eract: () => this.#read(id) });                               
+      609 +  }                                                           
+      610 +                                                              
+      611 +  // --- story -----------------------------------------------
+          +--------------------------                                    
+      612 +                                                              
+      613 +  start(state) {                                              
+      614 +    const g = this.game;                                      
+      615 +    this.#placeSigns();                                       
+      616 +    g.scanner.setGuide(() => this.#guidePoint());             
+      617 +    this.offs.push(                                           
+      618 +      events.on('document:read', ({ id }) => this.#onDocument(
+          +id)),                                                         
+      619 +      events.on('enemy:dissolved', ({ enemy }) => {           
+      620 +        if (this.echoes.includes(enemy)) this.echoesKilled++; 
+      621 +        if (enemy === this.listener) this.listenerDead = true;
+      622 +      }),                                                     
+      623 +    );                                                        
+      624 +    if (!state) {                                             
+      625 +      g.objectives.set('restore-power', 'Restore power', 'BELO
+          +W ZERO');                                                     
+      626 +      this.#after(1.6, () => g.dialogue.play('fa_mara_04'));  
+      627 +      g.mark('facility_start');                               
+      628 +      return;                                                 
+      629 +    }                                                         
+      630 +    // checkpoint restore (objectives come back through the Ch
+          +eckpointSystem)                                               
+      631 +    this.stage = state.stage ?? 'power';                      
+      632 +    for (const id of state.docs ?? []) this.docs.add(id);     
+      633 +    this.lostSeen = !!state.lostSeen;                         
+      634 +    this.flags = { ...(state.flags ?? {}) };                  
+      635 +    this.echoesKilled = state.echoesKilled ?? 0;              
+      636 +    this.listenerDead = !!state.listenerDead;                 
+      637 +    if (state.card) this.#takeCard(true);                     
+      638 +    if (state.power) this.#powerOn(true);                     
+      639 +    if (state.doorOpen) this.#openDoor(true);                 
+      640 +  }                                                           
+      641 +                                                              
+      642 +  getState() {                                                
+      643 +    return {                                                  
+      644 +      stage: this.stage, power: this.power, docs: [...this.doc
+          +s], card: this.card, lostSeen: this.lostSeen,                 
+      645 +      doorOpen: this.doorOpen, echoesKilled: this.echoesKilled
+          +, listenerDead: this.listenerDead, flags: { ...this.flags },  
+      646 +    };                                                        
+      647 +  }                                                           
+      648 +                                                              
+      649 +  #after(seconds, fn) {                                       
+      650 +    this.timers.push({ t: seconds, fn });                     
+      651 +  }                                                           
+      652 +                                                              
+      653 +  #openPuzzle() {                                             
+      654 +    const g = this.game;                                      
+      655 +    if (this.power) {                                         
+      656 +      g.ui.toast('POWER RESTORED — RELAY STABLE', 2.5);       
+      657 +      return;                                                 
+      658 +    }                                                         
+      659 +    g.mark('puzzle_open');                                    
+      660 +    g.openModal(new FrequencyPuzzle(g, {                      
+      661 +      id: 'generator', title: 'FREQUENCY CALIBRATION', subtitl
+          +e: 'GENERATOR B-2 · RELAY SYNC',                              
+      662 +      target: PUZZLE_FREQ, targetGain: 0.72, start: 112.4, sta
+          +rtGain: 0.3,                                                  
+      663 +      onSolve: () => this.#powerOn(),                         
+      664 +    }));                                                      
+      665 +  }                                                           
+      666 +                                                              
+      667 +  #powerOn(instant = false) {                                 
+      668 +    const g = this.game;                                      
+      669 +    if (this.power) return;                                   
+      670 +    this.power = true;                                        
+      671 +    this.powerT = instant ? 10 : 0;                           
+      672 +    this.genLampMat.color.setRGB(0.2, 2.6, 0.6);              
+      673 +    this.labLampMat.color.setRGB(0.2, 2.6, 0.6);              
+      674 +    this.labDoorOpenT = instant ? 1 : 0;                      
+      675 +    if (this.labDoorCollider) {                               
+      676 +      this.physics.world.removeCollider(this.labDoorCollider, 
+          +false);                                                       
+      677 +      this.labDoorCollider = null;                            
+      678 +    }                                                         
+      679 +    this.consoleEntry.prompt = 'Frequency console';           
+      680 +    for (let i = 0; i < 2 - this.echoesKilled; i++) this.#spaw
+          +nCorridorEcho(i);                                             
+      681 +    if (instant) return;                                      
+      682 +    g.mark('power');                                          
+      683 +    g.audio.staticBurst(0.8, 0.2, 400);                       
+      684 +    g.shake(0.15);                                            
+      685 +    g.objectives.complete('restore-power');                   
+      686 +    g.objectives.set('search-lab', 'Search the lab', 'PROJECT 
+          +LULLABY');                                                    
+      687 +    this.stage = 'lab';                                       
+      688 +    this.#after(2.2, () => g.dialogue.play('fa_unknown_02')); 
+      689 +  }                                                           
+      690 +                                                              
+      691 +  #spawnCorridorEcho(i) {                                     
+      692 +    const routes = [                                          
+      693 +      [new THREE.Vector3(0, 0, -30), new THREE.Vector3(0.3, 0,
+          + -10)],                                                       
+      694 +      [new THREE.Vector3(-0.2, 0, -14), new THREE.Vector3(0, 0
+          +, -31)],                                                      
+      695 +    ];                                                        
+      696 +    const start = [new THREE.Vector3(0, 0, -31), new THREE.Vec
+          +tor3(0, 0, -25)][i];                                          
+      697 +    const echo = this.game.enemies.spawnEcho({ position: start
+          +, yaw: Math.PI, route: routes[i] });                          
+      698 +    this.echoes.push(echo);                                   
+      699 +  }                                                           
+      700 +                                                              
+      701 +  #read(id) {                                                 
+      702 +    this.game.openModal(new DocumentReader(this.game, id));   
+      703 +  }                                                           
+      704 +                                                              
+      705 +  #onDocument(id) {                                           
+      706 +    if (this.docs.has(id)) return;                            
+      707 +    this.docs.add(id);                                        
+      708 +    this.game.mark(`read_${id}`);                             
+      709 +    this.#progress();                                         
+      710 +  }                                                           
+      711 +                                                              
+      712 +  #takeCard(silent = false) {                                 
+      713 +    this.card = true;                                         
+      714 +    if (this.cardObj) this.cardObj.visible = false;           
+      715 +    if (this.cardEntry) this.game.interaction.unregister(this.
+          +cardEntry);                                                   
+      716 +    this.readerEntry.prompt = this.doorEntry.prompt = 'Use the
+          + access card';                                                
+      717 +    if (silent) return;                                       
+      718 +    this.game.mark('card');                                   
+      719 +    this.game.audio.beep(1500, 0.06, 0.08);                   
+      720 +    this.game.ui.toast('ACCESS CARD — LEVEL 3 CONTAINMENT', 3)
+          +;                                                             
+      721 +    this.#progress();                                         
+      722 +  }                                                           
+      723 +                                                              
+      724 +  /** Objective chain; later beats can arrive first (any order
+          +), so loop until nothing changes. */                          
+      725 +  #progress() {                                               
+      726 +    const o = this.game.objectives;                           
+      727 +    for (let changed = true; changed;) {                      
+      728 +      changed = false;                                        
+      729 +      if (this.stage === 'lab' && this.lostSeen && this.docs.s
+          +ize >= 2) {                                                   
+      730 +        o.complete('search-lab');                             
+      731 +        o.set('the-lost', 'Find out what happened here', 'THE 
+          +LOST');                                                       
+      732 +        this.stage = 'lost';                                  
+      733 +        changed = true;                                       
+      734 +      }                                                       
+      735 +      if (this.stage === 'lost' && this.docs.has('doc_04') && 
+          +this.card) {                                                  
+      736 +        o.complete('the-lost');                               
+      737 +        o.set('her-voice', 'Get past the containment hall', 'H
+          +ER VOICE');                                                   
+      738 +        this.stage = 'hall';                                  
+      739 +        changed = true;                                       
+      740 +      }                                                       
+      741 +    }                                                         
+      742 +  }                                                           
+      743 +                                                              
+      744 +  #denied(text) {                                             
+      745 +    this.game.audio.beep(240, 0.12, 0.1);                     
+      746 +    this.game.ui.toast(text, 2.2);                            
+      747 +  }                                                           
+      748 +                                                              
+      749 +  #useDoor() {                                                
+      750 +    if (this.doorOpen) return;                                
+      751 +    if (!this.power) return this.#denied('NO POWER');         
+      752 +    if (!this.card) return this.#denied('ACCESS DENIED — KEYCA
+          +RD REQUIRED');                                                
+      753 +    this.#openDoor();                                         
+      754 +  }                                                           
+      755 +                                                              
+      756 +  #openDoor(instant = false) {                                
+      757 +    const g = this.game;                                      
+      758 +    if (this.doorOpen) return;                                
+      759 +    this.doorOpen = true;                                     
+      760 +    this.doorT = instant ? 1 : 0;                             
+      761 +    this.readerMat.color.setRGB(0.2, 2.6, 0.6);               
+      762 +    this.physics.world.removeCollider(this.secDoorCollider, fa
+          +lse);                                                         
+      763 +    g.interaction.unregister(this.readerEntry);               
+      764 +    g.interaction.unregister(this.doorEntry);                 
+      765 +    if (!this.listenerDead) {                                 
+      766 +      this.listener = g.enemies.spawnListener({               
+      767 +        position: new THREE.Vector3(0, 0, -47), yaw: Math.PI, 
+      768 +        route: [new THREE.Vector3(0, 0, -41.5), new THREE.Vect
+          +or3(1.4, 0, -49), new THREE.Vector3(0, 0, -56), new THREE.Vect
+          +or3(-1.4, 0, -49)],                                           
+      769 +      });                                                     
+      770 +    }                                                         
+      771 +    if (instant) return;                                      
+      772 +    g.mark('door_open');                                      
+      773 +    g.audio.staticBurst(0.6, 0.15, 500);                      
+      774 +    // the door forces the story forward if the note/card orde
+          +r was skipped                                                 
+      775 +    if (this.stage !== 'hall' && this.stage !== 'heart') {    
+      776 +      for (const id of ['restore-power', 'search-lab', 'the-lo
+          +st']) g.objectives.complete(id);                              
+      777 +      g.objectives.set('her-voice', 'Get past the containment 
+          +hall', 'HER VOICE');                                          
+      778 +      this.stage = 'hall';                                    
+      779 +    }                                                         
+      780 +    this.#after(1.2, () => g.dialogue.play('fa_mara_05'));    
+      781 +    this.#after(1.4, () => {                                  
+      782 +      g.ui.setHint('[C] CROUCH — MOVE SLOWLY, IT HEARS YOU'); 
+      783 +      this.#after(7, () => g.ui.setHint(null));               
+      784      });
+      785    }
+      786 
+      110 -  start() {                                                   
+      111 -    this.game.objectives.set('find-reactor', 'Find the reactor
+          - access');                                                    
+      787 +  #takeLift() {                                               
+      788 +    const g = this.game;                                      
+      789 +    g.mark('elevator');                                       
+      790 +    g.objectives.complete('her-voice');                       
+      791 +    g.objectives.complete('the-heart');                       
+      792 +    g.audio.beep(660, 0.2, 0.1);                              
+      793 +    g.scenes.load('reactor');                                 
+      794    }
+      795 
+      796 +  /** Scanner points the way: the next door towards the curren
+          +t goal. */                                                    
+      797 +  #guidePoint() {                                             
+      798 +    const p = this.game.player.position;                      
+      799 +    const inGen = p.x < -CW && p.z < GEN.z0 && p.z > GEN.z1;  
+      800 +    const inLab = p.x > CW && p.z < LAB.z0 && p.z > LAB.z1;   
+      801 +    const inHall = p.z < CORRIDOR_END;                        
+      802 +    const goal = this.stage === 'power' ? 'gen' : this.stage =
+          +== 'lab' || this.stage === 'lost' ? (this.stage === 'lost' && 
+          +this.card ? 'door' : 'lab') : 'lift';                         
+      803 +    if (goal === 'gen') return inGen ? _guide.copy(this.consol
+          +ePos) : _guide.set(-CW, 1.2, GEN.door);                       
+      804 +    if (goal === 'lab') return inLab ? _guide.set(this.lostPos
+          +.x, 1.2, -16) : _guide.set(CW, 1.2, LAB.door);                
+      805 +    if (inGen) return _guide.set(-CW, 1.2, GEN.door);         
+      806 +    if (inLab) return _guide.set(CW, 1.2, LAB.door);          
+      807 +    if (goal === 'door' || !inHall) return _guide.set(0, 1.2, 
+          +CORRIDOR_END);                                                
+      808 +    return _guide.copy(this.liftPos);                         
+      809 +  }                                                           
+      810 +                                                              
+      811 +  #placeSigns() {                                             
+      812 +    if (!this.signList?.length || this.signsPlaced) return;   
+      813 +    this.signsPlaced = true;                                  
+      814 +    this.#instances('warning_sign', this.signList, { collide: 
+          +false });                                                     
+      815 +  }                                                           
+      816 +                                                              
+      817 +  // --- per frame -------------------------------------------
+          +--------------------------                                    
+      818 +                                                              
+      819    update(dt) {
+      820      super.update(dt);
+      116 -    for (const l of this.flickerLights) {                     
+      117 -      const f = Math.sin(this.time * 23) * Math.sin(this.time 
+          -* 7.3) > 0.6 ? 0.15 : 1;                                      
+      118 -      l.intensity = l.userData.base * f;                      
+      821 +    const g = this.game;                                      
+      822 +    const p = g.player.position;                              
+      823 +    for (const t of [...this.timers]) {                       
+      824 +      if ((t.t -= dt) <= 0) {                                 
+      825 +        this.timers.splice(this.timers.indexOf(t), 1);        
+      826 +        t.fn();                                               
+      827 +      }                                                       
+      828      }
+      120 -  }                                                           
+      829 
+      122 -  #ceilingLight(x, z, strength) {                             
+      123 -    const mat = new THREE.MeshStandardMaterial({ color: 0x1111
+          -11, emissive: 0xdde8ff, emissiveIntensity: 2.2 * strength }); 
+      124 -    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.
+          -04, 0.3), mat);                                               
+      125 -    panel.position.set(x, H - 0.02, z);                       
+      126 -    this.root.add(panel);                                     
+      830 +    // triggers                                               
+      831 +    if (!this.flags.genRoom && p.x < -CW - 0.6 && p.z < GEN.z0
+          + && p.z > GEN.z1 && !this.power) {                            
+      832 +      this.flags.genRoom = true;                              
+      833 +      g.dialogue.play('fa_elias_03');                         
+      834 +    }                                                         
+      835 +    const lostD = Math.hypot(p.x - this.lostPos.x, p.z - this.
+          +lostPos.z);                                                   
+      836 +    if (!this.lostSeen && lostD < 3.2 && this.power) {        
+      837 +      this.lostSeen = true;                                   
+      838 +      g.mark('lost');                                         
+      839 +      g.dialogue.play('lost_01');                             
+      840 +      this.#progress();                                       
+      841 +    }                                                         
+      842 +    if (this.stage === 'hall' && p.z < HALL.z1 + 6) {         
+      843 +      this.stage = 'heart';                                   
+      844 +      g.mark('hall_crossed');                                 
+      845 +      g.objectives.complete('her-voice');                     
+      846 +      g.objectives.set('the-heart', 'Take the elevator down', 
+          +'THE HEART');                                                 
+      847 +    }                                                         
+      848 +                                                              
+      849 +    // doors                                                  
+      850 +    if (this.labDoorOpenT !== undefined && this.labDoorOpenT <
+          + 1) {                                                         
+      851 +      this.labDoorOpenT = Math.min(1, this.labDoorOpenT + dt /
+          + 1.3);                                                        
+      852 +    }                                                         
+      853 +    if (this.labDoorOpenT !== undefined) this.labDoor.position
+          +.z = LAB.door + 1.55 * smooth(this.labDoorOpenT);             
+      854 +    if (this.doorT !== undefined) {                           
+      855 +      this.doorT = Math.min(1, this.doorT + dt / 1.8);        
+      856 +      this.secDoor.position.x = this.secDoorX + 2.5 * smooth(t
+          +his.doorT);                                                   
+      857 +    }                                                         
+      858 +                                                              
+      859 +    // lights: red emergency until the power returns, then the
+          + panels stutter on                                            
+      860 +    const t = this.time;                                      
+      861 +    const red = 0.85 + 0.15 * Math.sin(t * 1.7);              
+      862 +    if (!this.power) {                                        
+      863 +      this.mats.red.emissiveIntensity = 1.6 * red;            
+      864 +      this.lights[0].intensity = this.lights[0].userData.base 
+          +* red;                                                        
+      865 +      this.lights[1].intensity = this.lights[1].userData.base 
+          +* red;                                                        
+      866 +    } else {                                                  
+      867 +      this.powerT += dt;                                      
+      868 +      const k = this.powerT;                                  
+      869 +      const on = k > 2.4 ? 1 : Math.sin(k * 41) * Math.sin(k *
+          + 13.7) > 0.2 - k * 0.25 ? 1 : 0.05;                           
+      870 +      const flick = Math.sin(t * 23) * Math.sin(t * 7.3) > 0.9
+          +7 ? 0.4 : 1; // one bad tube                                  
+      871 +      this.mats.panel.emissiveIntensity = 2.0 * on * flick;   
+      872 +      this.mats.red.emissiveIntensity = 0.5;                  
+      873 +      for (const [i, l] of this.lights.entries()) {           
+      874 +        l.color.setHex(i === 2 ? 0xffd9a8 : 0xdfe8ff);        
+      875 +        l.intensity = (i === 2 ? 3.2 : 5.5) * on * (i === 1 ? 
+          +flick : 1);                                                   
+      876 +        l.distance = 11;                                      
+      877 +      }                                                       
+      878 +    }                                                         
+      879 +    this.screenMat.color.setRGB(0.2, 0.9 + Math.sin(t * 9) * 0
+          +.2, 1.6);                                                     
+      880 +    this.mats.cyan.emissiveIntensity = 0.75 + Math.sin(t * 2.2
+          +) * 0.15;                                                     
+      881 +    this.leakMat.color.setRGB(0.3 + Math.sin(t * 0.8) * 0.04, 
+          +0.45, 0.85);                                                  
+      882 +    this.holo?.update(t, THREE.MathUtils.clamp(1 - (lostD - 1.
+          +5) / 3, 0, 1));                                               
+      883    }
+      884 
+      129 -  #pointLight(x, z, color, intensity, flicker = false) {      
+      130 -    const l = new THREE.PointLight(color, intensity, 9, 1.8); 
+      131 -    l.position.set(x, H - 0.3, z);                            
+      132 -    l.castShadow = false;                                     
+      133 -    l.userData.base = intensity;                              
+      134 -    if (flicker) this.flickerLights.push(l);                  
+      135 -    this.root.add(l);                                         
+      885 +  dispose() {                                                 
+      886 +    this.offs.forEach((off) => off());                        
+      887 +    this.game.ui.setHint(null);                               
+      888 +    this.game.closeModal();                                   
+      889 +    super.dispose();                                          
+      890    }
+      891  }
+      892 +                                                              
+      893 +function smooth(k) {                                          
+      894 +  return k * k * (3 - 2 * k);                                 
+      895 +}                                                             
+
+● Scene written. Fixing a few leftovers before building: duplicate lab-door
+  collider, the sign stub, the #single collider code, and placing signs during
+  load so they get shader warmup.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Build passes. Extending look.mjs to shoot facility views (it loads the
+  facility through checkpoint state, so the power-on and open-door variants can
+  be captured).
+
+  Read 4 files, ran 1 shell command (ctrl+o to expand)
+
+● The corridor view is rendering at 32 FPS against a 40 target, and the white
+  cable-bundle props look off. I'm checking the earlier forest FPS figures for
+  comparison. · summary
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● Earlier forest numbers (AMD iGPU, fill-rate bound) were 44–56 FPS. The
+  corridor is the first view after the scene load, so warmup may be skewing it.
+  Re-measuring with a longer settle time.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Frame rate is fine after warmup at 43 to 55 FPS on Medium, with 53 to 79
+  draws. Next I'll run the scripted test:facility pass. · summary
+
+● Write(scripts\facility.mjs)
+  ⎿  Wrote 299 lines to scripts\facility.mjs
+       1 // npm run test:facility  (builds first)
+       2 // Scripted play-through of Scene 2 with keyboard/mouse input on
+         ly:
+       3 //   stairs → generator room → frequency puzzle (tuned by readin
+         g the MHz readout and the match
+       4 //   meter, like a player) → power → lab (documents, the Lost, a
+         ccess card; Echoes fought with the
+       5 //   emitter) → Mara's note + security door → crouch past the Li
+         stener → elevator → reactor.
+       6 // Checks: objective order + titles, every subtitle has a speake
+     … +294 lines (~14 KB) (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Movement and stairs work. The console prompt never appeared, so checking the
+  failure screenshot.
+
+  Read 1 file (ctrl+o to expand)
+
+● The console's own collider blocks the prompt, so I'm letting the interactable
+  ignore it and dimming the flashlight indoors. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The puzzle now runs end to end, but the player died to the Echoes because the
+  test matched a minified constructor.name, so I'm adding an explicit kind to
+  the enemies. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Both Echoes were beaten with no damage taken. Now doc_01 on the lab table
+  isn't focusable; checking the view.
+
+  Read 1 file (ctrl+o to expand)
+● The lab table's bounding-box top sits above the real surface because of
+  equipment on it, so I'm placing the doc and card by raycasting onto the table
+  mesh and aiming the test at the actual object positions. · summary
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● Still not focusable. Adding a debug dump on failure: what the interaction ray
+  hits, and the physics occluder distance.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● The table's box collider reaches up to the equipment height, so it hides the
+  doc lying on the surface (block at 1.16 m vs hit at 1.47 m). Capping the table
+  colliders below the table surface.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Doc and card picked up. The Lost trigger radius (3.2 m) was just short of
+  where the test stopped (3.33 m); widening it to 3.6 m.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The test:facility run passes all five objectives with correct titles, every
+  line has a speaker, and the Listener stayed in idle/patrol. I'm reviewing the
+  saved screenshots next. · summary
+
+  Read 3 files (ctrl+o to expand)
+
+● The puzzle overlay, document reader and Listener silhouette look good. Next
+  I'll merge the Listener's static meshes to cut its draw calls, darken the
+  cable bundles, and check the Attack clip timing. · summary
+
+  Read 2 files, ran 2 shell commands (ctrl+o to expand)
+
+● The Attack clip reads as a raised-arm swing at gameplay speed. Running the
+  existing tests now: smoke, opening (the forest encounter with the real Echo),
+  death.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● All three pass; the opening run killed the real-model Echo in 3 shots.
+  Checking its forest-encounter screenshots.
+
+  Read 2 files (ctrl+o to expand)
+
+● The Echo forest encounter is now confirmed: eyes glow at the tower and it
+  flashes white on a hit. I'm adding crouch to the pause-menu controls and then
+  re-running the facility test with the merged Listener. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Draws in the hall dropped from 79 to 60. Before writing docs, a quick ad-hoc
+  check that the Listener actually reacts to noise (sprinting → roar → charge →
+  40 damage) and to crouching (silent).
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The Listener behaves as specified across the crouch, sprint and charge tests,
+  with interference at 1.00. I'm checking the existing doc formats next before
+  writing the docs. · summary
+
+  Listed 1 directory, ran 2 shell commands (ctrl+o to expand)
+
+● Now writing the DEVLOG, TECH, CREDITS and PLAYTEST updates and the session
+  report.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Write(reports\06-facility.md)
+  ⎿  Wrote 19 lines to reports\06-facility.md
+       1 # 06 Echo model + facility
+       2 
+       3 | View (Medium, 1080p, AMD iGPU) | Draws | Tris | FPS |
+       4 |---|---|---|---|
+       5 | corridor (emergency light) | 60 | 107k | 59 |
+       6 | generator room | 53 | 91k | 56 |
+       7 | lab (the Lost, 2 Echoes) | 62 | 102k | 45 |
+       8 | containment hall (Listener) | 60 | 81k | 56 |
+       9 
+      10 - Echo: `echo.glb` (9,999 tris, 1.9 m). Patrol = Shamble, chase
+     … +10 lines (~2 KB) (ctrl+o to expand)
+
+  Pushed to main (ctrl+o to expand)
+
+● Committed and pushed. Updating my memory notes: the "assets pending" note is
+  now wrong, and the Tripo clip-scale issue is worth keeping.
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● The real Echo model is in the game and the facility is a full playable level.
+  Build passes, and test:smoke, test:opening, test:death and the new
+  test:facility all pass with no console errors. Committed as ede7447 06 Echo 
+  model + facility and pushed; the report is in reports/06-facility.md.
+
+  Echo model
+  - At first the model rendered as a thin, collapsed sliver. The Tripo clips
+    shrink the skeleton root to 0.01 and store bone offsets in centimetres, but
+    only half the bones have offset data. fixClipUnits() in src/enemies/Echo.js
+    repairs this when the model loads.
+  - The model also faced sideways and looked like a pale mannequin. It's now
+    turned to face forward and tinted dark.
+  - Patrol uses Shamble, chase uses Run, attack uses Attack, hit-stun uses Hit.
+    Idle uses Idle with a Twitch every 4–8 s; patrols now stop at waypoints so
+    the idle actually plays.
+  - The static/glitch overlay sits on top of its texture, the white eyes glow,
+    and it dissolves on death. Height is 1.9 m, about 10k triangles.
+  - Checked in the forest encounter: 03-echo.png and 03-combat.png (3 shots to
+    kill), plus one screenshot per animation state in reports/echo-*.png.
+
+  Facility
+  - Layout: stairwell from the hatch → corridor in red emergency light (exactly
+    3 point lights, no shadows) → generator room, lab, security door →
+    containment hall → elevator → the existing reactor stub.
+  - Puzzle and power: tuning 147.3 shows SIGNAL LOCK. The corridor lights
+    stutter on, the lab door opens and 2 Echoes start patrolling the corridor.
+  - Puzzle overlay: src/ui/FrequencyPuzzle.js is a separate file so the reactor
+    can reuse it. A/D or the mouse wheel tune, W/S set gain, E or Esc exits.
+  - Story pieces: all 4 documents open with the author line on top. The Lost
+    hologram whispers lost_01 when you approach. The access card opens the
+    security door.
+  - Objectives: they go BELOW ZERO → PROJECT LULLABY → THE LOST → HER VOICE →
+    THE HEART, and the test checks the order.
+  - Listener: there's no listener.glb, so it uses a procedural 2.5 m eyeless
+    figure. A quick check confirmed it ignores a crouch-walk at 3.8 m, roars at
+    a sprint 11 m away, charges to melee range, and interference is at full
+    strength near it. The 40 damage hit wasn't observed in that short check.
+  - Crouch: C or Ctrl, slower and silent. C is the safer default because Ctrl+W
+    closes the browser tab.
+
+  Performance (Medium, 1080p, this PC's AMD integrated GPU)
+
+  ┌───────────────────────────┬────────────┬─────┐
+  │           View            │ Draw calls │ FPS │
+  ├───────────────────────────┼────────────┼─────┤
+  │ Corridor                  │ 60         │ 59  │
+  ├───────────────────────────┼────────────┼─────┤
+  │ Generator room            │ 53         │ 56  │
+  ├───────────────────────────┼────────────┼─────┤
+  │ Lab (with 2 Echoes close) │ 62         │ 45  │
+  ├───────────────────────────┼────────────┼─────┤
+  │ Containment hall          │ 60         │ 56  │
+  └───────────────────────────┴────────────┴─────┘
+
+  The lab is the tightest of the four. The first corridor reading came out at 32
+  FPS until I let the scene settle for 4 s, so look now waits before measuring.
+  Facility screenshots are reports/06-facility-*.png (from npm run look -- 
+  06-facility facility), plus 06-puzzle, 06-doc, 06-lost and 06-listener.
+
+  test:facility
+  It plays the whole level with keyboard and mouse only. It tunes the puzzle by
+  reading the MHz readout and the match meter on screen, kills both Echoes (6
+  shots, no damage taken), and sneaks past the Listener without it ever
+  noticing.
+
+  Still open
+  - The Tripo lab tables look like crumpled grey blobs (logged in PLAYTEST).
+  - There are no audio files yet. Voice lines show as subtitles only, and the
+    lock sound falls back to beeps.
+  - The Listener model hasn't been made, and the reactor is still the stub.
+  - The Tripo run as of this session used 45 credits per prop.
+
+  I also added scripts/inspect.mjs (prints GLB details) and
+  scripts/echo-look.mjs (Echo state screenshots).
+
+✻ Brewed for 53m 44s · done 3:12 PM
