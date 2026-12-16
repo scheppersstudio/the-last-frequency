@@ -12,6 +12,9 @@ import { SOUNDS } from '../src/audio/sounds.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const OUT = resolve(ROOT, 'public/assets/audio');
+// folder 'src': source recordings that a script cuts up (not shipped), e.g. walking sequences -> footsteps
+const SRC = resolve(ROOT, 'audio-src');
+const outPath = (j) => (j.kind === 'src' ? resolve(SRC, `${j.id}.mp3`) : resolve(OUT, j.file));
 const API = 'https://api.elevenlabs.io';
 const argv = process.argv.slice(2);
 const flag = (n) => argv.includes(`--${n}`);
@@ -93,11 +96,11 @@ for (const s of SOUNDS) {
   jobs.push({ kind: s.folder, id: s.id, file: `${s.folder}/${s.id}.mp3`, prompt: s.prompt, dur: s.dur, loop: s.loop, prio: s.prio });
 }
 
-const todo = jobs.filter((j) => (!only || only.includes(j.id)) && (!kind || j.kind === kind) && (!prios || prios.includes(j.prio)) && (force || !existsSync(resolve(OUT, j.file))));
+const todo = jobs.filter((j) => (!only || only.includes(j.id)) && (!kind || j.kind === kind) && (!prios || prios.includes(j.prio)) && (force || !existsSync(outPath(j))));
 console.log(`[gen] ${todo.length} to generate, ${jobs.length - todo.length} skipped (exist/filtered)`);
 
 async function run(j) {
-  const path = resolve(OUT, j.file);
+  const path = outPath(j);
   mkdirSync(resolve(path, '..'), { recursive: true });
   let audio;
   if (j.kind === 'vo') {

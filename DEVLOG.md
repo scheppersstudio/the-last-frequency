@@ -353,3 +353,11 @@
 - **Coverage** (`npm run test:audio`, before → after): distinct sounds played 52 → 84; non-planned manifest sounds never played 32 → 20 (the rest are wired, but outside the run: Listener alert, endings, reactor nodes); events with no sound 7 → 0; failed requests 0 → 0.
 - **Credits:** 689 ElevenLabs credits (7,956 of 131,000 used, 123,044 left).
 - **Checks:** `npm run build`, `test:smoke`, `test:opening` pass (radio, scanner and Echo times unchanged).
+
+## 2026-12-16: A2b footsteps that sound like walking
+- **Goal:** playtest: steps did not sound like walking (soft, smeared, no rhythm). The ask: crisp "tak tak" steps.
+- **Built:** four ElevenLabs walking takes (one person, eight heel-toe steps on asphalt / concrete / steel grate / packed dirt; folder `src` → `audio-src/`, not shipped). `scripts/audio/footsteps.mjs` finds every heel strike (onset detection on a 5 ms envelope) and cuts six steps per surface: 6 ms pre-roll, 0.24–0.30 s, 2 ms fade in, cosine fade out, 70 Hz high-pass, each levelled to -1.5 dBFS. Attack is now 7–12 ms to peak. Steps are timed to the head bob again (`player:footstep`: 1.05 m walk / 1.45 m sprint, about 3 steps/s, landing with the camera dip). Feet alternate: left slightly lower in pitch and panned left, right higher and panned right, with ±3 % pitch and ±8 % gain jitter.
+- **Tools:** ElevenLabs Sound Effects v3 (`npm run gen:audio -- --kind src`; `gen-audio.mjs` gained the `src` folder), ffmpeg, Claude Code.
+- **Problems:** the dirt take has soft crunchy attacks, so only 2 steps passed the 30 % onset threshold (16 % for dirt finds 9). A one-gain-per-surface level left a 13 dB spread between steps, which sounded like limping; each step is now levelled on its own. `test:audio report` hung (browser left open), fixed.
+- **Decisions:** the bob-synced stride (1.05 m) replaces the 0.72 m distance stride from A2. At 3.2 m/s that one sounded like jogging.
+- **Checks:** `npm run build`, `test:smoke`, `test:opening` pass. `test:audio` shows steps on asphalt, dirt, concrete and metal.

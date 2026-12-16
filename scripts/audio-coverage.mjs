@@ -1,4 +1,4 @@
-// npm run test:audio [-- before|after]   (builds first)
+// npm run test:audio [-- before|after|report]   (builds first)
 // Audio coverage run: plays the opening, forest, facility and a bit of the reactor through
 // window.__audioLog (debug-only log in src/audio/AudioLog.js), then lists sounds that played,
 // manifest sounds that never played, and game events that made no sound.
@@ -11,7 +11,8 @@ import { resolve } from 'node:path';
 import { SOUNDS } from '../src/audio/sounds.js';
 
 const root = resolve(import.meta.dirname, '..');
-const label = process.argv[2] ?? 'after';
+const label = process.argv[2] ?? 'after'; // before | after | report (rebuild the .md from the saved JSON only)
+const run = label !== 'report';
 if (!existsSync(resolve(root, 'dist/index.html'))) {
   console.error('[audio] dist/ missing, run npm run build first');
   process.exit(1);
@@ -54,7 +55,7 @@ const sweep = async (n) => {
 
 // --- CLICK TO START gate: a real browser blocks audio until a gesture --------------------------
 const gate = {};
-{
+if (run) {
   const b2 = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=user-gesture-required'] });
   const p2 = await b2.newPage({ viewport: { width: 1280, height: 720 } });
   await p2.addInitScript(() => {
@@ -74,7 +75,7 @@ const gate = {};
   console.log('[audio] start gate', JSON.stringify(gate));
 }
 
-try {
+if (run) try {
   await page.goto(server.resolvedUrls.local[0] + '?smoke');
   await until(() => window.__game?.state === 'playing' && window.__audioLog, 'playing', 60_000);
   await page.mouse.click(640, 360);
@@ -201,10 +202,14 @@ try {
   await browser.close();
   server.httpServer.close();
 }
+if (!run) {
+  await browser.close();
+  server.httpServer.close();
+}
 
 // --- report ---------------------------------------------------------------------------------
 const vo = readdirSync(resolve(root, 'public/assets/audio/vo')).map((f) => `vo/${f.replace(/\.\w+$/, '')}`);
-const manifest = SOUNDS.map((s) => ({ id: s.id, planned: !!s.planned, folder: s.folder }));
+const manifest = SOUNDS.filter((s) => s.folder !== 'src').map((s) => ({ id: s.id, planned: !!s.planned, folder: s.folder }));
 // Events that are intentionally silent (bookkeeping / visual only, or their sound is driven elsewhere:
 // player:footstep is the head-bob hook, steps sound from Footsteps by distance; game:title starts the
 // menu music on the next audio tick; marks that only record progress for tests / checkpoints).

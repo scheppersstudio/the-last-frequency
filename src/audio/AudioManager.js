@@ -180,7 +180,7 @@ export class AudioManager extends AudioSystem {
     return super.play(n, { ...opts, rate: (opts.rate ?? 1) * (opts.jitter === false ? 1 : jitter(0.03)) });
   }
 
-  /** Player steps come from Footsteps (distance walked + surface); the base class bob-phase hook is muted. */
+  /** Player steps play in Footsteps (bob-synced, surface detection, alternating feet); the base class hook is muted. */
   footstep() {}
 
   /** First user gesture (CLICK TO START): resume the shared AudioContext, then the menu music starts. */
@@ -339,7 +339,6 @@ export class AudioManager extends AudioSystem {
     }
     this.#updateEnemies(dt);
     this.#updateHeartbeat();
-    this.steps.update();
     this.life.update(dt);
     this.#updateTuning();
   }

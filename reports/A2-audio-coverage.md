@@ -7,20 +7,20 @@ Source: window.__audioLog (debug-only, ?smoke / dev). Before = A1 code with the 
 
 | | before | after |
 |---|---|---|
-| distinct sounds played | 52 | 84 |
+| distinct sounds played | 52 | 83 |
 | sound requests that failed | 0 | 0 |
-| manifest SFX/amb/music never played (not planned) | 32 | 20 |
+| manifest SFX/amb/music never played (not planned) | 29 | 21 |
 | game events with no sound (sound started inside the emit) | 7 | 4 |
 | game events with no sound (also none within -0.25..+0.8 s) | – | 0 |
 
 ## Played (after)
-echo_step_1 ×29, synth:beep ×19, footstep_asphalt ×16, radio_squelch ×15, synth:static ×14, footstep_dirt ×12, ui_objective ×8, footstep_concrete ×8, echo_murmur_loop ×6, footstep_metal ×5, amb_tower_creak ×4, amb_branch_snap ×4, amb_water_drip ×4, amb_light_buzz_loop ×3, music_explore_forest ×3, player_land ×3, echo_hit_static ×3, amb_wind_gust ×3, amb_vent_shift ×3, paper ×3, amb_energy_crackle ×3, amb_deep_pulse ×3, forest_ambience ×2, amb_generator_hum_loop ×2, flashlight_click ×2, echo_alert_2 ×2, music_tension ×2, player_hurt_1 ×2, listener_breath_loop ×2, player_hurt_2 ×2, heartbeat_low_loop ×2, amb_electric_buzz ×2, player_jump ×1, amb_wolf_howl ×1, radio_pickup ×1, scanner_ping_found ×1, vo/f_mara_01 ×1, radio_switch_on ×1, vo/f_elias_01 ×1, scanner_on ×1, equip_swap ×1, emitter_case_open ×1, scanner_off ×1, vo/f_mara_02 ×1, emitter_fire_1 ×1, vo/f_unknown_01 ×1, pickup_cell ×1, echo_emerge_ground ×1, vo/f_elias_02 ×1, echo_dissolve ×1, vo/f_elias_pack ×1, amb_thunder_far ×1, amb_tower_static ×1, amb_owl_hoot ×1, hatch_open ×1, facility_hum ×1, music_explore_facility ×1, vo/fa_mara_04 ×1, puzzle_solved ×1, power_on ×1, lab_door_open ×1, vo/fa_unknown_02 ×1, vo/st_facility ×1, keycard_ok ×1, security_door_open ×1, listener_step_2 ×1, vo/fa_mara_05 ×1, listener_step_1 ×1, amb_metal_bang_far ×1, vo/st_kessler_2 ×1, amb_alarm_beep_far ×1, elevator_ride ×1, reactor_drone ×1, music_explore_reactor ×1, vo/r_mara_06 ×1, music_finale ×1, vo/r_elias_04 ×1, echo_alert_1 ×1, vo/r_unknown_03 ×1, signal_lost_sting ×1, vo/ui_elias_gameover ×1, music_menu ×1, ui_start_game ×1, vo/st_wake ×1
+echo_step_1 ×28, synth:beep ×20, radio_squelch ×15, synth:static ×14, footstep_asphalt ×11, footstep_dirt ×9, ui_objective ×8, footstep_concrete ×7, echo_murmur_loop ×6, amb_metal_bang_far ×6, footstep_metal ×4, amb_light_buzz_loop ×3, music_explore_forest ×3, player_land ×3, echo_alert_1 ×3, echo_hit_static ×3, amb_thunder_far ×3, amb_water_drip ×3, paper ×3, amb_vent_shift ×3, forest_ambience ×2, amb_generator_hum_loop ×2, amb_tower_static ×2, flashlight_click ×2, music_tension ×2, player_hurt_1 ×2, amb_leaves_rustle ×2, amb_branch_snap ×2, amb_wind_gust ×2, amb_wolf_howl ×2, listener_breath_loop ×2, player_hurt_2 ×2, heartbeat_low_loop ×2, amb_electric_buzz ×2, amb_energy_crackle ×2, player_jump ×1, radio_pickup ×1, scanner_ping_found ×1, vo/f_mara_01 ×1, radio_switch_on ×1, vo/f_elias_01 ×1, scanner_on ×1, equip_swap ×1, emitter_case_open ×1, scanner_off ×1, vo/f_mara_02 ×1, emitter_fire_1 ×1, pickup_cell ×1, vo/f_unknown_01 ×1, echo_emerge_ground ×1, vo/f_elias_02 ×1, echo_dissolve ×1, vo/f_elias_pack ×1, amb_tower_creak ×1, amb_owl_hoot ×1, hatch_open ×1, facility_hum ×1, music_explore_facility ×1, vo/fa_mara_04 ×1, puzzle_solved ×1, power_on ×1, lab_door_open ×1, vo/fa_unknown_02 ×1, vo/st_facility ×1, keycard_ok ×1, security_door_open ×1, listener_step_2 ×1, vo/fa_mara_05 ×1, listener_step_1 ×1, vo/st_kessler_2 ×1, elevator_ride ×1, reactor_drone ×1, music_explore_reactor ×1, vo/r_mara_06 ×1, music_finale ×1, vo/r_elias_04 ×1, amb_deep_pulse ×1, vo/r_unknown_03 ×1, signal_lost_sting ×1, vo/ui_elias_gameover ×1, music_menu ×1, ui_start_game ×1, vo/st_wake ×1
 
 ## Failed requests (name: reason)
 none
 
 ## Never played (manifest, not planned)
-emitter_fire_2, echo_attack_swipe, listener_roar, listener_slam, listener_hit_groan, listener_dissolve, access_denied, hologram_appear, node_locked, core_converge, barrier_drop, core_shatter, ending_b_voices, ending_a_surge, radio_power_down, epilogue_dawn, music_ending_a, music_ending_b, ui_choice_select, amb_leaves_rustle
+emitter_fire_2, echo_alert_2, echo_attack_swipe, listener_roar, listener_slam, listener_hit_groan, listener_dissolve, access_denied, hologram_appear, node_locked, core_converge, barrier_drop, core_shatter, ending_b_voices, ending_a_surge, radio_power_down, epilogue_dawn, music_ending_a, music_ending_b, ui_choice_select, amb_alarm_beep_far
 
 Still unplayed after A2 = wired, but outside this run: Listener detect/strike/hit/dissolve (the run never alerts it),
 Echo strike (it dies first), the locked lab door (access_denied), reactor nodes + converge, endings, epilogue, choice
@@ -36,6 +36,6 @@ echo_emerge_burst, brute_roar, brute_step, brute_smash, crawler_skitter_loop, cr
 none
 
 ## Before (for comparison)
-never played: footstep_metal_1, footstep_metal_2, footstep_metal_3, heartbeat_low_loop, scanner_ping_found, emitter_fire_2, echo_attack_swipe, listener_roar, listener_step_1, listener_step_2, listener_slam, listener_breath_loop, listener_hit_groan, listener_dissolve, power_on, lab_door_open, security_door_open, puzzle_solved, hologram_appear, node_locked, core_converge, barrier_drop, core_shatter, ending_b_voices, ending_a_surge, radio_power_down, epilogue_dawn, music_menu, music_ending_a, music_ending_b, ui_start_game, ui_choice_select
+never played: heartbeat_low_loop, scanner_ping_found, emitter_fire_2, echo_attack_swipe, listener_roar, listener_step_1, listener_step_2, listener_slam, listener_breath_loop, listener_hit_groan, listener_dissolve, power_on, lab_door_open, security_door_open, puzzle_solved, hologram_appear, node_locked, core_converge, barrier_drop, core_shatter, ending_b_voices, ending_a_surge, radio_power_down, epilogue_dawn, music_menu, music_ending_a, music_ending_b, ui_start_game, ui_choice_select
 
 silent events: objective:set ×5, mark:scanner_unlocked ×1, echo_first_encounter ×1, enemy:hit ×3, mark:echo_defeated ×1, document:read ×3, game:pause ×1
