@@ -25,7 +25,7 @@ const CRYSTAL_HP = 34;
 /** Damage per hit: [weapon][part] (part: crystal | body). Only charged cannon beams really crack crystals. */
 const DMG = { cannon: { crystal: 13, body: 3 }, emitter: { crystal: 2.4, body: 0.5 } };
 /** Crystal mounts on the procedural body's torso (local, before the 1.6x body scale). Two chest, one back. */
-const MOUNTS = [[-0.24, 0.78, 0.43, 0.25], [0.25, 0.6, 0.45, -0.2], [0, 0.98, -0.56, 3.14]];
+const MOUNTS = [[-0.15, 0.8, 0.14, 0.25], [0.15, 0.6, 0.14, -0.2], [0, 0.9, -0.15, 3.14]];
 const BODY_SCALE = 1.6; // the procedural Listener body is 2.5 m; the boss is 4 m
 
 const _to = new THREE.Vector3();
@@ -46,10 +46,11 @@ function consolidate(root, keep) {
     let owner = o.parent;
     while (owner && !keep.has(owner)) owner = owner.parent;
     if (!owner) return;
-    if (!byOwner.has(owner)) byOwner.set(owner, []);
-    byOwner.get(owner).push(o);
+    const key = owner.uuid + o.material.uuid;
+    if (!byOwner.has(key)) byOwner.set(key, { owner, meshes: [] });
+    byOwner.get(key).meshes.push(o);
   });
-  for (const [owner, meshes] of byOwner) {
+  for (const { owner, meshes } of byOwner.values()) {
     if (meshes.length < 2) continue;
     const inv = new THREE.Matrix4().copy(owner.matrixWorld).invert();
     const geos = meshes.map((m) => {
@@ -61,7 +62,7 @@ function consolidate(root, keep) {
     const merged = mergeGeometries(geos);
     if (!merged) continue;
     const mesh = new THREE.Mesh(merged, meshes[0].material);
-    mesh.castShadow = true;
+    mesh.castShadow = meshes[0].castShadow;
     for (const m of meshes) {
       m.removeFromParent();
       m.geometry.dispose();
@@ -143,7 +144,7 @@ export class Boss extends Listener {
     body.root.scale.setScalar(BODY_SCALE);
     body.smoke.points.scale.setScalar(1.35 * 1.2);
     this.crystalParent = p.torso;
-    body.root.traverse((o) => o.material?.uniforms?.uEdge && (o.material.uniforms.uEdge.value = 1));
+    body.root.traverse((o) => o.material?.uniforms?.uEdge && (o.material.uniforms.uEdge.value = 0.55));
     return body;
   }
 
@@ -151,7 +152,7 @@ export class Boss extends Listener {
   async #buildCrystals() {
     await this.ready;
     if (this.dead) return;
-    const geo = new THREE.OctahedronGeometry(0.21, 0).scale(0.8, 1.5, 0.8);
+    const geo = new THREE.OctahedronGeometry(0.16, 0).scale(0.8, 1.5, 0.8); // 13G: smaller, sits on the thin body
     const hitGeo = new THREE.SphereGeometry(0.3, 8, 6);
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
     // GLB body: no torso bone we can trust → mount on the rig at chest height
@@ -495,7 +496,7 @@ export class Boss extends Listener {
       const flick = dmg > 0.45 && Math.random() < dmg * 0.25 ? 0.3 : 1;
       const wind = this.state === 'chargeWind' || this.state === 'windup' ? 1.6 : 1;
       const k = (0.9 + Math.sin(t * 5 + c.i) * 0.15) * flick * wind + c.flash * 2;
-      im.setColorAt(c.i, c.color.setRGB((1.2 + dmg * 2.5) * k, (3.2 - dmg * 1.4) * k, (5.5 - dmg * 3) * k));
+      im.setColorAt(c.i, c.color.setRGB((0.9 + dmg * 1.9) * k, (2.4 - dmg * 1.05) * k, (4.1 - dmg * 2.2) * k));
       c.spin += dt * 1.2;
       _e.set(c.pivot.rotation.x, c.pivot.rotation.y + c.spin, 0);
       im.setMatrixAt(c.i, _m4.compose(c.pivot.position, _q4.setFromEuler(_e), _one));
@@ -528,8 +529,8 @@ export class Boss extends Listener {
     if (real === 'charge') p.torso.rotation.x = 1.05; // head down, shoulders first
     if (real === 'dissolve') {
       const k = Math.min(1, realT / 1.4);
-      p.torso.rotation.x = 0.55 + k * 0.9; // folds forward
-      p.hips.position.y = 1.0 - k * 0.55; // knees give
+      p.torso.rotation.x = 0.3 + k * 1.1; // folds forward
+      p.hips.position.y = 1.2 - k * 0.65; // knees give
       p.armL.rotation.x = p.armR.rotation.x = -0.4 * k;
     }
   }

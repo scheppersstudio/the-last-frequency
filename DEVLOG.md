@@ -436,3 +436,34 @@
   - `story:sleepers` is not needed: the HER VOICE text follows `mark door_open`.
   - `f_mara_lock` is kept as a spare line.
 - **Tests:** build passes. test:smoke, test:opening, test:facility, test:tunnel and test:reactor all pass, run one at a time.
+
+## 2026-12-17: 13G facility + reactor graphics pass
+- **Goal:** the facility and the reactor looked muddy, dark and cheap. Make them clean and readable sci-fi horror: no melted or claw-shaped props, readable lighting, a door that fits its frame, a Listener that reads as horror.
+- **Built:**
+  - `src/scenes/facility/kit.js`: procedural pieces.
+    - Generator: skid, block, grille, radiator fins, ribbed alternator, control box with a screen and blinking LEDs, exhaust, coolant lines.
+    - Security door: thick frame that fits the 2.4 × 2.6 m opening, two panels that slide into the wall, hazard bands at top and bottom, seam, status lamp.
+    - Ceiling fixtures, recessed wall/floor light grooves, framed holo screens on a canvas UI atlas, soft additive light-cone shader.
+  - Facility:
+    - Tripo generator, pipes, cable_bundle and door_security are no longer loaded.
+    - Generator room: procedural pipe runs, a ceiling fixture with a cold fill light (dim on battery before the power, full after) and a red emergency beacon.
+    - Antechamber light: red before the power, cold after. It follows the player into the hall.
+    - Hemisphere fill raised to 0.6 (cold). Corridor and hall panels have housings, red strips sit in channels, and panel bloom is capped.
+  - Dust (`buildDust`): fewer motes (300 → 160, 260 → 110), smaller, Gaussian soft sprite, low opacity, additive. Only visible inside the light pools: per-light falloff in the shader, `setLights`.
+  - Reactor:
+    - machinery_hanging and cable_bundle replaced by procedural capacitor pods.
+    - Beacon cones use the soft cone shader (fresnel rim + length fade, no depth write).
+    - Flat wall screens replaced by framed holo screens. The node "diamonds" are now lenses in collars.
+    - Red floor/wall strips are recessed grooves.
+    - Wall segments get UV offsets, pipe pairs, inset panels and conduits.
+  - Listener stand-in: tall thin body built from dark segmented plates on the Echo static shader. Long hex-plated limbs, long fingers, a blank faceplate with a glowing seam, receiver blades, a cracked blue core showing through split chest plates, emissive cracks, flicker and sideways signal skips. Boss crystals were resized and remounted on the thin chest. listener.glb is still used first if it exists.
+- **Tools/models:** no new assets. Everything is procedural. `npm run look` has a `secdoor` view and `BOSSNEAR=m` for a close boss shot.
+- **Problems → fixes:**
+  - Boss `consolidate` and Listener `mergeRigidParts` merged everything into the first mesh's material, which would have swallowed the glow core. Both now group by material.
+  - Painted rust steel made the door look rusty brown, then flat white. The fix was a dark painted steel material that uses only the rust normal and roughness maps.
+- **Numbers (Medium, 1080p, look views):**
+  - Generator room 62 → 78 draws, 104k → 73k tris.
+  - Security door 52 → 64 draws.
+  - Reactor 69 → 69 draws, 105k → 75k tris.
+  - All views are under 90 draws and run at 43–60 FPS. The corridor is 43 FPS, the same as before.
+- **Tests:** build, test:facility, test:tunnel, test:reactor and test:smoke pass. Before/after shots are in `reports/13G-*`.

@@ -11,6 +11,7 @@ import { FOREST_MARKINGS } from '../data/signals.js';
 import { fitGLB, instancedFromGLB, mergeStatic, buildRechargeCell } from './forest/props.js';
 import { rng, buildHologram, hologramMaterial, cableGeometry, debrisGeometry, paperTexture } from './facility/dressing.js';
 import { coreMaterial, beamMaterial, barrierMaterial, buildFragments } from './reactor/fx.js';
+import { lightConeMaterial, uiAtlasTexture, framedScreen, recessedStrip, floorGroove, offsetUV, cyl, part, boxGeo } from './facility/kit.js';
 
 // --- layout (metres): a round chamber, the core hangs over a pit, a bridge leads to it -----
 const R = 15; // wall radius
@@ -78,11 +79,10 @@ export class ReactorScene extends BaseScene {
   async load() {
     const l = this.game.loader;
     const maraPath = assets.has('assets/models/mara.glb') ? 'assets/models/mara.glb' : null;
-    const [core, panel, machinery, cables, sign, mara, wall, floor] = await Promise.all([
+    // 13G: machinery_hanging + cable_bundle (melted / claw-like Tripo meshes) replaced by procedural units
+    const [core, panel, sign, mara, wall, floor] = await Promise.all([
       l.tryGLB('assets/models/reactor_core_ext.glb'),
       l.tryGLB('assets/models/control_panel.glb'),
-      l.tryGLB('assets/models/machinery_hanging.glb'),
-      l.tryGLB('assets/models/cable_bundle.glb'),
       l.tryGLB('assets/models/warning_sign.glb'),
       maraPath ? l.tryGLB(maraPath) : null,
       l.pbrMaterial('reactor_wall', { color: 0x3a3f44, roughness: 0.6, metalness: 0.6 }, [1, 1]),
@@ -90,7 +90,7 @@ export class ReactorScene extends BaseScene {
       Echo.preload(l),
       Boss.preload(l),
     ]);
-    this.glbs = { core, panel, machinery, cables, sign, mara };
+    this.glbs = { core, panel, sign, mara };
     wall.userData.tileM = 2.5;
     wall.color.multiplyScalar(0.55);
     floor.userData.tileM = 1.5;
@@ -102,7 +102,13 @@ export class ReactorScene extends BaseScene {
       cyan: new THREE.MeshStandardMaterial({ color: 0x02080a, emissive: 0x4fd8ff, emissiveIntensity: 1.6 }),
       screen: new THREE.MeshStandardMaterial({ color: 0x03070a, emissive: 0x58c8ff, emissiveIntensity: 1.1 }),
       cable: new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.6 }),
-      hazard: new THREE.MeshStandardMaterial({ color: 0x8a6a10, roughness: 0.8, metalness: 0.2 }),
+      hazard: new THREE.MeshStandardMaterial({ color: 0x5a4610, roughness: 0.8, metalness: 0.2 }),
+      // recessed light strips: thin emissive cores in dark channels
+      stripRed: new THREE.MeshStandardMaterial({ color: 0x140303, emissive: 0xff2010, emissiveIntensity: 0.75 }),
+      channel: new THREE.MeshStandardMaterial({ color: 0x0d0f11, roughness: 0.5, metalness: 0.8 }),
+      bezel: new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.45, metalness: 0.85 }),
+      holo: new THREE.MeshBasicMaterial({ map: uiAtlasTexture(7), color: new THREE.Color(0.9, 1.0, 1.1) }),
+      led: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 1.2, 0.5) }),
     };
     this.#shell();
     this.#pit();
@@ -123,7 +129,7 @@ export class ReactorScene extends BaseScene {
   // --- build -------------------------------------------------------------------------
 
   #shell() {
-    const { wall, floor, dark, red, steel, hazard } = this.mats;
+    const { wall, floor, dark, steel, hazard } = this.mats;
     // walkway floor (ring) + one big floor collider (the pit is fenced off)
     const ringGeo = new THREE.RingGeometry(PIT, R + 0.3, 72, 1).rotateX(-Math.PI / 2);
     const uv = ringGeo.attributes.uv;
@@ -138,7 +144,24 @@ export class ReactorScene extends BaseScene {
     for (let i = 0; i < SEG; i++) {
       const a = (i / SEG) * Math.PI * 2;
       const p = polar(THREE.MathUtils.radToDeg(a), R + 0.2);
-      this.#b([segW, H, 0.4], [p.x, H / 2, p.z], wall, { rotY: a, collider: false });
+      const seg = this.#b([segW, H, 0.4], [p.x, H / 2, p.z], wall, { rotY: a, collider: false });
+      offsetUV(seg.geometry, (i * 0.37) % 1, (i * 0.61) % 1); // no two segments tile the same
+      // wall detail: inset panels with a lit seam, vertical pipe pairs, conduit boxes
+      const d = polar(THREE.MathUtils.radToDeg(a), R - 0.05);
+      if (i % 3 === 0) {
+        for (const off of [-0.45, 0.45]) {
+          const t = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(off);
+          const pp = polar(THREE.MathUtils.radToDeg(a), R - 0.2);
+          part(this.static, cyl(off > 0 ? 0.11 : 0.08, H - 0.4, 'y', 12), steel, [pp.x + t.x, H / 2, pp.z + t.z]);
+          for (const y of [1.6, 4.4, 8.4]) part(this.static, cyl((off > 0 ? 0.11 : 0.08) + 0.03, 0.08, 'y', 12), dark, [pp.x + t.x, y, pp.z + t.z]);
+        }
+      } else if (i % 3 === 1) {
+        this.#b([segW * 0.62, 2.3, 0.06], [d.x, 3.1, d.z], dark, { rotY: a, collider: false });
+        this.#b([segW * 0.5, 0.9, 0.08], [d.x, 7.6 + (i % 2) * 0.8, d.z], dark, { rotY: a, collider: false });
+      } else {
+        this.#b([0.5, 0.7, 0.18], [d.x, 1.6, d.z], dark, { rotY: a, collider: false });
+        this.#b([0.08, H - 2.0, 0.1], [d.x, (H + 2.0) / 2, d.z], steel, { rotY: a, collider: false });
+      }
       if (i % 2 === 0) {
         const q = polar(THREE.MathUtils.radToDeg(a), R - 0.25);
         this.#b([0.6, H, 0.5], [q.x, H / 2, q.z], dark, { rotY: a, collider: false });
@@ -147,9 +170,9 @@ export class ReactorScene extends BaseScene {
         const g = polar(THREE.MathUtils.radToDeg(a), R - 0.55);
         this.#b([segW, 0.35, 0.8], [g.x, y, g.z], steel, { rotY: a, collider: false });
       }
-      // red warning strip low on the wall, hazard band at the floor
+      // red warning light recessed in a groove low on the wall, hazard band at the floor
       const s = polar(THREE.MathUtils.radToDeg(a), R - 0.02);
-      this.#b([segW * 0.9, 0.05, 0.05], [s.x, 0.9, s.z], red, { rotY: a, collider: false });
+      recessedStrip(this.static, { channel: this.mats.channel, light: this.mats.stripRed }, segW * 0.9, [s.x, 0.9, s.z], a + Math.PI, { h: 0.08, depth: 0.08, core: 0.018 });
       this.#b([segW, 0.25, 0.06], [s.x, 0.12, s.z], hazard, { rotY: a, collider: false });
     }
     // wall collider ring
@@ -303,7 +326,7 @@ export class ReactorScene extends BaseScene {
 
   /** Node consoles (control_panel.glb), emitter pylons with crystal tips, beams into the core. */
   #nodes() {
-    const { steel, dark, red, cyan } = this.mats;
+    const { steel, dark, cyan } = this.mats;
     const panel = this.glbs.panel;
     this.nodes = NODES.map((n, i) => {
       const yaw = THREE.MathUtils.degToRad(n.angle);
@@ -328,9 +351,12 @@ export class ReactorScene extends BaseScene {
       const py = polar(n.angle, NODE_R - 1.25);
       this.#b([0.35, 3.0, 0.35], [py.x, 1.5, py.z], dark, { rotY: yaw });
       for (const y of [0.6, 1.4, 2.2]) this.#b([0.5, 0.08, 0.5], [py.x, y, py.z], steel, { rotY: yaw, collider: false });
-      const lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.25, 0.15) });
-      const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), lampMat);
-      tip.position.set(py.x, 3.25, py.z);
+      // emitter head: a dark collar with a small glowing lens (not a floating diamond)
+      const lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.04, 0.02) });
+      part(this.static, cyl(0.2, 0.16, 'y', 16), dark, [py.x, 3.08, py.z]);
+      part(this.static, cyl(0.13, 0.08, 'y', 16), steel, [py.x, 3.2, py.z]);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), lampMat);
+      tip.position.set(py.x, 3.3, py.z);
       this.root.add(tip);
       const from = tip.position.clone();
       const to = new THREE.Vector3(0, CORE_Y, 0);
@@ -350,22 +376,31 @@ export class ReactorScene extends BaseScene {
       const entry = this.interactable(proxy, { prompt: `Tune node ${n.id}`, distance: 2.8, onInteract: () => this.#openNode(i) });
       // a red light strip on the plate edge
       const strip = polar(n.angle, NODE_R + 1.78);
-      const sm = this.#b([3.0, 0.04, 0.06], [strip.x, 0.05, strip.z], red, { rotY: yaw, collider: false });
-      void sm;
+      floorGroove(this.static, { channel: this.mats.channel, light: this.mats.stripRed }, 3.0, [strip.x, 0.06, strip.z], yaw);
       void cyan;
       return { ...n, pos: p, stand: polar(n.angle, NODE_R + 1.05), tip, lampMat, beam, beamMat, beamLen: len, beamT: 0, entry, obj };
     });
   }
 
-  /** Suspended machinery (Tripo machinery_hanging), heavy cables into the core, cable bundles. */
+  /** Suspended machinery (procedural capacitor pods), heavy cables into the core. */
   #machinery() {
-    const gl = this.glbs.machinery;
     const hang = [30, 120, 150, 240, 290, 330].map((a, i) => ({ a, r: i % 2 ? 11.5 : 10.5, top: 13.2 - (i % 3) * 0.8, size: 2.6 + (i % 3) * 0.4 }));
-    if (gl) {
-      const group = instancedFromGLB(gl, hang.map((h) => ({ position: polar(h.a, h.r, h.top - h.size), rotY: THREE.MathUtils.degToRad(h.a + 90), scale: h.size })), { height: 1 }, 1);
-      group.traverse((o) => o.isMesh && (o.castShadow = o.receiveShadow = false));
-      this.root.add(group);
-      this.hanging = group;
+    const { steel, dark, cyan } = this.mats;
+    for (const h of hang) {
+      // a ribbed drum on a yoke: clean silhouette, a cold status band, a hazard collar
+      const g = new THREE.Group();
+      g.position.copy(polar(h.a, h.r, h.top));
+      g.rotation.y = THREE.MathUtils.degToRad(h.a);
+      const L = h.size * 0.62;
+      const r = 0.42 + (h.size - 2.6) * 0.15;
+      part(g, boxGeo([1.3, 0.12, 0.3], 1), dark, [0, -0.06, 0]); // yoke
+      for (const sx of [-1, 1]) part(g, boxGeo([0.08, 0.5, 0.2], 1), dark, [sx * 0.6, -0.3, 0]);
+      part(g, cyl(r, L, 'y', 20, 1.5), steel, [0, -0.55 - L / 2, 0]);
+      for (let k = 0; k < 4; k++) part(g, cyl(r + 0.04, 0.06, 'y', 20), dark, [0, -0.62 - k * (L / 3.2), 0]);
+      part(g, cyl(r + 0.015, 0.05, 'y', 20), cyan, [0, -0.55 - L * 0.55, 0]);
+      part(g, cyl(r * 0.7, 0.18, 'y', 16), dark, [0, -0.55 - L - 0.09, 0]);
+      part(g, cyl(r * 0.35, 0.3, 'y', 12), this.mats.hazard, [0, -0.55 - L - 0.33, 0]);
+      this.static.add(g);
     }
     const spans = hang.map((h) => {
       const p = polar(h.a, h.r);
@@ -384,42 +419,35 @@ export class ReactorScene extends BaseScene {
     }
     const cables = new THREE.Mesh(cableGeometry(spans), this.mats.cable);
     this.root.add(cables);
-    if (this.glbs.cables) {
-      const list = NODES.flatMap((n, i) => [{ a: n.angle + 14, s: 1.0 + i * 0.1 }, { a: n.angle - 16, s: 0.8 }]);
-      const group = instancedFromGLB(this.glbs.cables, list.map((c, i) => ({ position: polar(c.a, NODE_R + 2.2 + (i % 2) * 0.6), rotY: i * 1.3, scale: c.s })), { maxDim: 1 }, 1);
-      group.traverse((o) => {
-        if (!o.isMesh) return;
-        o.castShadow = o.receiveShadow = false;
-        o.material.color.multiplyScalar(0.3);
-      });
-      this.root.add(group);
-    }
   }
 
   /** Warning lights, wall screens, signs, debris, doc_05, recharge cells, memory fragments. */
   #dressing() {
     const r = rng(23);
-    const { red, screen, dark } = this.mats;
+    const { dark } = this.mats;
     // rotating red warning beacons on the wall
     this.beacons = [];
     for (const a of [90, 180, 270, 0]) {
       const p = polar(a + 22, R - 0.45, 7.6);
       const housing = this.#b([0.5, 0.3, 0.3], [p.x, p.y, p.z], dark, { rotY: THREE.MathUtils.degToRad(a + 22), collider: false });
       void housing;
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), this.beaconMat ??= new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.3, 0.2) }));
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), this.beaconMat ??= new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.12, 0.06) }));
       lamp.position.copy(p).add(new THREE.Vector3(0, 0.25, 0));
       this.root.add(lamp);
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.9, 3.5, 16, 1, true).translate(0, -1.75, 0).rotateX(Math.PI / 2), this.coneMat ??= new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 0.04, 0.02), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      // soft volumetric fake: additive, fades at the rim and the far end, no depth write
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(1.2, 4.5, 24, 1, true).translate(0, -2.25, 0).rotateX(Math.PI / 2), this.coneMat ??= lightConeMaterial(new THREE.Color(1, 0.1, 0.04), 0.28));
+      cone.renderOrder = 5;
       cone.position.copy(lamp.position);
       this.root.add(cone);
       this.beacons.push(cone);
     }
-    // wall screens (flicker)
+    // wall screens: bezel + lip + UI glass (holo atlas) + status LED, merged into the static group
     for (let i = 0; i < 10; i++) {
       const a = i * 36 + 18;
       if (Math.abs(((a + 180) % 360) - 180) < 20) continue;
-      const p = polar(a, R - 0.08, 2.1 + (i % 3) * 0.5);
-      this.#b([1.2 + (i % 2) * 0.6, 0.7, 0.04], [p.x, p.y, p.z], screen, { rotY: THREE.MathUtils.degToRad(a), collider: false });
+      const p = polar(a, R - 0.06, 2.1 + (i % 3) * 0.5);
+      const w = 1.0 + (i % 2) * 0.4;
+      framedScreen(this.static, { frame: this.mats.bezel, glass: this.mats.holo, led: this.mats.led }, w, w * 0.56, [p.x, p.y, p.z], THREE.MathUtils.degToRad(a) + Math.PI, i % 4);
     }
     // signs
     if (this.glbs.sign) {
@@ -929,6 +957,8 @@ export class ReactorScene extends BaseScene {
     }
     this.fragments.update(t, g.camera, this.ending?.id === 'B' ? this.ending.t : 0);
     this.mats.screen.emissiveIntensity = Math.sin(t * 19) * Math.sin(t * 5.3) > 0.9 ? 0.2 : 1.1;
+    const hf = Math.sin(t * 19) * Math.sin(t * 5.3) > 0.92 ? 0.35 : 0.95 + Math.sin(t * 40) * 0.05;
+    this.mats.holo.color.setRGB(0.9 * hf, 1.0 * hf, 1.1 * hf);
     this.pitGlow.material.color.setRGB(0.08, 0.3 + k * 0.15 + Math.sin(t * 1.3) * 0.04, 0.7 + k * 0.3);
     if (this.ending) this.#updateEnding(dt);
   }

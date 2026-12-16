@@ -39,6 +39,7 @@ const ONLY = process.env.ONLY; const VIEWS0 = sceneName === 'reactor' ? REACTOR 
   ['junction', [0, -10.4], [-3, 1.2, -13.5], LIT],
   ['lab', [4.2, -30.2], [8.3, 1.5, -22.5], LIT],
   ['labdoor', [-0.6, -26.8], [6, 1.2, -28.3], LIT],
+  ['secdoor', [0.3, -29.5], [0, 1.4, -34.5], LIT],
   ['hall', [0.6, -36.2], [0, 1.4, -52], HALL],
   ['sleepers', [1.2, -45.5], [-4.5, 1.2, -43.6], HALL],
 ] : [
@@ -80,11 +81,12 @@ for (const [name, pos, look, state] of VIEWS) {
     }, [pos, look]);
   }
   await page.waitForTimeout(name === 'ambush' ? 2600 : name === 'boss' ? 4500 : 1200);
-  if (name === 'boss') await page.evaluate(() => { // face the risen boss
+  if (name === 'boss') await page.evaluate((near) => { // face the risen boss (BOSSNEAR=m: stand m metres from it)
     const g = window.__game, p = g.player, b = g.enemies.list.find((e) => e.kind === 'boss');
     if (!b) return;
+    if (near) { b.state = 'stalk'; b.update = (dt) => { b.speed = 0; b.animateFallback?.(dt); }; const dir = p.currPos.clone().sub(b.feet).setY(0).normalize(); p.currPos.copy(b.feet).addScaledVector(dir, near).setY(1.0); p.prevPos.copy(p.currPos); p.body.setTranslation(p.currPos, true); }
     const d = b.feet.clone().sub(p.currPos); p.yaw = Math.atan2(-d.x, -d.z); p.pitch = Math.atan2(2.2 - 1.6, Math.hypot(d.x, d.z));
-  });
+  }, Number(process.env.BOSSNEAR || 0));
   const s = await page.evaluate(() => new Promise((res) => {
     const g = window.__game; let n = 0; const t0 = performance.now();
     const tick = () => { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(tick); else {

@@ -8,6 +8,7 @@ import { DocumentReader } from '../ui/DocumentReader.js';
 import { FOREST_MARKINGS } from '../data/signals.js';
 import { rng, buildHologram, puddleGeometry, debrisGeometry, cableGeometry, paperGeometry, paperTexture } from './facility/dressing.js';
 import { TUBE_CM, TUBE_PROFILE, buildTubeCorridor, prepareLab, shareMaterials, buildDust, meshBox } from './facility/models.js';
+import { buildGenerator, buildSecurityDoor, hazardMaterial, lightFixture, recessedStrip, cyl, part, boxGeo } from './facility/kit.js';
 
 // --- layout (metres; the player walks towards -z) ------------------------------------
 const T = 0.25; // wall thickness
@@ -42,16 +43,14 @@ const PUZZLE_FREQ = Number(FOREST_MARKINGS[0].label); // 147.3, seen on the tree
 const SLEEPER_TUBES = [[-4.5, -43.6], [4.5, -48.2], [-4.5, -52.8], [4.5, -39]]; // tubes with an Echo inside
 
 /** GLB props: how each is sized (normalize spec) and turned to face +z. */
+// 13G: generator, pipes, cable_bundle and door_security (melted / spiky Tripo meshes) are gone:
+// the generator, the pipe runs and the security door are procedural (facility/kit.js).
 const PROPS = {
-  generator: { spec: { length: 1 }, yaw: 0 },
-  pipes: { spec: { height: 1 }, yaw: 0 },
   freq_console: { spec: { height: 1 }, yaw: 0 },
   server_rack: { spec: { height: 1 }, yaw: 0 },
   containment_tube: { spec: { height: 1 }, yaw: 0 },
   access_card: { spec: { maxDim: 1 }, yaw: 0 },
-  door_security: { spec: { height: 1 }, yaw: Math.PI / 2 },
   warning_sign: { spec: { height: 1 }, yaw: Math.PI / 2 },
-  cable_bundle: { spec: { maxDim: 1 }, yaw: 0, tint: 0.3 }, // its texture is near white: darken to rubber
 };
 /** Free Sketchfab environment models (CC BY 4.0), loaded as they are. */
 const ENV_MODELS = ['scifi_corridor', 'scifi_lab', 'scifi_lab_lod1'];
@@ -79,7 +78,7 @@ export class FacilityScene extends BaseScene {
     this.spawn = { position: new THREE.Vector3(0, STAIR.top, 7), yaw: 0 };
     this.env = {
       fogColor: 0x040508, fogDensity: 0.075, moonIntensity: 0, sky: false,
-      hemiIntensity: 0.12, hemiSky: 0x3a3438, hemiGround: 0x0a0808, exposure: 1.1,
+      hemiIntensity: 0.6, hemiSky: 0x3c4a62, hemiGround: 0x0d0a0a, exposure: 1.15,
     };
     this.surface = 'concrete';
     this.ambience = 'facility_hum';
@@ -134,7 +133,25 @@ export class FacilityScene extends BaseScene {
       paper: new THREE.MeshStandardMaterial({ map: paperTexture(), roughness: 0.95, color: 0x9a968c, side: THREE.DoubleSide }),
       cable: new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.6 }),
       glass: new THREE.MeshStandardMaterial({ color: 0x9fc8e0, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }),
+      hazard: hazardMaterial(),
+      // cold practical light (ceiling fixtures): dim battery glow before the power, full after
+      strip: new THREE.MeshStandardMaterial({ color: 0x0c0e10, emissive: 0xcfe2ff, emissiveIntensity: 0.6 }),
+      housing: new THREE.MeshStandardMaterial({ color: 0x202326, roughness: 0.5, metalness: 0.8 }),
     };
+    // painted machinery (generator) and the security door steel: the rust PBR set, repainted
+    const paint = rust.clone();
+    paint.color.setHex(0x7d8a80);
+    paint.userData.tileM = 1.2;
+    // door steel: clean grey paint, the rust set only lends its normal map (wear, dents)
+    const steelOf = (hex, rough) => {
+      const m = new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: 0.45, normalMap: rust.normalMap, aoMap: rust.aoMap, roughnessMap: rust.roughnessMap });
+      if (m.normalMap) m.normalScale.set(1, 1);
+      m.userData.tileM = 1.0;
+      return m;
+    };
+    const steel = steelOf(0x363c42, 1);
+    const frame = steelOf(0x24282c, 1);
+    Object.assign(this.mats, { paint, steel, frame });
 
     this.#shell();
     this.#stairwell();
@@ -307,8 +324,10 @@ export class FacilityScene extends BaseScene {
       const len = za - zb;
       const mid = (za + zb) / 2;
       for (const s of [-1, 1]) {
-        this.#b([0.03, 0.04, len - 0.2], [s * (NW - 0.02), 0.28, mid], red, { collider: false });
-        this.#b([0.05, 0.03, len - 0.2], [s * (NW - 0.05), H - 0.06, mid], red, { collider: false });
+        // low red emergency strip recessed in a dark channel; the ceiling one in a housing
+        recessedStrip(this.static, { channel: dark, light: red }, len - 0.2, [s * NW, 0.28, mid], (-s * Math.PI) / 2, { h: 0.07, depth: 0.05, core: 0.014 });
+        this.#b([0.09, 0.05, len - 0.2], [s * (NW - 0.05), H - 0.04, mid], dark, { collider: false });
+        this.#b([0.03, 0.015, len - 0.3], [s * (NW - 0.05), H - 0.07, mid], red, { collider: false });
       }
       for (const [x, y, r] of [[-1.7, 2.72, 0.07], [-1.45, 2.78, 0.045], [1.65, 2.7, 0.09]]) {
         const pipe = this.#b([r * 2, r * 2, len], [x, y, mid], rust, { collider: false });
@@ -316,7 +335,7 @@ export class FacilityScene extends BaseScene {
         pipe.geometry = new THREE.CylinderGeometry(r, r, len, 10).rotateX(Math.PI / 2);
       }
     }
-    for (const z of [J1 - JN / 2, J2 - JN / 2, (ANTE + CORRIDOR_END) / 2]) this.#b([0.9, 0.04, 0.32], [0, H - 0.03, z], panel, { collider: false });
+    for (const z of [J1 - JN / 2, J2 - JN / 2, (ANTE + CORRIDOR_END) / 2]) lightFixture(this.static, { housing: this.mats.housing, diffuser: panel }, 1.1, [0, H - 0.04, z], Math.PI / 2);
     // door frames
     for (const [x, z] of [[-NW, GEN.door], [NW, LAB.door]]) {
       for (const dz of [-1, 1]) this.#b([T + 0.1, 2.3, 0.1], [x, 1.15, z + dz * (DOOR_W / 2 + 0.05)], rust, { collider: false });
@@ -347,19 +366,41 @@ export class FacilityScene extends BaseScene {
   }
 
   #generatorRoom() {
-    const g = this.glbs;
     const cx = (GEN.x0 + GEN.x1) / 2;
     const cz = (GEN.z0 + GEN.z1) / 2;
-    this.zones.gen.push(this.#single('generator', { x: cx - 1, z: cz + 0.2, size: 3.2 }));
-    this.zones.gen.push(this.#instances('pipes', [
-      { x: GEN.x0 + 0.4, z: cz + 1.5, rotY: Math.PI / 2, size: 2.6 },
-      { x: GEN.x0 + 0.4, z: cz - 1.6, rotY: Math.PI / 2, size: 2.6 },
-      { x: cx - 2.5, z: GEN.z0 - 0.45, rotY: Math.PI, size: 2.4 },
-    ]));
-    this.#instances('cable_bundle', [
-      { x: cx + 1.4, z: cz - 0.6, rotY: 0.6, size: 1.0 },
-      { x: cx - 3.2, z: cz - 2.6, rotY: 2.2, size: 0.8 },
-    ], { collide: false });
+    const { paint, dark, rust, hazard, housing, strip, red } = this.mats;
+    // the generator: procedural machine (facility/kit.js), merged, control side facing the door
+    this.genLampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.5, 0.15, 0.1) });
+    this.genScreenMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 0.7, 1.1) });
+    const gen = buildGenerator({ paint, dark, pipe: rust, hazard, screen: this.genScreenMat, led: this.genLampMat });
+    const gp = new THREE.Vector3(cx - 1.2, 0, cz + 0.2);
+    gen.group.position.copy(gp);
+    gen.group.rotation.y = Math.PI / 2; // front (local +z) faces +x, the door
+    this.root.add(gen.group);
+    mergeStatic(gen.group);
+    this.zones.gen.push(gen.group);
+    this.physics.addBox(new THREE.Vector3(gp.x, 0.75, gp.z), new THREE.Vector3(1.5, 1.5, 3.3));
+    // pipe runs on the west and north walls (replaces the Tripo pipes): flanged, bracketed
+    const pipes = new THREE.Group();
+    const wx = GEN.x0 + 0.22;
+    for (const [y, r] of [[2.3, 0.08], [2.55, 0.055]]) {
+      part(pipes, cyl(r, GEN.z0 - GEN.z1, 'z', 12), rust, [wx + (r > 0.06 ? 0 : 0.12), y, cz]);
+      for (let z = GEN.z1 + 0.8; z < GEN.z0; z += 1.6) part(pipes, cyl(r + 0.025, 0.06, 'z', 12), dark, [wx + (r > 0.06 ? 0 : 0.12), y, z]);
+    }
+    for (let z = GEN.z1 + 0.8; z < GEN.z0; z += 1.6) part(pipes, boxGeo([0.3, 0.05, 0.06], 0.5), dark, [GEN.x0 + 0.15, 2.2, z]);
+    // a drop into a valve box
+    part(pipes, cyl(0.06, 1.85, 'y', 12), rust, [wx, 1.37, cz - 2.2]);
+    part(pipes, boxGeo([0.3, 0.4, 0.3], 0.5), paint, [wx + 0.02, 0.2 + 0.2, cz - 2.2]);
+    part(pipes, new THREE.TorusGeometry(0.1, 0.018, 6, 14), dark, [wx + 0.19, 0.48, cz - 2.2], [0, Math.PI / 2, 0]);
+    part(pipes, cyl(0.05, GEN.x1 - GEN.x0 - 0.6, 'x', 10), rust, [cx, 2.62, GEN.z0 - 0.2]);
+    this.root.add(pipes);
+    mergeStatic(pipes);
+    this.zones.gen.push(pipes);
+    // practical light: a ceiling fixture over the floor between the machine and the console,
+    // a red emergency beacon over the console (lights[2]), status LEDs on the machine
+    lightFixture(this.static, { housing, diffuser: strip }, 2.2, [cx + 0.6, H - 0.04, cz], Math.PI / 2);
+    this.#b([0.26, 0.12, 0.16], [cx + 1, H - 0.06, GEN.z1 + 2], dark, { collider: false });
+    this.#b([0.18, 0.05, 0.1], [cx + 1, H - 0.14, GEN.z1 + 2], red, { collider: false });
     // frequency console against the south wall, facing into the room
     const con = this.#single('freq_console', { x: cx + 1.2, z: GEN.z1 + 0.55, rotY: 0, size: 1.25 });
     this.zones.gen.push(con);
@@ -374,19 +415,11 @@ export class FacilityScene extends BaseScene {
       distance: 2.8,
       onInteract: () => this.#openPuzzle(),
     });
-    // breaker lamps on the generator: red now, green with power
-    this.genLampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.5, 0.15, 0.1) });
-    for (let i = 0; i < 3; i++) {
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), this.genLampMat);
-      lamp.position.set(cx - 2 + i * 0.18, 1.62, cz + 0.2);
-      this.root.add(lamp);
-    }
     // desk by the door with the security memo
     this.#b([1.2, 0.05, 0.6], [GEN.x1 - 1.1, 0.76, GEN.z0 - 0.6], this.mats.rust);
     for (const [dx, dz] of [[-0.55, -0.25], [0.55, -0.25], [-0.55, 0.25], [0.55, 0.25]]) this.#b([0.04, 0.74, 0.04], [GEN.x1 - 1.1 + dx, 0.37, GEN.z0 - 0.6 + dz], this.mats.dark, { collider: false });
     this.#document('doc_03', GEN.x1 - 1.0, 0.79, GEN.z0 - 0.6, 0.4);
     this.#sign(GEN.x0 + 0.03, 1.9, cz, Math.PI / 2, 0.6);
-    this.#b([0.4, 0.05, 0.6], [cx + 1.2, 2.995, cz], this.mats.panel, { collider: false });
   }
 
   /** The lab: scifi_lab.glb (darkened, LOD, only drawn near/in the lab) + racks, records, card, the Lost. */
@@ -491,20 +524,30 @@ export class FacilityScene extends BaseScene {
     }
     this.#sign(LAB.x0 + 0.03, 1.9, LAB.door - 1.6, Math.PI / 2, 0.5);
     // dust in the stale air
-    this.labDust = buildDust([LAB.x0 + 0.1, LAB.x1 - 0.1, 0.2, 3.6, LAB.z1 + 0.1, LAB.z0 - 0.1], 260, r);
+    this.labDust = buildDust([LAB.x0 + 0.1, LAB.x1 - 0.1, 0.2, 3.6, LAB.z1 + 0.1, LAB.z0 - 0.1], 110, r, [], 3.5);
     this.root.add(this.labDust);
   }
 
   #securityDoor() {
     const z = CORRIDOR_END;
-    const door = this.#single('door_security', { x: 0, z: z - 0.05, size: 2.6, collide: false });
-    this.secDoor = door ?? this.box([SEC_W, 2.6, 0.15], [0, 1.3, z - 0.05], this.mats.rust, { cast: false, collider: false });
+    // procedural heavy door: steel frame that fits the opening exactly (SEC_W x 2.6), two panels
+    // sliding apart into the wall, hazard bands, status lamp (red → green with the card)
+    const { steel, frame, dark, hazard } = this.mats;
+    this.readerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 0.06, 0.03) });
+    const door = buildSecurityDoor({ steel, frameMat: frame, dark, hazard, lamp: this.readerMat }, SEC_W, 2.6);
+    const at = (o) => {
+      o.position.set(0, 0, z);
+      this.root.add(o);
+      mergeStatic(o);
+      return o;
+    };
+    at(door.frame);
+    this.secPanels = [at(door.left), at(door.right)];
+    this.secDoor = door.left; // interaction target (either panel opens it)
     this.secDoorCollider = this.physics.addBox(new THREE.Vector3(0, 1.3, z - 0.1), new THREE.Vector3(SEC_W, 2.6, 0.3));
-    this.secDoorX = this.secDoor.position.x;
     // card reader on the corridor wall beside the door
     const reader = new THREE.Group();
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.26, 0.16), this.mats.dark);
-    this.readerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.2, 0.1) });
     const led = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.04, 0.1), this.readerMat);
     led.position.set(-0.03, 0.08, 0);
     reader.add(body, led);
@@ -513,6 +556,7 @@ export class FacilityScene extends BaseScene {
     const open = { prompt: 'Use the access card', onInteract: () => this.#useDoor() };
     this.readerEntry = this.interactable(reader, open);
     this.doorEntry = this.interactable(this.secDoor, { ...open, distance: 2.4 });
+    this.doorEntry2 = this.interactable(door.right, { ...open, distance: 2.4 });
     // Mara's note taped to the wall on the other side
     this.#document('doc_04', -NW + 0.02, 1.45, z + 0.7, 0, true);
     this.#sign(0, 2.95, z + 0.02, 0, 0.5, true);
@@ -530,12 +574,12 @@ export class FacilityScene extends BaseScene {
       this.static.add(ring);
     }
     for (const s of [-1, 1]) {
-      this.#b([0.04, 0.04, HALL.z0 - HALL.z1 - 1], [s * (HALL.x - 0.03), 0.25, (HALL.z0 + HALL.z1) / 2], red, { collider: false });
+      recessedStrip(this.static, { channel: dark, light: red }, HALL.z0 - HALL.z1 - 1, [s * HALL.x, 0.25, (HALL.z0 + HALL.z1) / 2], (-s * Math.PI) / 2, { h: 0.07, depth: 0.05, core: 0.014 });
     }
     // gantry beams across the ceiling
     for (let z = -37; z > HALL.z1; z -= 6) this.#b([2 * HALL.x, 0.35, 0.3], [0, HALL.h - 0.35, z], dark, { collider: false });
     // a few surviving ceiling lights, very dim
-    for (const z of [-44, -58]) this.#b([0.4, 0.05, 1.4], [0, HALL.h - 0.55, z], this.mats.panel, { collider: false });
+    for (const z of [-44, -58]) lightFixture(this.static, { housing: this.mats.housing, diffuser: this.mats.panel }, 1.4, [0, HALL.h - 0.55, z], Math.PI / 2);
     this.#sign(-HALL.x + 0.03, 2.2, -45, Math.PI / 2, 0.7);
     this.#sign(HALL.x - 0.03, 2.2, -52, -Math.PI / 2, 0.7);
   }
@@ -595,12 +639,8 @@ export class FacilityScene extends BaseScene {
       [LAB.x0 + 1.5, ly, LAB.z1 + 1.5, LAB.x0 + 2.5, ly, LAB.door + 2, 2.4], [LAB.x1 - 2, ly, LAB.z0 - 1, LAB.x1 - 1.2, ly, LAB.z1 + 4, 1.2],
       [-3, 5.6, -41, 2.6, 5.6, -47, 2.2], [3.5, 5.6, -50, -2.0, 5.6, -55, 2.8], [GEN.x1 - 3, y, GEN.z0 - 1, GEN.x1 - 0.6, y, GEN.z0 - 4, 0.8],
     ]), cable);
-    this.#instances('cable_bundle', [
-      { x: -0.75, z: TUBES[1] + 1.5, rotY: 1.2, size: 0.6 }, { x: LAB.x0 + 4.5, z: LAB.z1 + 1.0, rotY: 2.6, size: 0.8 },
-      { x: 6.6, z: -64.5, rotY: 0.4, size: 0.9 }, { x: -6.5, z: -47.5, rotY: 2.0, size: 1.0 },
-    ], { collide: false });
     this.#sign(-NW + 0.03, 1.7, ante, Math.PI / 2, 0.5);
-    this.corridorDust = buildDust([-0.9, 0.9, 0.15, 2.3, CORRIDOR_END + 0.2, STAIR.zBottom], 300, r);
+    this.corridorDust = buildDust([-1.6, 1.6, 0.15, 2.8, CORRIDOR_END + 0.2, STAIR.zBottom], 160, r);
     this.root.add(this.corridorDust);
   }
 
@@ -617,10 +657,19 @@ export class FacilityScene extends BaseScene {
     this.lights = [
       mk(0, TUBE_CEIL - 0.35, TUBES[0], 0xff2a18, 2.6, 10),
       mk(0, TUBE_CEIL - 0.35, TUBES[1], 0xff2a18, 2.6, 10),
-      mk((GEN.x0 + GEN.x1) / 2 + 1, 2.5, GEN.z1 + 2, 0xff3a1e, 1.6, 8),
+      mk((GEN.x0 + GEN.x1) / 2 + 1, 2.5, GEN.z1 + 2, 0xff3a1e, 3, 8),
     ];
     // the room light lives in the generator room, or in the lab while the player is near it
     this.roomLight = { gen: this.lights[2].position.clone(), lab: new THREE.Vector3((LAB.x0 + LAB.x1) / 2 - 0.5, LAB.h - 0.9, (LAB.z0 + LAB.z1) / 2) };
+    // 13G practicals: the generator room's ceiling fixture (cold fill, dim on battery before the
+    // power) and the antechamber light in front of the security door (red before, cold after)
+    const gcx = (GEN.x0 + GEN.x1) / 2;
+    this.genFill = mk(gcx + 0.6, H - 0.6, (GEN.z0 + GEN.z1) / 2, 0x86a8ff, 6, 10);
+    this.genFill.decay = 1.4;
+    this.anteLight = mk(0, H - 0.3, (ANTE + CORRIDOR_END) / 2, 0xff3a22, 1.8, 7);
+    this.anteLight.decay = 1.5;
+    this.corridorDust.setLights([this.lights[0].position, this.lights[1].position, this.anteLight.position], 3.4);
+    this.labDust.setLights([this.roomLight.lab], 4);
   }
 
   // --- prop helpers ------------------------------------------------------------------
@@ -893,10 +942,11 @@ export class FacilityScene extends BaseScene {
     if (this.doorOpen) return;
     this.doorOpen = true;
     this.doorT = instant ? 1 : 0;
-    this.readerMat.color.setRGB(0.2, 2.6, 0.6);
+    this.readerMat.color.setRGB(0.1, 1.4, 0.35);
     this.physics.world.removeCollider(this.secDoorCollider, false);
     g.interaction.unregister(this.readerEntry);
     g.interaction.unregister(this.doorEntry);
+    g.interaction.unregister(this.doorEntry2);
     this.#spawnSleepers();
     if (instant) return;
     g.mark('door_open');
@@ -1014,7 +1064,9 @@ export class FacilityScene extends BaseScene {
     if (this.labDoorOpenT !== undefined) this.labDoor.position.z = LAB.door + 1.55 * smooth(this.labDoorOpenT);
     if (this.doorT !== undefined) {
       this.doorT = Math.min(1, this.doorT + dt / 1.8);
-      this.secDoor.position.x = this.secDoorX + 2.5 * smooth(this.doorT);
+      const k = smooth(this.doorT);
+      this.secPanels[0].position.x = -1.25 * k; // panels slide apart into the wall
+      this.secPanels[1].position.x = 1.25 * k;
     }
 
     // lights: red emergency until the power returns, then the panels stutter on
@@ -1023,8 +1075,16 @@ export class FacilityScene extends BaseScene {
     let on = 0;
     let flick = 1;
     let labFlick = 0;
+    const blink = Math.sin(t * 5.5) > 0 ? 1 : 0.15;
     if (!this.power) {
-      this.mats.red.emissiveIntensity = 1.6 * red;
+      // battery: the fixture glows dim cold, one red emergency beacon, the generator LEDs blink red
+      const bat = 0.85 + 0.15 * Math.sin(t * 0.9) - (Math.sin(t * 29) * Math.sin(t * 3.7) > 0.96 ? 0.5 : 0);
+      this.mats.strip.emissiveIntensity = 0.45 * bat;
+      this.genFill.intensity = 6 * bat;
+      this.genFill.color.setHex(0x86a8ff);
+      this.anteLight.intensity = 3 * red;
+      this.genLampMat.color.setRGB(2.2 * blink, 0.12, 0.08);
+      this.mats.red.emissiveIntensity = 0.55 * red;
       this.lights[0].intensity = this.lights[0].userData.base * red;
       this.lights[1].intensity = this.lights[1].userData.base * red;
     } else {
@@ -1033,8 +1093,14 @@ export class FacilityScene extends BaseScene {
       on = k > 2.4 ? 1 : Math.sin(k * 41) * Math.sin(k * 13.7) > 0.2 - k * 0.25 ? 1 : 0.05;
       flick = Math.sin(t * 23) * Math.sin(t * 7.3) > 0.97 ? 0.4 : 1; // one bad tube
       labFlick = Math.sin(t * 17.3) * Math.sin(t * 3.1) > 0.9 ? 0.25 : 0.85 + Math.sin(t * 50) * 0.08;
-      this.mats.panel.emissiveIntensity = 2.0 * on * flick;
-      this.mats.red.emissiveIntensity = 0.5;
+      this.mats.panel.emissiveIntensity = 1.3 * on * flick;
+      this.mats.strip.emissiveIntensity = 0.45 + 0.9 * on;
+      this.genFill.color.setHex(0xc4d8ff);
+      this.genFill.intensity = 6 + 4 * on;
+      this.anteLight.color.setHex(0xd6e4ff);
+      this.anteLight.intensity = 3.2 * on * flick;
+      this.genLampMat.color.setRGB(0.15, 2.2, 0.5 + 0.3 * blink);
+      this.mats.red.emissiveIntensity = 0.3;
       const lab = this.lightInLab;
       for (const [i, l] of this.lights.entries()) {
         l.color.setHex(i === 2 ? (lab ? 0xb8d4ff : 0xffd9a8) : 0xdfe8ff);
@@ -1086,6 +1152,8 @@ export class FacilityScene extends BaseScene {
     this.holo.mesh.visible = inLab || atDoor;
     this.lightInLab = this.power && (p.z < J1 - JN || p.x > 0.5);
     this.lights[2].position.copy(this.lightInLab ? this.roomLight.lab : this.roomLight.gen);
+    this.anteLight.position.set(0, p.z < CORRIDOR_END - 2 ? HALL.h - 0.9 : H - 0.3, p.z < CORRIDOR_END - 2 ? THREE.MathUtils.clamp(p.z - 3, HALL.z1 + 3, HALL.z0 - 4) : (ANTE + CORRIDOR_END) / 2);
+    this.anteLight.distance = p.z < CORRIDOR_END - 2 ? 12 : 7;
     const shown = inLab || atDoor;
     this.labDust.visible = inLab;
     if (!shown) return;

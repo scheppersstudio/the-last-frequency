@@ -132,8 +132,13 @@ export function shareMaterials(hi, lod) {
   });
 }
 
-/** Slow drifting dust motes (one Points draw). box: [x0, x1, y0, y1, z0, z1]. */
-export function buildDust(box, count, rand) {
+/**
+ * Slow drifting dust motes (one Points draw). box: [x0, x1, y0, y1, z0, z1].
+ * Small, soft (radial falloff), low opacity, additive, and only visible inside the pools of the
+ * given lights (up to 4 positions; radius in metres), so the air reads lit, not noisy.
+ * pts.setLights([Vector3...], radius, strength[]) updates them; strength 0 hides a light's motes.
+ */
+export function buildDust(box, count, rand, lights = [], radius = 3.2) {
   const [x0, x1, y0, y1, z0, z1] = box;
   const pos = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
@@ -143,33 +148,48 @@ export function buildDust(box, count, rand) {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const L = [0, 1, 2, 3].map((i) => new THREE.Vector4(0, -999, 0, 0));
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: { value: 0 }, uLow: { value: y0 }, uH: { value: y1 - y0 } },
+    uniforms: { uTime: { value: 0 }, uLow: { value: y0 }, uH: { value: y1 - y0 }, uL: { value: L }, uR: { value: radius } },
     vertexShader: /* glsl */ `
-      uniform float uTime; uniform float uLow; uniform float uH;
+      uniform float uTime; uniform float uLow; uniform float uH; uniform vec4 uL[4]; uniform float uR;
       varying float vA;
       void main() {
         vec3 p = position;
         float s = fract(sin(dot(p.xz, vec2(12.9, 78.2))) * 437.5);
-        p.y = uLow + mod(p.y - uLow - uTime * (0.02 + s * 0.03), uH);
-        p.x += sin(uTime * 0.3 + s * 6.0) * 0.15;
-        p.z += cos(uTime * 0.25 + s * 5.0) * 0.15;
+        p.y = uLow + mod(p.y - uLow - uTime * (0.015 + s * 0.02), uH);
+        p.x += sin(uTime * 0.3 + s * 6.0) * 0.12;
+        p.z += cos(uTime * 0.25 + s * 5.0) * 0.12;
+        float lit = 0.0;
+        for (int i = 0; i < 4; i++) {
+          float d = distance(p, uL[i].xyz) / uR;
+          lit += uL[i].w * exp(-d * d * 2.2);
+        }
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = (1.0 + s * 1.6) * 7.0 / max(0.6, -mv.z);
-        vA = smoothstep(7.0, 0.8, -mv.z) * (0.18 + s * 0.3);
+        float z = -mv.z;
+        gl_PointSize = (0.6 + s * 0.9) * 4.5 / max(0.8, z);
+        // fade out far away and right in front of the lens (no big blobs)
+        vA = min(lit, 1.0) * smoothstep(6.0, 1.5, z) * smoothstep(0.5, 1.3, z) * (0.06 + s * 0.12);
       }`,
     fragmentShader: /* glsl */ `
       varying float vA;
       void main() {
-        float d = length(gl_PointCoord - 0.5);
-        gl_FragColor = vec4(vec3(0.55, 0.55, 0.52) * vA * smoothstep(0.5, 0.0, d), 1.0);
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        float a = vA * exp(-d * d * 3.5) * (1.0 - smoothstep(0.85, 1.0, d));
+        gl_FragColor = vec4(vec3(0.78, 0.8, 0.82) * a, 1.0);
       }`,
   });
   const pts = new THREE.Points(geo, mat);
   pts.frustumCulled = false;
+  pts.renderOrder = 2;
   pts.update = (t) => (mat.uniforms.uTime.value = t);
+  pts.setLights = (list, r = radius, strength = []) => {
+    L.forEach((v, i) => (list[i] ? v.set(list[i].x, list[i].y, list[i].z, strength[i] ?? 1) : v.set(0, -999, 0, 0)));
+    mat.uniforms.uR.value = r;
+  };
+  pts.setLights(lights, radius);
   return pts;
 }
 
