@@ -16,3 +16,4 @@ reactor_core_ext.glb | SciFi Reactor Core | iedalton | https://sketchfab.com/3d-
 gun_emitter.glb | Sci-Fi Style Pneumatic Revolver RX-ZCS | valterjherson1 | https://sketchfab.com/3d-models/a454d9835c7344f59676b76d8f2dfdf7 | CC BY 4.0 | 16 Dec 2026
 radio_prc152.glb | PRC 152 | r4m | https://sketchfab.com/3d-models/00e19a0326c84dabb2a995d92985470b | CC BY 4.0 | 16 Dec 2026
 flashlight.glb | [Horror game] Flashlight [Download Game-ready] | Wenedi | https://sketchfab.com/3d-models/a8def4fb92ee4b3383726d053ff0f0e1 | CC BY 4.0 | 16 Dec 2026
+military_crate.glb | Old Military Crate (closed crate "a" only, re-centred) | Jack Mava (Poly Haven) | https://polyhaven.com/a/old_military_crate | CC0 | 16 Dec 2026

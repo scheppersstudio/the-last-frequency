@@ -21,6 +21,8 @@ Code libraries are listed in [TECH.md](TECH.md).
 | Frequency puzzle + document overlays | HTML/CSS/canvas in code (Claude Code) | Project's own | 2026-12-16 | |
 | Asphalt 02 (diff, nor_gl, arm, 1k JPG) → `public/assets/textures/asphalt/` | Rob Tuytel, [Poly Haven](https://polyhaven.com/a/asphalt_02) (API download) | CC0 | 2026-12-16 | None; shader adds crumbling edges, moss, centre line, puddles |
 | Forest Leaves 04 (diff, nor_gl, arm, 1k JPG) → `public/assets/textures/forest_floor/` | Rob Tuytel, [Poly Haven](https://polyhaven.com/a/forest_leaves_04) (API download) | CC0 | 2026-12-16 | None; shader darkens, adds wet patches and puddles |
+| Old Military Crate (glTF 1k) → `public/assets/models/military_crate.glb` (source in `models/ext/`) | Jack Mava, [Poly Haven](https://polyhaven.com/a/old_military_crate) (API download) | CC0 | 2026-12-16 | Closed crate "a" only, re-centred; 10.5k → 4k tris, WebP textures; holds the signal emitter on its lid, soft highlight in code |
+| Relay Station 7 dressing: roof mast + dish, generator, cables, door lamp, chain-link fence, warning sign, station plate | Procedural, written in code (Claude Code) | Project's own | 2026-12-16 | |
 | Forest trees (6 variants) + `pine_color.png` needle card | Daniel Greenheck, [ez-tree](https://github.com/dgreenheck/ez-tree) 1.1.0 | MIT | 2026-12-16 | Grown procedurally at load; needles tinted/desaturated; impostor atlas baked at runtime |
 | Forest sky (clouds, moon, stars), grass/fern/bush/leaf masks, roadblock/sign textures, dust and leaf particles | Procedural shaders and canvas textures in code (Claude Code) | Project's own | 2026-12-16 | |
 
@@ -56,7 +58,7 @@ Licence: [Creative Commons Attribution 4.0](https://creativecommons.org/licenses
 | fallen_spruce.glb | “Fallen Spruce Tree” by kj3987, [Sketchfab](https://sketchfab.com/3d-models/8b1b542d948c418fa78b723040dc7b2d) | CC BY 4.0 | 2026-12-16 | Fallen logs past the corridor walls; scanned ground patch trimmed off at load (instanced, LOD) |
 | gun_emitter.glb | “Sci-Fi Style Pneumatic Revolver RX-ZCS” by valterjherson1, [Sketchfab](https://sketchfab.com/3d-models/a454d9835c7344f59676b76d8f2dfdf7) | CC BY 4.0 | 2026-12-16 | Held signal emitter; simplified 19k → 9k tris; blue emissive panels + halos added in code |
 | radio_prc152.glb | “PRC 152” by r4m, [Sketchfab](https://sketchfab.com/3d-models/00e19a0326c84dabb2a995d92985470b) | CC BY 4.0 | 2026-12-16 | Held radio + hood/stump radios; screen glows amber (emissive re-tinted) |
-| flashlight.glb | “[Horror game] Flashlight [Download Game-ready]” by Wenedi, [Sketchfab](https://sketchfab.com/3d-models/a8def4fb92ee4b3383726d053ff0f0e1) | CC BY 4.0 | 2026-12-16 | Held flashlight (left hand); lens flare sprite added in code |
+| flashlight.glb | “[Horror game] Flashlight [Download Game-ready]” by Wenedi, [Sketchfab](https://sketchfab.com/3d-models/a8def4fb92ee4b3383726d053ff0f0e1) | CC BY 4.0 | 2026-12-16 | Not used since session 10 (the flashlight has no visible model now) |
 
 <!-- asset-batches:start -->
 

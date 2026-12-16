@@ -18,7 +18,7 @@ export const MODEL_CREDITS = [
   { title: 'Fallen Spruce Tree', author: 'kj3987', licence: 'CC BY 4.0', use: 'fallen trees' },
   { title: 'Sci-Fi Style Pneumatic Revolver RX-ZCS', author: 'valterjherson1', licence: 'CC BY 4.0', use: 'signal emitter' },
   { title: 'PRC 152', author: 'r4m', licence: 'CC BY 4.0', use: 'radio' },
-  { title: '[Horror game] Flashlight [Download Game-ready]', author: 'Wenedi', licence: 'CC BY 4.0', use: 'flashlight' },
+  { title: 'Old Military Crate', author: 'Jack Mava (Poly Haven)', licence: 'CC0', use: 'emitter crate' },
 ];
 
 export const TEAM_CREDITS = [

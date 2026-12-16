@@ -8,6 +8,8 @@ import { FOREST_MARKINGS } from '../data/signals.js';
 import { buildCar, buildCabin, buildMist, mergeStatic, fitGLB, buildCellarHatch, buildSupplyCase, buildRechargeCell } from './forest/props.js';
 import { plankTextures, glowTexture, footprintTexture, markingTexture, mistTexture, barkTextures } from './forest/textures.js';
 import { InstancedLOD } from './forest/lod.js';
+import { HoodRadio } from './forest/hoodRadio.js';
+import { buildRelayStation } from './forest/relay.js';
 import { WIND, buildBranches, buildTowerFog, buildWindowGlow, puffTexture } from './forest/dressing.js';
 import { pathX, heightAt, roadDist, clearingMask, ROAD_HALF, CORRIDOR, CLEARING, Z_START, POI } from '../world/forest/layout.js';
 import { ForestSky } from '../world/forest/sky.js';
@@ -132,13 +134,14 @@ export class ForestScene extends BaseScene {
       }
       return null;
     };
-    const [car, cabin, tower, stump, fallen, rock1, rock2] = await Promise.all([
+    const [car, cabin, tower, stump, fallen, rock1, rock2, crate] = await Promise.all([
       pick('car_cadillac', 'car'), pick('cabin_wood', 'cabin'), pick('tower'), pick('stump_01'), pick('fallen_spruce'),
-      pick('rock_01'), pick('rock_02'),
+      pick('rock_01'), pick('rock_02'), pick('military_crate'),
     ]);
     return {
       car: car?.gltf, carExt: car?.file === 'car_cadillac', cabin: cabin?.gltf, cabinExt: cabin?.file === 'cabin_wood',
       tower: tower?.gltf, stump: stump?.gltf, fallen: fallen?.gltf, rock_01: rock1?.gltf, rock_02: rock2?.gltf,
+      crate: crate?.gltf,
     };
   }
 
@@ -155,7 +158,10 @@ export class ForestScene extends BaseScene {
     g.scanner.unlocked = false;
     g.weapon.lock();
     g.viewModel.equip('radio', true);
+    g.viewModel.holdRadio('call', false);
     g.scanner.setGuide(() => this.#guidePoint());
+    // Auto-dim probe for the flashlight: physics ray that ignores the player capsule.
+    g.flashlight.probe = (o, d, max) => (g.physics && g.player.collider ? g.physics.castRay(o, d, max, g.player.collider)?.distance ?? null : null);
     this.offs.push(
       events.on('dialogue:line', (l) => l.id === 'f_mara_01' && g.mark('radio_line')),
       events.on('scanner:toggle', ({ active }) => active && this.#onScannerUsed()),
@@ -198,21 +204,30 @@ export class ForestScene extends BaseScene {
     const t = this.time;
 
     // Opening: the radio switches on 3 s after New Game, crackles until picked up.
+    // Before the pickup only static and a broken "...Dad?..." come from the hood (3D); her full
+    // line plays through the held radio after E.
     if (this.stage === 'wait' && this.clock >= RADIO_DELAY) {
       this.stage = 'crackle';
       this.crackle = 1.2;
-      this.nextCrackle = 7;
-      g.audio.staticBurst(1.1, 0.3);
-      g.dialogue.play('f_mara_01');
+      this.nextCrackle = 4;
+      this.nextFragment = 15;
+      this.hoodAudio.startBed();
+      this.hoodAudio.crackle(1.1, 0.4);
+      this.#dadFragment(true);
     }
     if (this.stage === 'crackle') {
       this.nextCrackle -= live ? dt : 0;
-      if (this.nextCrackle <= 0 && !g.dialogue.busy) {
-        this.nextCrackle = 6 + Math.random() * 3;
+      this.nextFragment -= live ? dt : 0;
+      if (this.nextFragment <= 0) {
+        this.nextFragment = 14 + Math.random() * 4;
+        this.#dadFragment(false);
+      } else if (this.nextCrackle <= 0) {
+        this.nextCrackle = 3.5 + Math.random() * 3;
         this.crackle = 0.6;
-        g.audio.staticBurst(0.6, 0.18);
+        this.hoodAudio.crackle(0.5 + Math.random() * 0.4, 0.3);
       }
     }
+    this.hoodAudio?.update(dt, live && this.stage === 'crackle');
     if (this.crackle > 0) this.crackle -= dt;
     const radioOn = this.stage === 'crackle';
     const flick = this.crackle > 0 ? (Math.random() > 0.45 ? 1 : 0.1) : 0.55 + Math.sin(t * 3) * 0.1;
@@ -242,11 +257,14 @@ export class ForestScene extends BaseScene {
       this.windowGlow.material.color.setRGB(1.7 * lamp, 0.9 * lamp, 0.34 * lamp);
     } else {
       // Headlight spill on the hood, tinted amber (the radio screen) while it crackles.
-      const r = radioOn ? 0.9 * flick : 0;
-      this.radioLight.intensity = 0.55 * hl.level + r;
+      const r = radioOn ? 0.9 * flick : 0.25;
+      this.radioLight.intensity = 0.3 * hl.level + r;
       this.radioLight.color.copy(_warm).lerp(_screen, r / (r + 0.55 * hl.level + 1e-3));
     }
-    this.radioScreen.emissiveIntensity = radioOn ? 0.4 + 2.2 * flick : 0.05;
+    // amber screen: slow pulse, stutters while it crackles; a small glow so it reads from the spawn
+    const scr = 0.75 + Math.sin(t * 2.6) * 0.25;
+    this.radioScreen.emissiveIntensity = radioOn ? (this.crackle > 0 ? 0.6 + 2.4 * flick : 1.4 + 1.2 * scr) : this.stage === 'pickedUp' ? 0 : 0.5;
+    if (this.radioGlow) this.radioGlow.material.opacity = radioOn ? (this.crackle > 0 ? 0.35 + 0.5 * flick : 0.3 + 0.3 * scr) : this.stage === 'pickedUp' ? 0 : 0.12;
 
     // The radio on the stump: faint crackle and LED blink when the player is near.
     const sd = g.player.position.distanceTo(this.stumpRadioPos);
@@ -262,6 +280,14 @@ export class ForestScene extends BaseScene {
     if (this.stumpLed) this.stumpLed.emissiveIntensity = this.stumpBlink > 0 ? (Math.random() > 0.4 ? 2.4 : 0.2) : 0.15 + (Math.sin(t * 2.1) > 0.92 ? 1.2 : 0);
 
     if (!this.echoFired && live && g.player.position.z < ECHO_TRIGGER_Z) this.#triggerEcho();
+
+    // Crate: soft cool highlight while the emitter is within reach.
+    if (this.caseMats) {
+      const near = !this.emitterTaken && g.player.position.distanceTo(this.casePos) < 3.2 ? 1 : 0;
+      this.caseHi += (near - this.caseHi) * Math.min(1, dt * 4);
+      const k = this.caseHi * (0.07 + Math.sin(t * 3) * 0.03);
+      for (const m of this.caseMats) m.emissiveIntensity = k;
+    }
 
     // Recharge cells: bob, spin, auto-pickup when walked over.
     for (const c of this.cells) {
@@ -282,6 +308,7 @@ export class ForestScene extends BaseScene {
     }
     onAttr.needsUpdate = true;
     this.towerGlow.material.opacity = 0.03 + pulse * 0.07;
+    if (this.relayTip) this.relayTip.material.opacity = 0.15 + pulse * 0.75;
     WIND.uWind.value = t;
 
     // Scanner-revealed trail (points are a ShaderMaterial, driven here).
@@ -316,6 +343,8 @@ export class ForestScene extends BaseScene {
     this.trees?.atlas.dispose();
     this.skyEnv?.dispose();
     g.viewModel.setHidden(false);
+    g.viewModel.holdRadio('call', false);
+    this.hoodAudio?.stop();
     g.scanner.unlocked = true;
     g.weapon.unlocked = true;
     g.ui.setHint(null);
@@ -328,6 +357,8 @@ export class ForestScene extends BaseScene {
     const g = this.game;
     this.stage = 'pickedUp';
     this.radioProp.visible = false;
+    this.radioGlow.visible = false;
+    this.hoodAudio?.stop();
     if (this.radioPick) g.interaction.unregister(this.radioPick);
     g.viewModel.setHidden(false);
     g.viewModel.equip('radio', true);
@@ -336,6 +367,10 @@ export class ForestScene extends BaseScene {
     g.mark('radio_pickup');
     g.mark('scanner_unlocked');
     g.objectives.complete('the-call');
+    // The radio comes up in the left hand for her first full line, then goes back down.
+    g.viewModel.holdRadio('call', true);
+    g.dialogue.clear();
+    g.dialogue.play('f_mara_01', { onEnd: () => g.viewModel.holdRadio('call', false) });
     g.dialogue.play('f_elias_01');
     g.dialogue.play('f_mara_02', {
       onStart: () => {
@@ -345,11 +380,22 @@ export class ForestScene extends BaseScene {
     });
   }
 
+  /** Broken "...Dad?..." from the hood (3D); the first one counts as the radio speaking (≤10 s rule). */
+  #dadFragment(first) {
+    const g = this.game;
+    this.crackle = 1.4;
+    this.hoodAudio.fragment();
+    if (!g.dialogue.busy || first) g.dialogue.say([{ speaker: 'MARA', text: '...Dad?... [static]' }]);
+    if (!first) return;
+    g.mark('radio_line');
+    g.selfTalk?.say('st_radio_wait', 9, { unless: 'radio_pickup' });
+  }
+
   #takeEmitter(silent = false) {
     const g = this.game;
     this.emitterTaken = true;
     this.caseEmitter.visible = false;
-    this.caseLid.rotation.x = -1.9;
+    if (this.caseLid) this.caseLid.rotation.x = -1.9;
     if (this.casePick) g.interaction.unregister(this.casePick);
     g.viewModel.setHidden(false);
     g.weapon.unlock();
@@ -513,7 +559,7 @@ export class ForestScene extends BaseScene {
     const spawn = car.localToWorld(ext ? new THREE.Vector3(1.58, 0, -0.9) : new THREE.Vector3(1.38, 0, -0.1));
     spawn.y = heightAt(spawn.x, spawn.z);
     const dir = new THREE.Vector3(TOWER_X - spawn.x, 0, TOWER_Z - spawn.z).normalize();
-    const radioLocal = car.worldToLocal(spawn.clone().addScaledVector(dir, 1.75).setY(carPos.y + 2));
+    const radioLocal = car.worldToLocal(spawn.clone().addScaledVector(dir, 0.9).setY(carPos.y + 2)); // the hood corner nearest the spawn
     radioLocal.x = THREE.MathUtils.clamp(radioLocal.x, -0.55, 0.55);
     radioLocal.z = THREE.MathUtils.clamp(radioLocal.z, ext ? -2.2 : -2.0, ext ? -1.2 : -1.0);
     const rc = new THREE.Raycaster(car.localToWorld(radioLocal.clone().setY(4)), new THREE.Vector3(0, -1, 0));
@@ -528,15 +574,25 @@ export class ForestScene extends BaseScene {
       if (o.material.userData.screen || (o.material.emissive && o.material.emissive.g > 0.5)) this.radioScreen = o.material = o.material.clone();
     });
     this.radioScreen ??= new THREE.MeshStandardMaterial();
-    if (this.game.viewModel.items.radio.userData.hand) radio.scale.multiplyScalar(1.35); // the PRC-152 reads small on the long hood
-    radio.position.copy(hood).add(new THREE.Vector3(0, this.game.viewModel.items.radio.userData.hand ? 0.13 : 0.09, 0));
-    radio.rotation.set(-0.2, 0.9, 0.1);
+    // Real size (~0.27 m tall with the antenna), standing on the hood, screen turned to the spawn.
+    radio.scale.multiplyScalar(1.1);
+    radio.position.copy(hood).add(new THREE.Vector3(0, this.game.viewModel.items.radio.userData.hand ? 0.14 : 0.09, 0));
+    const toSpawn = car.worldToLocal(spawn.clone()).sub(hood);
+    radio.rotation.set(-0.14, Math.atan2(toSpawn.x, toSpawn.z) + 0.2, 0.04, 'YXZ'); // screen (+z) to the spawn
     car.add(radio);
     bakeColors(radio, (m) => m === this.radioScreen); // one draw + the screen
+    this.radioScreen.emissive?.set(0xff8a3c);
     this.radioProp = radio;
-    // Tall invisible pickup volume: the opening frame looks just over the radio at the tower.
-    const pick = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.95, 0.5), new THREE.MeshBasicMaterial({ visible: false }));
-    pick.position.copy(radio.position).add(new THREE.Vector3(0, 0.45, 0));
+    // Small amber glow over the screen (pulses with it in update).
+    this.radioGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTexture(), color: new THREE.Color(1.0, 0.5, 0.16), transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    this.radioGlow.position.copy(radio.position).add(new THREE.Vector3(0, 0.05, 0));
+    this.radioGlow.scale.setScalar(0.34);
+    car.add(this.radioGlow);
+    // Pickup volume hugs the radio (+ a little above it): the prompt only shows while it is in view.
+    const pick = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.34), new THREE.MeshBasicMaterial({ visible: false }));
+    pick.position.copy(radio.position).add(new THREE.Vector3(0, 0.02, 0));
     car.add(pick);
     this.radioPick = this.interactable(pick, { prompt: 'Pick up radio', once: true, distance: 2.4, onInteract: () => this.#takeRadio() });
 
@@ -558,13 +614,17 @@ export class ForestScene extends BaseScene {
     // Pre-allocated light (always in the scene so switching it never recompiles shaders): the
     // headlight's spill onto the radio, later the cabin lamp.
     this.radioLight = new THREE.PointLight(0xffe2b0, 0, 3.5, 2);
-    this.radioLight.position.copy(lensPos).lerp(hood, 0.55).add(new THREE.Vector3(0, 0.3, 0));
+    // in front of the radio's screen (towards the spawn): its amber spill makes the radio read on the dark hood
+    this.radioLight.position.copy(radio.position).addScaledVector(toSpawn.clone().setY(0).normalize(), 0.32).add(new THREE.Vector3(0, 0.18, 0));
     car.add(this.radioLight);
 
     car.updateMatrixWorld(true);
     const radioWorld = radio.getWorldPosition(new THREE.Vector3());
     const dx = radioWorld.x - spawn.x, dz = radioWorld.z - spawn.z;
-    this.spawn = { position: spawn, yaw: Math.atan2(-dx, -dz), pitch: -0.12 };
+    // Crosshair just under the radio: it sits above the [E] prompt, the tower further up.
+    const lookPitch = Math.atan2(radioWorld.y - 0.07 - (spawn.y + 1.6), Math.hypot(dx, dz));
+    this.spawn = { position: spawn, yaw: Math.atan2(-dx, -dz), pitch: lookPitch };
+    this.hoodAudio = new HoodRadio(this.game.audio, radioWorld);
     // the tree the car hit: right of the nose, clear of the walk from the spawn round the front
     this.crashTree = car.localToWorld(ext ? new THREE.Vector3(3.1, 0, -4.1) : new THREE.Vector3(2.5, 0, -3.3));
     this.carPos = carPos;
@@ -595,6 +655,7 @@ export class ForestScene extends BaseScene {
       cabin.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(cabin);
       this.cabinBox = box;
+      this.cabinModel = cabin;
       this.physics.addBox(box.getCenter(new THREE.Vector3()), box.getSize(new THREE.Vector3()).multiplyScalar(ext ? 0.94 : 1));
       if (ext) {
         // road-facing window (left of the door): find the wall surface for the warm glow
@@ -1067,6 +1128,28 @@ export class ForestScene extends BaseScene {
     halo.scale.setScalar(2.6);
     this.root.add(halo);
     this.windowLightPos = this.windowGlow.position.clone().add(new THREE.Vector3(0, 0, 0.9));
+    if (this.cabinBox) this.#buildRelay();
+  }
+
+  /** The cabin reads as Relay Station 7: mast + dish, generator, cables, lamp, fence, signs. */
+  #buildRelay() {
+    // front wall surface: solid planks between the door and the corner (the window ray sees through the glass)
+    const box = this.cabinBox;
+    const wx = CABIN_X + 1.85, wy = heightAt(CABIN_X, CABIN_Z) + 1.6;
+    const wall = this.cabinModel && new THREE.Raycaster(new THREE.Vector3(wx, wy, box.max.z + 2), new THREE.Vector3(0, 0, -1)).intersectObject(this.cabinModel, true)[0];
+    const rs = buildRelayStation({
+      box,
+      frontZ: wall ? wall.point.z : box.max.z - 0.4,
+      doorX: CABIN_X + 0.9,
+      ground: heightAt,
+      towardTower: new THREE.Vector3(TOWER_X - CABIN_X, 0, TOWER_Z - CABIN_Z),
+      rng: this.rng,
+    });
+    this.root.add(rs.group);
+    this.farCull.push(rs.group);
+    rs.colliders.forEach((c) => this.physics.addBox(c.position, c.size));
+    this.windowLightPos = rs.lampPos; // after the pickup the pooled light hangs under the door lamp
+    this.relayTip = rs.tip;
   }
 
   /** Small props don't cast shadows (each caster is an extra draw in the shadow pass). */
@@ -1107,6 +1190,75 @@ export class ForestScene extends BaseScene {
 
   /** Supply case beside the road holding the signal emitter. */
   #buildCase() {
+    if (!this.models.crate) return this.#buildSupplyCase();
+    // Military crate (Poly Haven "Old Military Crate", CC0) with the emitter left on its lid.
+    const z = CASE_Z;
+    const x = pathX(z) + POI.supplyCase.off;
+    const group = new THREE.Group();
+    const crate = mergeGLB(this.models.crate).scene;
+    crate.scale.setScalar(1.1); // ~0.9 m long, 0.33 m tall
+    const mats = [];
+    crate.traverse((o) => {
+      if (!o.isMesh) return;
+      o.material = o.material.clone();
+      // soft highlight when in reach: the albedo itself glows a little (cool tint), see update()
+      Object.assign(o.material, { emissiveMap: o.material.map, emissiveIntensity: 0 });
+      o.material.emissive.setRGB(0.55, 0.75, 1.0);
+      addRim(o.material);
+      o.castShadow = o.receiveShadow = true;
+      mats.push(o.material);
+    });
+    group.add(crate);
+    const top = new THREE.Box3().setFromObject(crate).max.y;
+    const emitter = this.#caseEmitterModel();
+    emitter.position.set(0.04, top + 0.045, 0.02);
+    emitter.rotation.set(0, 0.5, Math.PI / 2); // on its side, barrel across the lid
+    group.add(emitter);
+    group.position.set(x, heightAt(x, z) + 0.01, z);
+    group.rotation.set(0.02, 0.35, 0.03); // long side to the road
+    this.root.add(group);
+    this.farCull.push(group);
+    this.caseEmitter = emitter;
+    this.caseMats = mats;
+    this.caseHi = 0;
+    this.casePos = group.position.clone();
+    this.physics.addBox(group.position.clone().setY(group.position.y + 0.17), new THREE.Vector3(0.92, 0.34, 0.6), group.quaternion);
+    this.#casePickup(group, top + 0.12, 0.6);
+  }
+
+  #caseEmitterModel() {
+    const emitter = this.game.viewModel.items.emitter.clone(true);
+    emitter.visible = true;
+    emitter.children.filter((o) => o.name === 'vm-halo').forEach((o) => o.removeFromParent()); // case has its own glow
+    emitter.traverse((o) => {
+      if (o.isMesh) o.material = o.material.clone();
+    });
+    return emitter;
+  }
+
+  /** Faint blue glow above the emitter + the pickup volume. */
+  #casePickup(group, glowY, glowSize) {
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTexture(), color: new THREE.Color(0.15, 0.35, 0.7), depthWrite: false, transparent: true, blending: THREE.AdditiveBlending,
+    }));
+    glow.position.set(0, glowY, 0);
+    glow.scale.setScalar(glowSize);
+    group.add(glow);
+    this.caseGlow = glow;
+    const pick = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.7, 0.7), new THREE.MeshBasicMaterial({ visible: false }));
+    pick.position.y = 0.3;
+    group.add(pick);
+    this.casePick = this.interactable(pick, {
+      prompt: 'Take the signal emitter', distance: 2.9, once: true,
+      onInteract: () => {
+        this.caseGlow.visible = false;
+        this.#takeEmitter();
+      },
+    });
+  }
+
+  /** Fallback when military_crate.glb is missing: the procedural supply case. */
+  #buildSupplyCase() {
     const c = buildSupplyCase(this.rng);
     c.group.remove(c.lid);
     bakeColors(c.group, (m) => m.map);
@@ -1118,12 +1270,7 @@ export class ForestScene extends BaseScene {
     c.group.position.set(x, heightAt(x, z) + 0.015, z);
     c.group.rotation.set(0, Math.PI / 2 - 0.25, 0.03); // lid hinge away from the road
     c.materials.forEach(addRim);
-    const emitter = this.game.viewModel.items.emitter.clone(true);
-    emitter.visible = true;
-    emitter.children.filter((o) => o.name === 'vm-halo').forEach((o) => o.removeFromParent()); // case has its own glow
-    emitter.traverse((o) => {
-      if (o.isMesh) o.material = o.material.clone();
-    });
+    const emitter = this.#caseEmitterModel();
     emitter.position.copy(c.slot);
     emitter.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
     c.group.add(emitter);
@@ -1132,24 +1279,7 @@ export class ForestScene extends BaseScene {
     this.caseEmitter = emitter;
     this.caseLid = c.lid;
     this.physics.addBox(c.group.position.clone().setY(c.group.position.y + 0.2), new THREE.Vector3(0.6, 0.4, 0.95));
-    // faint blue glow so it reads in the dark
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: glowTexture(), color: new THREE.Color(0.15, 0.35, 0.7), depthWrite: false, transparent: true, blending: THREE.AdditiveBlending,
-    }));
-    glow.position.set(0, 0.45, 0);
-    glow.scale.setScalar(1.3);
-    c.group.add(glow);
-    this.caseGlow = glow;
-    const pick = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.7, 0.7), new THREE.MeshBasicMaterial({ visible: false }));
-    pick.position.y = 0.3;
-    c.group.add(pick);
-    this.casePick = this.interactable(pick, {
-      prompt: 'Take the signal emitter', distance: 2.9, once: true,
-      onInteract: () => {
-        this.caseGlow.visible = false;
-        this.#takeEmitter();
-      },
-    });
+    this.#casePickup(c.group, 0.45, 1.3);
   }
 
   /** Two blue recharge cells: one past the case, one on the way to the cabin. */

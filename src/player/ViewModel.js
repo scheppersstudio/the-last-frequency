@@ -5,16 +5,19 @@ import { events } from '../core/EventBus.js';
 import { mergeGLB } from '../world/forest/props.js';
 
 /**
- * Bottom-right handheld item anchor (radio / emitter) + the flashlight in the left hand while it
- * is on. Starts with simple placeholder meshes; GLBs replace them when they exist (first match).
- * Free Sketchfab models (CC BY 4.0, CREDITS.md): radio_prc152 (r4m), gun_emitter (valterjherson1),
- * flashlight (Wenedi). `fix`: rotation that brings the model to "front = -Z, up = +Y", glow =
- * emissive tint × intensity (the emissive map limits it to the screen / coils / lens).
+ * Held items. Right hand (bottom-right anchor): the signal emitter once it is taken; it stays out
+ * from then on (a radio request only lowers an empty hand). Left hand (bottom-left): the radio,
+ * raised with a short animation ONLY while something asks for it (the scanner, a call) and lowered
+ * after, so nothing hangs in view without a reason. The flashlight has no model (Flashlight.js).
+ * Starts with simple placeholder meshes; GLBs replace them when they exist (first match).
+ * Free Sketchfab models (CC BY 4.0, CREDITS.md): radio_prc152 (r4m), gun_emitter (valterjherson1).
+ * `fix`: rotation that brings the model to "front = -Z, up = +Y", glow = emissive tint × intensity
+ * (the emissive map limits it to the screen / coils).
  */
 const ITEMS = {
   radio: {
     files: ['assets/models/radio_prc152.glb', 'assets/models/radio.glb', 'assets/models/handheld_radio.glb'], spec: SIZES.radio,
-    fix: { radio_prc152: { spec: { maxDim: 0.25 }, rot: [0, 0, 0], glow: [0xff8a3c, 0.6], screen: true, hand: [-0.012, 0.075, 0] } },
+    fix: { radio_prc152: { spec: { maxDim: 0.25 }, rot: [0, 0, 0], glow: [0xff8a3c, 1.3], screen: true, hand: [-0.012, 0.075, 0] } },
   },
   emitter: {
     files: ['assets/models/gun_emitter.glb', 'assets/models/emitter.glb', 'assets/models/emitter_device.glb'], spec: SIZES.emitter,
@@ -22,10 +25,6 @@ const ITEMS = {
     fix: { gun_emitter: { spec: { maxDim: 0.3 }, rot: [0, Math.PI, 0], glow: [0x4fb6ff, 1.8], panels: 26, pose: [-0.07, 0.1, 0], hand: [-0.015, 0.02, -0.03],
       // soft halos (bbox fractions x, y, z; z 0 = muzzle): barrel tip and the coil cylinder
       halos: [[0.5, 0.8, 0.02, 0.045, 0.5], [0.5, 0.66, 0.56, 0.075, 0.32]] } },
-  },
-  flashlight: {
-    files: ['assets/models/flashlight.glb'], spec: { maxDim: 0.15 },
-    fix: { flashlight: { rot: [0, Math.PI / 2, 0], glow: [0xffe2b8, 1.2], lens: true } },
   },
 };
 /** Dim cool fill from the upper left + a soft rim, view-model only (shader patch, no scene light). */
@@ -39,22 +38,22 @@ export class ViewModel {
     this.restPos = new THREE.Vector3(0.24, -0.23, -0.46);
     this.anchor.position.copy(this.restPos);
     camera.add(this.anchor);
-
-    this.items = { radio: makeRadioPlaceholder(), emitter: makeEmitterPlaceholder() };
-    for (const obj of Object.values(this.items)) {
-      obj.visible = false;
-      this.anchor.add(obj);
-    }
-    // Left hand: the flashlight, shown while it is switched on.
+    // Left hand: the radio, raised only on request (scanner / call).
     this.left = new THREE.Group();
     this.left.name = 'viewmodel-left';
-    this.leftRest = new THREE.Vector3(-0.2, -0.205, -0.47);
+    this.leftRest = new THREE.Vector3(-0.24, -0.21, -0.42); // left of the centred subtitles
     this.left.position.copy(this.leftRest);
+    this.left.visible = false;
     camera.add(this.left);
-    this.torch = null;
-    this.torchOn = true;
-    this.torchRaise = 1;
-    events.on('flashlight:toggle', ({ on }) => { this.torchOn = on; });
+
+    this.items = { radio: makeRadioPlaceholder(), emitter: makeEmitterPlaceholder() };
+    this.items.emitter.visible = false;
+    this.anchor.add(this.items.emitter);
+    this.left.add(this.items.radio);
+    this.radioWants = new Set();
+    this.radioRaise = 0;
+    this.hidden = false;
+    events.on('scanner:toggle', ({ active }) => this.holdRadio('scan', active));
     this.current = null;
     this.raise = 1; // 0 = lowered, 1 = in hand
     this.pending = null;
@@ -79,32 +78,44 @@ export class ViewModel {
           o.receiveShadow = false;
         }
       });
-      if (name === 'flashlight') {
-        model.rotation.set(0.1, -0.16, 0.1); // pointing forward, a little in towards the centre
-        this.torch = model;
-        this.left.add(model);
-        return;
-      }
       const old = this.items[name];
       model.visible = old.visible;
-      this.anchor.remove(old);
+      const parent = old.parent;
+      parent.remove(old);
       disposeTree(old);
       this.items[name] = model;
-      if (this.current === name) this.hand = model.userData.hand ?? _zero;
-      this.anchor.add(model);
+      if (this.current === name && name === 'emitter') this.hand = model.userData.hand ?? _zero;
+      parent.add(model);
       console.info(`[viewmodel] using ${file}`);
     }));
   }
 
-  /** Hide the handheld entirely (before the radio is picked up). Showing raises it into view. */
+  /** Hide the hands entirely (before the radio is picked up, endings). Showing raises them into view. */
   setHidden(hidden) {
-    if (!hidden && !this.anchor.visible) this.raise = 0;
+    if (!hidden && this.hidden) this.raise = 0;
+    this.hidden = hidden;
     this.anchor.visible = !hidden;
   }
 
+  /** Ask for the radio in the left hand (`reason`: 'scan', 'call', ...); it lowers when nobody wants it. */
+  holdRadio(reason, on) {
+    if (on) this.radioWants.add(reason);
+    else this.radioWants.delete(reason);
+  }
+
+  get radioUp() {
+    return this.radioRaise > 0.5;
+  }
+
+  /**
+   * 'emitter' = gun in the right hand; 'radio' = right hand empty (the radio itself comes up in the
+   * left hand while scanning). Once the gun is out it stays out: a non-instant 'radio' is ignored.
+   */
   equip(name, instant = false) {
     if (!this.items[name] || name === this.current) return;
+    if (name === 'radio' && this.current === 'emitter' && !instant) return;
     if (instant || !this.current) {
+      this.pending = null;
       this.#show(name);
       return;
     }
@@ -113,9 +124,9 @@ export class ViewModel {
   }
 
   #show(name) {
-    for (const [n, obj] of Object.entries(this.items)) obj.visible = n === name;
+    this.items.emitter.visible = name === 'emitter';
     this.current = name;
-    this.hand = this.items[name].userData.hand ?? _zero;
+    this.hand = name === 'emitter' ? this.items.emitter.userData.hand ?? _zero : _zero;
   }
 
   /** Recoil / pulse feedback for the emitter. */
@@ -148,15 +159,18 @@ export class ViewModel {
     );
     this.anchor.rotation.set(this.kick * 0.25 + this.sway.y * 2, this.sway.x * 2, -b.x * 1.2);
 
-    // flashlight: lowers out of view when switched off, same sway/bob (a touch behind the right hand)
-    this.torchRaise += ((this.torchOn ? 1 : 0) - this.torchRaise) * Math.min(1, dt * 10);
-    this.left.visible = !!this.torch && this.torchRaise > 0.03;
+    // radio: rises from the bottom-left (ease-out, a little tilt) while wanted, then drops away
+    const want = !this.hidden && this.radioWants.size > 0 ? 1 : 0;
+    this.radioRaise += (want - this.radioRaise) * Math.min(1, dt * (want ? 8 : 10));
+    const down = 1 - this.radioRaise;
+    this.left.visible = this.radioRaise > 0.02;
+    const rh = this.items.radio.userData.hand ?? _zero;
     this.left.position.set(
-      this.leftRest.x + this.sway.x * 0.8 + b.x * 0.3,
-      this.leftRest.y + this.sway.y * 0.8 + b.y * 0.4 - (1 - this.torchRaise) * 0.3 + player.landDip * 0.05,
+      this.leftRest.x - rh.x - down * 0.05 + this.sway.x * 0.8 + b.x * 0.3,
+      this.leftRest.y + rh.y - down * down * 0.34 + this.sway.y * 0.8 + b.y * 0.4 + player.landDip * 0.05,
       this.leftRest.z,
     );
-    this.left.rotation.set(this.sway.y * 1.6, this.sway.x * 1.6, b.x * 1.0);
+    this.left.rotation.set(down * 0.55 + this.sway.y * 1.6, 0.38 + this.sway.x * 1.6, down * 0.35 + b.x * 1.0);
   }
 }
 
@@ -202,17 +216,6 @@ function prepareItem(gltf, fix, spec) {
       halo.name = 'vm-halo';
       outer.add(halo);
     }
-  }
-  if (fix.lens) {
-    // soft warm flare on the lens (front = -Z after the fix rotation)
-    const box = new THREE.Box3().setFromObject(inner);
-    const flare = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: flareTexture(), color: new THREE.Color(1.0, 0.86, 0.62), transparent: true, depthWrite: false,
-      blending: THREE.AdditiveBlending, fog: false,
-    }));
-    flare.position.set(0, (box.min.y + box.max.y) / 2, box.min.z - 0.004);
-    flare.scale.setScalar(0.07);
-    outer.add(flare);
   }
   outer.rotation.set(...(fix.pose ?? [0.04, -0.12, 0.02]));
   outer.userData.hand = new THREE.Vector3(...(fix.hand ?? [0, 0, 0]));

@@ -3,26 +3,50 @@ import { events } from '../core/EventBus.js';
 
 const BEAM_SLOPE = 0.27; // visible beam radius per metre (narrower than the light cone)
 const DUST_LEN = 3.2; // motes only near the lamp, where they would catch the light
+/** Illuminance kept on whatever the beam centre hits when it is close: nearer surfaces get a dimmer lamp. */
+const NEAR_LUX = 4.2;
+const MIN_NEAR = 0.08;
+const _q = new THREE.Quaternion();
+const _qd = new THREE.Quaternion();
+const _e = new THREE.Euler(0, 0, 0, 'YXZ');
+const _o = new THREE.Vector3();
+const _d = new THREE.Vector3();
 
 /**
- * Handheld flashlight: SpotLight parented to the camera, no shadows (the moon is the
- * only shadow caster). Toggling animates intensity instead of visibility, because
- * changing the light count would recompile every shader.
+ * Carried flashlight with no visible model: a SpotLight on a small rig under the camera, no
+ * shadows (the moon is the only shadow caster). Inverse-square falloff (decay 2) plus an auto-dim
+ * when the beam centre hits something close (`probe`, a physics ray the scene sets), so signs,
+ * trunks and the car stay readable instead of burning out. The rig trails the camera's turning a
+ * little (sway). Toggling animates intensity instead of visibility, because changing the light
+ * count would recompile every shader.
  */
 export class Flashlight {
   constructor(camera) {
     this.on = true;
-    // Warm white, ~35° cone, soft edge, ~25 m reach.
-    this.maxIntensity = 115;
-    this.light = new THREE.SpotLight(0xffe6c4, this.maxIntensity, 25, THREE.MathUtils.degToRad(35), 0.6, 1.35);
+    this.camera = camera;
+    // Warm white, ~35° cone, soft edge, physically based falloff (~30 m reach).
+    this.maxIntensity = 130;
+    this.light = new THREE.SpotLight(0xffe6c4, this.maxIntensity, 30, THREE.MathUtils.degToRad(35), 0.6, 2);
     this.light.castShadow = false;
-    // From the left-hand flashlight (ViewModel), just ahead of its lens so the cone never blows out the held items.
-    this.light.position.set(-0.16, -0.1, -0.64);
-    this.light.target.position.set(0.0, -0.4, -6);
-    camera.add(this.light, this.light.target);
-    this.#buildBeam(camera);
+    // Low on the left and ahead of the held items (radio at z ≈ -0.45), so the cone never blows them out.
+    this.rig = new THREE.Group();
+    this.rig.name = 'flashlight-rig';
+    this.rig.position.set(-0.12, -0.14, -0.62);
+    this.light.position.set(0, 0, 0); // lights default to (0, 1, 0)
+    this.light.target.position.set(0.14, -0.24, -5.7);
+    this.rig.add(this.light, this.light.target);
+    camera.add(this.rig);
+    this.#buildBeam(this.rig);
     this.level = 1;
     this.flicker = 0;
+    this.near = 1; // auto-dim factor (1 = nothing close)
+    this.nearTarget = 1;
+    /** (origin, dir, maxDist) => hit distance | null; set by the scene (physics ray without the player). */
+    this.probe = null;
+    this.probeT = 0;
+    this.sway = new THREE.Vector2();
+    this.prevQ = null;
+    this.t = 0;
   }
 
   toggle(force) {
@@ -39,8 +63,10 @@ export class Flashlight {
       this.flicker -= dt;
       k *= Math.random() > 0.5 ? 1 : 0.25;
     }
-    this.light.intensity = this.maxIntensity * k;
-    this.beam.material.uniforms.uK.value = k;
+    this.#updateSway(dt);
+    this.#updateNear(dt);
+    this.light.intensity = this.maxIntensity * k * this.near;
+    this.beam.material.uniforms.uK.value = k * (0.45 + 0.55 * this.near);
     this.dust.material.opacity = 0.4 * k;
     this.beam.visible = this.dust.visible = k > 0.01;
     // Dust drifts slowly through the cone; respawn when it leaves.
@@ -56,8 +82,47 @@ export class Flashlight {
     a.needsUpdate = true;
   }
 
+  /** The rig lags the camera's turn rate a little (and breathes), so the light feels carried. */
+  #updateSway(dt) {
+    this.t += dt;
+    this.camera.getWorldQuaternion(_q);
+    if (!this.prevQ) this.prevQ = _q.clone();
+    _qd.copy(this.prevQ).invert().multiply(_q);
+    this.prevQ.copy(_q);
+    _e.setFromQuaternion(_qd);
+    const inv = dt > 1e-4 ? 1 / dt : 0;
+    const tx = THREE.MathUtils.clamp(-_e.x * inv * 0.025, -0.07, 0.07);
+    const ty = THREE.MathUtils.clamp(-_e.y * inv * 0.025, -0.09, 0.09);
+    const f = Math.min(1, dt * 6);
+    this.sway.x += (tx - this.sway.x) * f;
+    this.sway.y += (ty - this.sway.y) * f;
+    this.rig.rotation.set(this.sway.x + Math.sin(this.t * 1.1) * 0.006, this.sway.y + Math.sin(this.t * 0.7 + 1.3) * 0.008, 0);
+  }
+
+  /** Auto-dim: about NEAR_LUX on a surface under the beam centre (a ray five times a second). */
+  #updateNear(dt) {
+    this.probeT -= dt;
+    if (this.probeT <= 0) {
+      this.probeT = 0.2;
+      this.nearTarget = 1;
+      if (this.probe) try {
+        this.light.getWorldPosition(_o);
+        this.light.target.getWorldPosition(_d).sub(_o).normalize();
+        // centre ray + one through the lower half of the cone (the ground / a car hood under the beam)
+        const d0 = this.probe(_o, _d, 7);
+        const d1 = this.probe(_o, _d.addScaledVector(this.camera.up, -0.18).normalize(), 7);
+        const d = Math.min(d0 ?? 99, (d1 ?? 99) * 1.3);
+        if (d < 99) this.nearTarget = THREE.MathUtils.clamp((NEAR_LUX * d * d) / this.maxIntensity, MIN_NEAR, 1);
+      } catch {
+        /* physics world being swapped between scenes */
+      }
+    }
+    // dim fast (no flash-burn when stepping up to a sign), brighten slowly
+    this.near += (this.nearTarget - this.near) * Math.min(1, dt * (this.nearTarget < this.near ? 8 : 2.5));
+  }
+
   /** Faint visible beam (additive open cone) + floating dust motes inside it. */
-  #buildBeam(camera) {
+  #buildBeam(parent) {
     const L = 9;
     const geo = new THREE.ConeGeometry(L * BEAM_SLOPE, L, 24, 1, true).translate(0, -L / 2, 0).rotateX(Math.PI / 2);
     const mat = new THREE.ShaderMaterial({
@@ -75,16 +140,15 @@ export class Flashlight {
         uniform float uK; uniform vec3 uColor;
         varying float vT; varying float vFacing;
         void main() {
-          float a = pow(1.0 - vT, 2.2) * smoothstep(0.0, 0.08, vT) * pow(vFacing, 1.6) * 0.05 * uK;
+          float a = pow(1.0 - vT, 2.2) * smoothstep(0.0, 0.1, vT) * pow(vFacing, 1.6) * 0.04 * uK;
           gl_FragColor = vec4(uColor * a, 1.0);
         }`,
     });
     this.beam = new THREE.Mesh(geo, mat);
     this.beam.frustumCulled = false;
     this.beam.renderOrder = 5;
-    const origin = this.light.position;
-    const dir = this.light.target.position.clone().sub(origin).normalize();
-    this.beam.position.copy(origin);
+    const dir = this.light.target.position.clone().sub(this.light.position).normalize();
+    this.beam.position.copy(this.light.position);
     this.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
 
     const n = 90;
@@ -102,7 +166,7 @@ export class Flashlight {
     }));
     this.dust.frustumCulled = false;
     this.beam.add(this.dust); // dust lives in beam space (−Z = along the beam)
-    camera.add(this.beam);
+    parent.add(this.beam);
   }
 
   #dustPoint() {

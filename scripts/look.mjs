@@ -1,7 +1,7 @@
 // npm run look -- <prefix> [forest|facility|reactor]   (after npm run build)
 // Fixed views on Medium: saves reports/<prefix>-<view>.png and prints draw calls / triangles /
 // FPS per view (+ SPLIT / BREAKDOWN / TRIS env for the heaviest draw sources).
-//   forest:   start, car, mid-path, tower, cabin
+//   forest:   start, car, sign, crate, mid-path, tower, cabin
 //   reactor:  entrance, node A with two beams, across the ring, the core platform with Mara
 //   facility: corridor (emergency light), generator room, junction, lab (the Lost), lab seen from the door, hall
 import { preview } from 'vite';
@@ -33,6 +33,8 @@ const ONLY = process.env.ONLY; const VIEWS0 = sceneName === 'reactor' ? REACTOR 
 ] : [
   ['start', null, null],
   ['car', [pathX(-5) - 0.6, -5], [pathX(2.2) + 2.8, 0.6, 2.2]],
+  ['sign', [pathX(-3) - 1.7, -3], [pathX(-6) - 3.1, 2.0, -6]],
+  ['crate', [pathX(-27.6) - 0.6, -27.6], [pathX(-30) - 1.85, 0.25, -30]],
   ['mid', [pathX(-20), -20], [pathX(-34), 1.6, -34]],
   ['tower', [pathX(-40), -40], [pathX(-58) - 7.5, 6, -58]],
   ['cabin', [pathX(-58) + 2, -58], [pathX(-66) + 1, 1.2, -68]],

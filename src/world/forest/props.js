@@ -162,7 +162,7 @@ function barrierTexture(rng) {
   });
 }
 
-function signTexture(lines, { bg = '#3c3226', fg = '#d9cfb4', w = 512, h = 256, size = 54, rng = Math.random } = {}) {
+export function signTexture(lines, { bg = '#3c3226', fg = '#d9cfb4', w = 512, h = 256, size = 54, rng = Math.random } = {}) {
   return canvasTex(w, h, (g) => {
     g.fillStyle = bg;
     g.fillRect(0, 0, w, h);

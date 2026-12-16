@@ -30,3 +30,8 @@ Status: open · fixed · won't fix.
 | 2026-12-16 | Claude Code (automated screenshot review) | web-08 (pre-release) | Node beams too thin to see; core barrier too bright; Mara hidden inside the light column | major | fixed |
 | 2026-12-16 | Claude Code (scripted run-through) | web-08 (pre-release) | "Make your choice" out of reach from the end of the bridge (3 m) | major | fixed |
 | 2026-12-16 | Claude Code (automated screenshot review) | web-08 (pre-release) | Epilogue car floated above the grass; MAIN MENU button overlapped the credits roll | minor | fixed |
+| 2026-12-16 | Team playtest | web-09 (pre-release) | Flashlight and radio looked like they floated in mid-air (no hands) | major | fixed |
+| 2026-12-16 | Team playtest | web-09 (pre-release) | Radio on the car hood could not be seen from the spawn; pickup prompt showed when it was out of view | major | fixed |
+| 2026-12-16 | Team playtest | web-09 (pre-release) | Mara spoke from the radio before it was picked up | major | fixed |
+| 2026-12-16 | Team playtest | web-09 (pre-release) | Flashlight burnt signs, trees and the car to white up close | major | fixed |
+| 2026-12-16 | Team playtest | web-09 (pre-release) | Supply case did not read as a weapon crate; cabin did not read as a relay station | minor | fixed |

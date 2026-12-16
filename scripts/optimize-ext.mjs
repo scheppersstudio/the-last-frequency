@@ -21,7 +21,7 @@ const out = resolve(root, 'public/assets/models');
 const CAPS = {
   pine_01: 30000, spruce_01: 30000, conifer_01: 30000, dead_tree_01: 30000, dead_pine_01: 30000,
   stump_01: 8000, fallen_spruce: 14000, car_cadillac: 16000, cabin_wood: 10000, tower: 16000,
-  gun_emitter: 9000, radio_prc152: 4000, flashlight: 2000,
+  gun_emitter: 9000, radio_prc152: 4000, flashlight: 2000, military_crate: 4000,
 };
 const TREES = new Set(['pine_01', 'spruce_01', 'conifer_01', 'dead_tree_01', 'dead_pine_01']);
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(CAPS);

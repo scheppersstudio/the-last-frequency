@@ -306,3 +306,26 @@
 - **Decisions:** keep beeps, static bursts, interference and UI ticks procedural (0 credits) and layer samples over them; radio effect in code; tags checked by transcription (not read aloud); mp3 64 kbps for SFX/voice, 128 for music.
 - **Credits:** used 7,179 of 131,000 (123,821 left; the plan had estimated about 25,000, music was cheaper than the 50 cr/s guess).
 - **Checks:** `npm run build`, `test:smoke`, `test:opening` pass; `scripts/audio/audio-check.mjs` (headless) shows music, ambience, decoded radio clip and surfaces loaded.
+
+## 2026-12-16: 10 forest clarity (radio, flashlight, crate, relay station)
+- **Note:** at 21:59 the team's Bedrock budget ran out; from this session on we use a personal Claude account (logs named `claude-personal-…`).
+- **Goal:** fix forest playtest problems: floating held items, radio unreadable at spawn, Mara speaking before pickup, flashlight burning out close surfaces, the supply case, and a cabin that did not read as a destination. Scope: forest files, view-model, flashlight, forest prompts only (combat work runs in parallel on another PC).
+- **Built:**
+  - `Flashlight.js`: no visible model; SpotLight on a small camera rig that lags the turn rate (sway). Physically based falloff (decay 2, 130 cd), and auto-dim: two physics rays 5×/s (beam centre + lower cone) keep about 4 lux on the surface hit inside ~6 m. Visible cone fades with the dim.
+  - `ViewModel.js`: radio in the left hand, raised from the bottom-left with a short ease/tilt only while something asks for it (`holdRadio('scan' | 'call')`), lowered after. Once taken, the emitter stays in the right hand: a non-instant `equip('radio')` no longer lowers it, so WeaponSystem needed no change. Flashlight GLB no longer loaded.
+  - Hood radio: real size (~0.27 m with antenna), standing on the hood corner nearest the spawn, screen turned to the player. The amber screen pulses, with a small glow sprite, and the pooled PointLight sits in front of it as amber spill. Pickup box hugs the radio; the spawn crosshair sits just under it, so `[E] Pick up radio` only shows when it is in view.
+  - `forest/hoodRadio.js`: 3D Web Audio source on the hood (PannerNode, shared context). It plays a flickering crackle bed, static bursts, and a broken "...Dad?..." (the first 0.85 s of `f_mara_01`, band-passed, clipped and gated), repeated every 14–18 s. The first fragment marks `radio_line` (3.0 s). Her full line now plays after pickup, through the raised held radio, then ELIAS / MARA as before.
+  - Crate: Poly Haven "Old Military Crate" (CC0), with the emitter lying on the lid, a small blue glow, and a soft cool highlight that fades in within 3.2 m. The procedural case stays as a fallback.
+  - `forest/relay.js`: Relay Station 7 dressing on the cabin: roof lattice mast with cross-arms, a whip antenna and a blinking red tip, plus a dish aimed at the comm tower and guy wires. It adds a generator on skids with cables to the wall, a hanging lamp over the door (the pooled light moves there after pickup), a chain-link fence with a DANGER HIGH VOLTAGE sign, and a station plate. Everything is merged per material (about 7 draws).
+  - `look.mjs` adds `sign` and `crate` views.
+- **Tools/models:** Claude Code (Opus 5.5, personal account), Poly Haven API, gltf-transform + `optimize-ext.mjs` (crate 10.5k → 4k tris, 301 KB), Playwright (look, smoke, opening, a temporary probe script for close-ups).
+- **Problems:**
+  - SpotLight defaults to position (0, 1, 0), so the light first sat 1 m above the head: a vertical shaft over the car.
+  - The radio screen is on +Z, so it first faced away from the player.
+  - The window raycast passes through the glass, so the cabin "front" landed on the back wall, and the lamp and plate ended up inside.
+  - The held radio sat in front of the light (blown white).
+  - `g.physics` is null during scene swaps and crashed the probe.
+  - optimize with `OPT_RAW` rewrote the CREDITS batch section (reverted; `optimize-ext.mjs` is the right tool).
+- **Fixes:** the light is positioned explicitly. The radio yaw uses +Z. The front wall is found by a raycast on solid planks. The rig moved ahead of the held items. The probe is guarded with try/catch.
+- **Decisions:** the radio also comes up for the call right after pickup (her line plays "through the held radio"), then goes down. The scanner can now be used with the gun out (two hands).
+- **Results** (`npm run look`, Medium, after): start 83 draws 60 FPS, car 61/60, sign 81/60, crate 87/60, mid 80/60, tower 85/60, cabin 79/60 (all at the vsync cap; before: 86/46, 62/52, n/a, n/a, 83/50, 76/58, 70/52). `test:smoke` and `test:opening` pass (radio 3.0 s, scanner 4.5 s, Echo 23.5 s).
