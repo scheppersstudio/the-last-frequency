@@ -1,8 +1,9 @@
-// npm run look -- <prefix> [forest|facility]   (after npm run build)
+// npm run look -- <prefix> [forest|facility|reactor]   (after npm run build)
 // Fixed views on Medium: saves reports/<prefix>-<view>.png and prints draw calls / triangles /
 // FPS per view (+ SPLIT / BREAKDOWN / TRIS env for the heaviest draw sources).
 //   forest:   start, car, mid-path, tower, cabin
-//   facility: corridor (emergency light), generator room, lab (the Lost), containment hall (Listener)
+//   reactor:  entrance, node A with two beams, across the ring, the core platform with Mara
+//   facility: corridor (emergency light), generator room, junction, lab (the Lost), lab seen from the door, hall
 import { preview } from 'vite';
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';
@@ -10,14 +11,24 @@ import { resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const prefix = process.argv[2] || 'look';
 const pathX = (z) => Math.sin(z * 0.045) * 2.6;
-const sceneName = process.argv[3] || (prefix.includes('facility') ? 'facility' : 'forest');
+const sceneName = process.argv[3] || (prefix.includes('facility') ? 'facility' : prefix.includes('reactor') ? 'reactor' : 'forest');
 const LIT = { stage: 'lab', power: true };
 const HALL = { stage: 'hall', power: true, card: true, doorOpen: true, docs: ['doc_01', 'doc_03', 'doc_04'], lostSeen: true };
 // [name, [x, z] | null, look-at [x, y, z], facility state (null = new game), feet y]
-const VIEWS = sceneName === 'facility' ? [
+const TWO = { stage: 'nodes', tuned: [true, true, false], engaged: false };
+const CHOICE = { stage: 'choice', tuned: [true, true, true], flags: { maraSpoke: true } };
+const REACTOR = [
+  ['entrance', [0, 12.4], [0, 5.2, 0], null],
+  ['nodes', [-9.8, 8.4], [3, 4.6, -4], TWO],
+  ['ring', [11.6, -3.2], [-3, 3.5, 3], TWO],
+  ['heart', [0, 8.6], [0, 2.4, 0], CHOICE],
+];
+const ONLY = process.env.ONLY; const VIEWS0 = sceneName === 'reactor' ? REACTOR : sceneName === 'facility' ? [
   ['corridor', [0, -1.0], [0, 1.4, -20], null],
-  ['generator', [-2.6, -4.2], [-6.5, 0.9, -9.6], null],
-  ['lab', [3.0, -14.2], [6.6, 1.1, -22], LIT],
+  ['generator', [-3.2, -9.6], [-7.5, 0.9, -15.5], null],
+  ['junction', [0, -10.4], [-3, 1.2, -13.5], LIT],
+  ['lab', [4.2, -30.2], [8.3, 1.5, -22.5], LIT],
+  ['labdoor', [-0.6, -26.8], [6, 1.2, -28.3], LIT],
   ['hall', [0.6, -36.2], [0, 1.4, -52], HALL],
 ] : [
   ['start', null, null],
@@ -26,6 +37,7 @@ const VIEWS = sceneName === 'facility' ? [
   ['tower', [pathX(-40), -40], [pathX(-58) - 7.5, 6, -58]],
   ['cabin', [pathX(-58) + 2, -58], [pathX(-66) + 1, 1.2, -68]],
 ];
+const VIEWS = ONLY ? VIEWS0.filter((v) => ONLY.split(',').includes(v[0])) : VIEWS0;
 const server = await preview({ root, preview: { port: 4186, strictPort: false, open: false }, logLevel: 'warn' });
 const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
@@ -85,7 +97,7 @@ if (process.env.SPLIT) {
   await page.screenshot({ path: resolve(root, `reports/${prefix}-${name}.png`) });
 }
 if (process.env.TRIS) {
-  console.log(await page.evaluate(() => { const r = []; window.__game.scene.traverse((o) => { if (!o.isMesh || !o.geometry) return; const g = o.geometry; const t = (g.index ? g.index.count : g.attributes.position.count) / 3; const n = o.isInstancedMesh ? o.count : 1; r.push([Math.round(t * n), Math.round(t), n, o.name.slice(0, 30), o.castShadow, o.visible]); }); return r.sort((a, b) => b[0] - a[0]).slice(0, 15).map((x) => x.join("\t")).join("\n"); }));
+  console.log(await page.evaluate(() => { const r = []; window.__game.scene.traverse((o) => { if (!o.isMesh || !o.geometry) return; const g = o.geometry; const t = (g.index ? g.index.count : g.attributes.position.count) / 3; const n = o.isInstancedMesh ? o.count : 1; if (!o.visible || !o.parent?.visible) return; r.push([Math.round(t * n), Math.round(t), n, o.name.slice(0, 30), o.material?.name, o.parent?.name]); }); return r.sort((a, b) => b[0] - a[0]).slice(0, 15).map((x) => x.join("\t")).join("\n"); }));
 }
 if (process.env.BREAKDOWN) {
   const list = await page.evaluate(() => {

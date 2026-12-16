@@ -21,7 +21,12 @@ Status: open · fixed · won't fix.
 | 2026-12-16 | Claude Code (scripted run-through) | web-06 (pre-release) | Research log on the lab table could not be targeted (table collider too tall) | major | fixed |
 | 2026-12-16 | Claude Code (scripted run-through) | web-06 (pre-release) | The Lost whisper did not trigger from the aisle beside the table (3.2 m radius) | minor | fixed |
 | 2026-12-16 | Claude Code (automated screenshot review) | web-06 (pre-release) | Flashlight blew close facility surfaces out to white; cable bundles looked like white crystals | minor | fixed |
-| 2026-12-16 | Claude Code (automated screenshot review) | web-06 (pre-release) | Lab tables (Tripo) read as crumpled grey blobs | minor | open |
+| 2026-12-16 | Claude Code (automated screenshot review) | web-06 (pre-release) | Lab tables (Tripo) read as crumpled grey blobs | minor | fixed (session 08: Sketchfab lab) |
 | 2026-12-16 | Claude Code (automated screenshot review) | web-07 (pre-release) | Terrain and road were invisible (wrong triangle winding, back-face culled); "ground" was the sky | major | fixed |
 | 2026-12-16 | Claude Code (scripted run-through) | web-07 (pre-release) | Crash tree trunk blocked the walk from the car to the road | major | fixed |
-
+| 2026-12-16 | Claude Code (scripted run-through) | web-08 (pre-release) | Terminal log prompt unreachable: the ray hit the thin centre pole of the lab stand | major | fixed |
+| 2026-12-16 | Claude Code (automated screenshot review) | web-08 (pre-release) | Lab view over budget (100 draws, 166k tris) | major | fixed |
+| 2026-12-16 | Claude Code (automated screenshot review) | web-08 (pre-release) | Corridor dust rendered as large blobs | minor | fixed |
+| 2026-12-16 | Claude Code (automated screenshot review) | web-08 (pre-release) | Node beams too thin to see; core barrier too bright; Mara hidden inside the light column | major | fixed |
+| 2026-12-16 | Claude Code (scripted run-through) | web-08 (pre-release) | "Make your choice" out of reach from the end of the bridge (3 m) | major | fixed |
+| 2026-12-16 | Claude Code (automated screenshot review) | web-08 (pre-release) | Epilogue car floated above the grass; MAIN MENU button overlapped the credits roll | minor | fixed |

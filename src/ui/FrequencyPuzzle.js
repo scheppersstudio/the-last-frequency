@@ -9,6 +9,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
  * noise clears. Inside tolerance for `hold` seconds -> "SIGNAL LOCK", success hook
  * ('puzzle:lock' event + signal_lock sound), then onSolve(). E or Esc exits.
  * Nothing on screen gives the answer away: the number comes from the world (forest markings).
+ *
+ * live: true keeps the world running while the terminal is open (reactor nodes: Echoes keep
+ * coming). interrupt() -> truthy pauses the tuning ("ECHO CLOSE") and drops the player out after
+ * a moment; onClose(solved, freq, gain) gets the dial position so a reopened node resumes there.
  */
 export class FrequencyPuzzle {
   constructor(game, opts) {
@@ -16,8 +20,10 @@ export class FrequencyPuzzle {
     this.o = {
       id: 'freq', title: 'FREQUENCY CALIBRATION', subtitle: '', target: 147.3, targetGain: 0.72,
       start: 118.0, startGain: 0.3, min: 80, max: 180, tolerance: 0.2, gainTolerance: 0.07, hold: 1.5,
-      onSolve: null, onClose: null, ...opts,
+      onSolve: null, onClose: null, live: false, interrupt: null, ...opts,
     };
+    this.live = this.o.live;
+    this.pausedT = 0;
     this.freq = this.o.start;
     this.gain = this.o.startGain;
     this.holdT = 0;
@@ -65,7 +71,7 @@ export class FrequencyPuzzle {
     this.el = null;
     document.body.classList.remove('modal-open');
     this.onClosed?.();
-    this.o.onClose?.(this.solved);
+    this.o.onClose?.(this.solved, this.freq, this.gain);
   }
 
   update(dt, input) {
@@ -82,6 +88,21 @@ export class FrequencyPuzzle {
     if (input.wasPressed('Escape') || input.wasPressed('KeyE')) {
       this.game.closeModal();
       return;
+    }
+    // something is too close: tuning pauses, then the player is dropped out to deal with it
+    if (this.pausedT > 0 || this.o.interrupt?.()) {
+      if (this.pausedT === 0) {
+        this.pausedT = 0.9;
+        this.holdT = 0;
+        this.game.audio.staticBurst(0.4, 0.2, 1800);
+      }
+      this.pausedT -= dt;
+      if (this.pausedT <= 0) {
+        this.pausedT = 0;
+        this.game.closeModal();
+        return;
+      }
+      return this.#render();
     }
     const { min, max } = this.o;
     // Tune: a tap is 0.1 MHz, holding accelerates up to ~15 MHz/s.
@@ -133,11 +154,12 @@ export class FrequencyPuzzle {
     q.gainBar.style.width = `${Math.round(this.gain * 100)}%`;
     q.pct.textContent = `${Math.round(this.match * 100)}%`;
     q.matchBar.style.width = `${Math.round(this.match * 100)}%`;
-    const status = this.solved ? 'SIGNAL LOCK' : inside ? `HOLDING ${Math.min(this.holdT, this.o.hold).toFixed(1)} s` : this.match > 0.6 ? 'SIGNAL CLOSE' : 'SEARCHING';
+    const status = this.solved ? 'SIGNAL LOCK' : this.pausedT > 0 ? 'ECHO CLOSE — TUNING PAUSED' : inside ? `HOLDING ${Math.min(this.holdT, this.o.hold).toFixed(1)} s` : this.match > 0.6 ? 'SIGNAL CLOSE' : 'SEARCHING';
     if (status !== this.lastStatus) {
       q.status.textContent = status;
       this.el.classList.toggle('locked', this.solved);
       this.el.classList.toggle('holding', inside && !this.solved);
+      this.el.classList.toggle('paused', this.pausedT > 0);
       this.lastStatus = status;
     }
     this.#drawWaves();

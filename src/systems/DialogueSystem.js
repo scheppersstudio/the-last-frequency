@@ -69,7 +69,7 @@ export class DialogueSystem {
     if (!this.current) return;
     const l = this.current;
     this.timer = l.duration ?? READ_TIME(l.text);
-    this.ui.setSubtitle(l.text, l.speaker, { radio: !!l.radio, whisper: !!l.whisper });
+    this.ui.setSubtitle(l.text, l.speaker, { radio: !!l.radio, whisper: !!l.whisper, clear: !!l.clear });
     const voice = l.voice ?? (l.id ? `vo/${l.id}` : null);
     const howl = voice ? this.audio?.voice(voice) : null;
     if (howl) {

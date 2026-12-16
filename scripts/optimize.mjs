@@ -4,9 +4,10 @@
 //     (its own error-based simplify is off; step 2 does a budgeted one).
 //  2. Budgeted simplify (meshoptimizer) towards a per-asset triangle target:
 //     ratio = target / current, skipped when already under. Skinned meshes never go below 8k.
+//     LODS adds simplified copies (scifi_lab_lod1.glb) with the same node layout.
 //  3. Merges raw/ASSETS-BATCH*.md tables into CREDITS.md (scripts/credits.mjs).
 // OPT_RAW / OPT_OUT env vars override the folders (used for testing the pipeline).
-import { readdirSync, mkdirSync, statSync } from 'node:fs';
+import { readdirSync, mkdirSync, statSync, copyFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { NodeIO } from '@gltf-transform/core';
@@ -22,6 +23,11 @@ mkdirSync(outDir, { recursive: true });
 
 /** Triangle targets by file name (first match wins). */
 const TARGETS = [
+  // free Sketchfab environment pieces (models/ext): OPT_RAW=public/assets/models/ext
+  [/^scifi_lab_lod1/i, 12000],
+  [/^scifi_lab/i, 42000],
+  [/^scifi_corridor/i, 14000],
+  [/^reactor_core_ext/i, 16000],
   [/^(radio|handheld_radio)/i, 3000],
   [/^emitter/i, 3000],
   [/^car/i, 5000],
@@ -34,6 +40,14 @@ const TARGETS = [
   [/^(cable_bundle|pipes|server_rack|containment_tube|lab_table|terminal)/i, 2500],
   [/^(generator|freq_console|door_security|machinery_hanging|control_panel)/i, 4000],
 ];
+/** Max texture size by file name (default 1024). Big multi-material environments get less. */
+const TEX_SIZES = [
+  [/^scifi_lab/i, 512],
+  [/^(scifi_corridor|reactor_core_ext)/i, 512],
+];
+/** Extra lower-detail copies written next to an optimised file (same mesh/node layout). */
+const LODS = { 'scifi_lab.glb': ['scifi_lab_lod1.glb'] };
+const texSizeFor = (file) => TEX_SIZES.find(([re]) => re.test(file))?.[1] ?? 1024;
 const DEFAULT_TARGET = 4000; // any other prop
 const SKINNED_FLOOR = 8000;
 const targetFor = (file) => TARGETS.find(([re]) => re.test(file))?.[1] ?? DEFAULT_TARGET;
@@ -90,7 +104,7 @@ if (files.length === 0) console.log(`[optimize] no .glb files in ${rawDir}`);
 for (const file of files) {
   const input = join(rawDir, file);
   const output = join(outDir, file);
-  const args = [cli, 'optimize', input, output, '--compress', 'meshopt', '--texture-compress', 'webp', '--texture-size', '1024', '--simplify', 'false'];
+  const args = [cli, 'optimize', input, output, '--compress', 'meshopt', '--texture-compress', 'webp', '--texture-size', String(texSizeFor(file)), '--simplify', 'false'];
   console.log(`[optimize] ${file}`);
   const res = spawnSync(process.execPath, args, { stdio: 'inherit' });
   if (res.status !== 0) {
@@ -103,6 +117,16 @@ for (const file of files) {
   } catch (err) {
     failed++;
     console.error(`[optimize] simplify FAILED: ${file}: ${err.message}`);
+  }
+  for (const lod of LODS[file] ?? []) {
+    const lodPath = join(outDir, lod);
+    copyFileSync(output, lodPath);
+    try {
+      await budgetSimplify(lodPath, lod);
+    } catch (err) {
+      failed++;
+      console.error(`[optimize] LOD FAILED: ${lod}: ${err.message}`);
+    }
   }
   const kb = (p) => (statSync(p).size / 1024).toFixed(0);
   console.log(`[optimize] ${file}: ${kb(input)} KB -> ${kb(output)} KB`);

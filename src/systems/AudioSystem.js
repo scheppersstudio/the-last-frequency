@@ -162,6 +162,39 @@ export class AudioSystem {
     src.stop(t + duration + 0.05);
   }
 
+  /** Deep rumble from below (ending B, core surges): detuned sub oscillators + low noise. */
+  rumble(duration = 8, volume = 0.35) {
+    const ctx = this.#ctx();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(volume, t + duration * 0.35);
+    g.gain.linearRampToValueAtTime(volume * 0.8, t + duration * 0.8);
+    g.gain.linearRampToValueAtTime(0.0001, t + duration);
+    g.connect(this.out);
+    for (const [f, type] of [[38, 'sine'], [41.5, 'sine'], [57, 'triangle']]) {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.setValueAtTime(f, t);
+      osc.frequency.linearRampToValueAtTime(f * 0.82, t + duration);
+      osc.connect(g);
+      osc.start(t);
+      osc.stop(t + duration + 0.05);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 140;
+    const ng = ctx.createGain();
+    ng.gain.value = 0.9;
+    src.connect(lp).connect(ng).connect(g);
+    src.start(t);
+    src.stop(t + duration + 0.05);
+  }
+
   /** Damage hook: everything goes muffled for a moment, then clears. */
   muffle(seconds = 0.8) {
     const ctx = this.#ctx();

@@ -200,9 +200,11 @@ try {
   await page.keyboard.press('Digit2'); // emitter in hand
   await until(() => window.__game.dialogue.current?.id === 'fa_mara_04' || window.__log.lines.some((l) => l[0] === 'MARA'), 'MARA line', 10_000);
 
+  // waypoints come from the scene (the layout lives in FacilityScene, not here)
+  const nav = await page.evaluate(() => window.__game.scenes.current.nav);
   // 1. stairs → generator room → console
-  await path([[0, 1.0], [0, -6], [-2.8, -6], [-4.8, -8.2]]);
-  await use('Use the frequency console', [-4.8, 1.0, -9.9]);
+  await path(nav.toGen);
+  await use('Use the frequency console', [nav.console[0], 1.0, nav.console[2]]);
   await until(() => !!document.querySelector('#terminal.freq'), 'puzzle overlay', 5000);
   await page.waitForTimeout(400);
   const tuned = await tune(147.3);
@@ -213,31 +215,31 @@ try {
   console.log('[facility] power restored at', (await state()).t.toFixed(1), 's');
 
   // 2. security memo on the desk by the door
-  await path([[-3.0, -4.0], [-2.6, -3.1]]);
-  await readDoc('Read document', [-2.5, 0.79, -2.1]);
+  await path(nav.toMemo);
+  await readDoc('Read document', nav.memo);
 
   // 3. corridor → lab (Echoes are fought on the way)
-  await path([[-2.4, -6], [0, -6.5], [0, -17], [3.2, -17], [5.9, -13.7]]);
+  await path(nav.toLab);
   await page.waitForTimeout(300);
   const posOf = (expr) => page.evaluate(`(() => { const o = ${expr}; const v = o.getWorldPosition(o.position.clone()); return [v.x, v.y, v.z]; })()`);
   await readDoc('Read document', await posOf('window.__game.scenes.current.docObjs.doc_01'), '06-doc');
   await use('Take the access card', await posOf('window.__game.scenes.current.cardObj'));
   await until(() => window.__game.metrics.card !== undefined, 'card taken', 5000);
-  await path([[8.4, -14.2], [8.3, -19.6]]);
+  await path(nav.toLost);
   await until(() => window.__game.metrics.lost !== undefined, 'the Lost', 6000);
-  await aimAt(6.6, 1.3, -22);
+  await aimAt(...nav.lost);
   await page.waitForTimeout(700);
   await page.screenshot({ path: shot('06-lost') });
-  await walkTo(9.5, -18.0);
-  await readDoc('Read terminal log', [10.6, 1.1, -18.0]);
+  await path(nav.toTerminal);
+  await readDoc('Read terminal log', nav.terminal);
   await until(() => window.__game.objectives.current?.id === 'the-lost', 'THE LOST objective', 5000);
 
   // 4. Mara's note + security door
-  await path([[8.2, -17], [3.0, -17], [0, -17.5], [0, -31.8], [-0.3, -32.6]]);
-  const note = await readDoc('Read the handwritten note', [-1.48, 1.45, -33.3]);
+  await path(nav.toNote);
+  const note = await readDoc('Read the handwritten note', nav.note);
   await until(() => window.__game.objectives.current?.id === 'her-voice', 'HER VOICE objective', 5000);
-  await walkTo(0.5, -32.8, 0.3);
-  await use('Use the access card', [1.47, 1.3, -33.4]);
+  await walkTo(...nav.toReader[0], 0.3);
+  await use('Use the access card', nav.reader);
   await until(() => window.__game.metrics.door_open !== undefined, 'security door', 5000);
   await page.waitForTimeout(2200);
 

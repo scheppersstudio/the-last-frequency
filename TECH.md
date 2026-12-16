@@ -27,10 +27,10 @@ transcoder (Apache-2.0), meshoptimizer decoder (MIT).
 | Tool | Version | Licence | Used for |
 | --- | --- | --- | --- |
 | [Vite](https://vite.dev) | 8.4.4 | MIT | Dev server + production build (`base: './'`) |
-| [@gltf-transform/cli](https://gltf-transform.dev) | 4.5.1 | MIT | `npm run optimize` (meshopt, WebP, 1024 px textures) |
+| [@gltf-transform/cli](https://gltf-transform.dev) | 4.5.1 | MIT | `npm run optimize` (meshopt, WebP, 1024 px textures; 512 px for the big Sketchfab scenes; `OPT_RAW`/`OPT_OUT` to optimise `models/ext`; `LODS` writes `scifi_lab_lod1.glb`) |
 | [@gltf-transform/core](https://gltf-transform.dev), [functions](https://gltf-transform.dev/functions), [extensions](https://gltf-transform.dev/extensions) | 4.5.1 | MIT | `npm run optimize`: budgeted simplify step (read/write GLB, weld, simplify) |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) | 1.2.0 | MIT | Simplifier + meshopt encoder/decoder for the optimize script; at runtime builds the far LOD of instanced trees/rocks (`src/scenes/forest/lod.js`) |
-| [Playwright](https://playwright.dev) | 1.66.0 | Apache-2.0 | `npm run test:smoke`, `test:opening`, `test:death`, `test:facility`, `look`, `shots`, `scripts/echo-look.mjs` (headless Chromium) |
+| [Playwright](https://playwright.dev) | 1.66.0 | Apache-2.0 | `npm run test:smoke`, `test:opening`, `test:death`, `test:facility`, `test:reactor`, `look`, `shots`, `scripts/echo-look.mjs` (headless Chromium) |
 | Node.js | 24.x | MIT | Build tooling |
 
 ## AI tools

@@ -6,8 +6,9 @@ const REGISTRY = {
   forest: () => import('../scenes/ForestScene.js').then((m) => m.ForestScene),
   facility: () => import('../scenes/FacilityScene.js').then((m) => m.FacilityScene),
   reactor: () => import('../scenes/ReactorScene.js').then((m) => m.ReactorScene),
+  epilogue: () => import('../scenes/EpilogueScene.js').then((m) => m.EpilogueScene), // ending A only
 };
-export const SCENE_ORDER = Object.keys(REGISTRY);
+export const SCENE_ORDER = ['forest', 'facility', 'reactor'];
 
 /**
  * Loads one scene at a time behind a fade to black. Each load gets a fresh Rapier world;

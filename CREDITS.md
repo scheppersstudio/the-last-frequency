@@ -21,6 +21,18 @@ Code libraries are listed in [TECH.md](TECH.md).
 | Forest trees (6 variants) + `pine_color.png` needle card | Daniel Greenheck, [ez-tree](https://github.com/dgreenheck/ez-tree) 1.1.0 | MIT | 2026-12-16 | Grown procedurally at load; needles tinted/desaturated; impostor atlas baked at runtime |
 | Forest sky (clouds, moon, stars), grass/fern/bush/leaf masks, roadblock/sign textures, dust and leaf particles | Procedural shaders and canvas textures in code (Claude Code) | Project's own | 2026-12-16 | |
 
+## External models (Sketchfab, CC BY 4.0)
+
+Also credited on the in-game Credits screen (main menu + after both endings), from `src/data/credits.js`.
+Sources: `public/assets/models/ext/SOURCES.md`.
+
+| Model (title) | Author | Licence | URL | Used for | Changes |
+| --- | --- | --- | --- | --- | --- |
+| Sci-Fi Corridor - Revisited 2019 | mesh-masters | CC BY 4.0 | https://sketchfab.com/3d-models/e3bc70aa659a4459b8dc29bd563aff08 | Facility corridor tubes (`scifi_corridor.glb`) | Simplified to 14k tris, 512 px textures; instanced + mirrored, darkened, emergency-red light strips |
+| Sci-fi lab | a_wilczek | CC BY 4.0 | https://sketchfab.com/3d-models/a676e149e343403bb5e57686f3d31da5 | Facility lab room (`scifi_lab.glb` + `scifi_lab_lod1.glb`) | 180k → 46k tris (LOD1 29.7k), 512 px textures, small glass parts removed, albedo darkened, flickering screens |
+| SciFi Reactor Core | iedalton | CC BY 4.0 | https://sketchfab.com/3d-models/b3fe00d6b73841a0b6b3a288efc03668 | Reactor centrepiece (`reactor_core_ext.glb`) | Simplified to 20k tris, 512 px textures; energy shader, halo and rings added in code |
+| Reactor chamber, node pylons, beams, barrier, memory fragments, Mara hologram, dawn sky (epilogue) | Procedural, written in code (Claude Code) | Project's own | | Scene 3 + endings | |
+
 <!-- asset-batches:start -->
 
 ## Asset batches (merged from `public/assets/models/raw/ASSETS-BATCH*.md`)

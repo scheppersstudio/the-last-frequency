@@ -16,7 +16,7 @@ export class CheckpointSystem {
   save() {
     const g = this.game;
     const scene = g.scenes.current;
-    if (!scene || g.scenes.busy || this.restoring || g.health.dead) return;
+    if (!scene || scene.noCheckpoint || g.scenes.busy || this.restoring || g.health.dead) return;
     const p = g.player;
     this.data = {
       scene: g.scenes.currentKey,

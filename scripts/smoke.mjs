@@ -41,7 +41,9 @@ let exitCode = 0;
 try {
   console.log(`[smoke] opening ${url}`);
   await page.goto(url, { waitUntil: 'load' });
-  await page.waitForTimeout(4000);
+  // the forest can take > 4 s to build on a busy iGPU: wait for the real state, not a fixed time
+  await page.waitForFunction(() => window.__game?.state === 'playing' && !window.__game.scenes.busy, null, { timeout: 30_000, polling: 100 }).catch(() => {});
+  await page.waitForTimeout(800);
   // Walk (backwards: the spawn faces the crashed car) and toggle the flashlight twice.
   const start = await page.evaluate(() => window.__game?.player.position.toArray());
   await page.keyboard.down('KeyS');

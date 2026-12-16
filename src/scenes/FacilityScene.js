@@ -8,15 +8,33 @@ import { FrequencyPuzzle } from '../ui/FrequencyPuzzle.js';
 import { DocumentReader } from '../ui/DocumentReader.js';
 import { FOREST_MARKINGS } from '../data/signals.js';
 import { rng, buildHologram, puddleGeometry, debrisGeometry, cableGeometry, paperGeometry, paperTexture } from './facility/dressing.js';
+import { TUBE_CM, TUBE_PROFILE, buildTubeCorridor, prepareLab, shareMaterials, buildDust, meshBox } from './facility/models.js';
 
 // --- layout (metres; the player walks towards -z) ------------------------------------
 const T = 0.25; // wall thickness
-const H = 3; // corridor / room ceiling
-const CW = 1.5; // corridor half width
+const H = 3; // junction / room ceiling
+const CW = 1.5; // stairwell half width
+const NW = 2.1; // corridor envelope half width (junctions, antechamber); the tubes sit inside it
 const STAIR = { top: 3.2, zTop: 5, zBottom: 0.5, zBack: 8, ceil: 6.4 };
 const CORRIDOR_END = -34;
-const GEN = { x0: -10.5, x1: -CW, z0: -1.5, z1: -10.5, door: -6 };
-const LAB = { x0: CW, x1: 11.5, z0: -12, z1: -23, door: -17 };
+// Corridor: tube A → junction 1 (generator door) → tube B → junction 2 (lab door) → antechamber.
+const TUBE_K = 1.6 * TUBE_CM; // scifi_corridor.glb scale (cm → m, ×1.6 so the Echo fits the portals)
+const TUBE_LEN = TUBE_PROFILE.len * TUBE_K;
+const TUBE_Y = -TUBE_PROFILE.walkY * TUBE_K + 0.015; // walkway just above the floor box
+const PORTAL = { w: 2 * TUBE_PROFILE.portalHalfW * TUBE_K + 0.06, h: TUBE_PROFILE.portalTop * TUBE_K + TUBE_Y + 0.03 };
+const WALK = 1.0; // inner face of the tube side colliders (|x|)
+const TUBE_CEIL = TUBE_PROFILE.ceil * TUBE_K + TUBE_Y;
+const JN = 2.8; // junction length (0.4 m bulkheads at both ends)
+const BULK = 0.4;
+const Z0 = STAIR.zBottom - BULK; // tube A north edge (bulkhead at the stair foot)
+const J1 = Z0 - TUBE_LEN; // junction 1 north edge (z)
+const J2 = J1 - JN - TUBE_LEN; // junction 2 north edge
+const ANTE = J2 - JN; // antechamber north edge
+const TUBES = [Z0 - TUBE_LEN / 2, J1 - JN - TUBE_LEN / 2]; // tube centres
+const GEN = { x0: -NW - 9, x1: -NW, z0: J1 - JN / 2 + 4.5, z1: J1 - JN / 2 - 4.5, door: J1 - JN / 2 };
+// The lab is scifi_lab.glb turned -90° (model +z → world -x, model x → world z); front edge on the wall.
+const LAB_T = { x: NW + T + 1, z: J2 - JN / 2 + 0.2 }; // model origin: door at model x ≈ -0.2 (clear of the table)
+const LAB = { x0: NW + T, x1: NW + T + 8, z0: 11 + LAB_T.z, z1: -3 + LAB_T.z, door: J2 - JN / 2, h: 4.05 };
 const HALL = { x: 8, z0: CORRIDOR_END, z1: -66, h: 6 };
 const LIFT = { w: 1.6, z1: -69 };
 const DOOR_W = 1.6;
@@ -28,15 +46,15 @@ const PROPS = {
   generator: { spec: { length: 1 }, yaw: 0 },
   pipes: { spec: { height: 1 }, yaw: 0 },
   freq_console: { spec: { height: 1 }, yaw: 0 },
-  lab_table: { spec: { length: 1 }, yaw: 0 },
   server_rack: { spec: { height: 1 }, yaw: 0 },
-  terminal: { spec: { height: 1 }, yaw: 0 },
   containment_tube: { spec: { height: 1 }, yaw: 0 },
   access_card: { spec: { maxDim: 1 }, yaw: 0 },
   door_security: { spec: { height: 1 }, yaw: Math.PI / 2 },
   warning_sign: { spec: { height: 1 }, yaw: Math.PI / 2 },
   cable_bundle: { spec: { maxDim: 1 }, yaw: 0, tint: 0.3 }, // its texture is near white: darken to rubber
 };
+/** Free Sketchfab environment models (CC BY 4.0), loaded as they are. */
+const ENV_MODELS = ['scifi_corridor', 'scifi_lab', 'scifi_lab_lod1'];
 
 const _v = new THREE.Vector3();
 const _q = new THREE.Quaternion();
@@ -82,13 +100,14 @@ export class FacilityScene extends BaseScene {
     this.listenerDead = false;
     this.powerT = -1;
     this.flags = {};
+    this.zones = { gen: [], lab: [], hall: [] }; // props only drawn when their room can be in view
   }
 
   // --- build -------------------------------------------------------------------------
 
   async load() {
     const l = this.game.loader;
-    const names = Object.keys(PROPS);
+    const names = [...Object.keys(PROPS), ...ENV_MODELS];
     const [glbs, wall, floor, rust] = await Promise.all([
       Promise.all(names.map((n) => l.tryGLB(`assets/models/${n}.glb`))).then((r) => Object.fromEntries(names.map((n, i) => [n, r[i]]))),
       l.pbrMaterial('facility_wall', { color: 0x4a4d50, roughness: 0.9 }),
@@ -136,29 +155,33 @@ export class FacilityScene extends BaseScene {
     return this.box(size, pos, mat, { cast: false, parent: this.static, ...opts });
   }
 
-  /** Floors, ceilings and walls of every area. */
+  /** Floors, ceilings and walls of every area. The corridor envelope is a concrete box the tubes sit in. */
   #shell() {
     const { wall, floor, ceil } = this.mats;
     const b = (s, p, m = wall, o) => this.#b(s, p, m, o);
-    // floors
-    b([2 * CW + 2 * T, 0.2, STAIR.zBack - CORRIDOR_END], [0, -0.1, (STAIR.zBack + CORRIDOR_END) / 2], floor);
+    const W = NW + T;
+    const len = STAIR.zBottom - CORRIDOR_END;
+    const mid = (STAIR.zBottom + CORRIDOR_END) / 2;
+    // floors (the lab GLB brings its own floor: collider only)
+    b([2 * CW + 2 * T, 0.2, STAIR.zBack - STAIR.zBottom], [0, -0.1, (STAIR.zBack + STAIR.zBottom) / 2], floor);
+    b([2 * W, 0.2, len], [0, -0.1, mid], floor);
     b([GEN.x1 - GEN.x0, 0.2, GEN.z0 - GEN.z1], [(GEN.x0 + GEN.x1) / 2, -0.1, (GEN.z0 + GEN.z1) / 2], floor);
-    b([LAB.x1 - LAB.x0, 0.2, LAB.z0 - LAB.z1], [(LAB.x0 + LAB.x1) / 2, -0.1, (LAB.z0 + LAB.z1) / 2], floor);
+    this.wall([LAB.x1 - LAB.x0, 0.2, LAB.z0 - LAB.z1], [(LAB.x0 + LAB.x1) / 2, -0.1, (LAB.z0 + LAB.z1) / 2]);
     b([2 * HALL.x, 0.2, HALL.z0 - LIFT.z1], [0, -0.1, (HALL.z0 + LIFT.z1) / 2], floor);
     // ceilings
-    b([2 * CW, 0.2, STAIR.zBottom - CORRIDOR_END], [0, H + 0.1, (STAIR.zBottom + CORRIDOR_END) / 2], ceil);
+    b([2 * W, 0.2, len], [0, H + 0.1, mid], ceil);
     b([2 * CW, 0.2, STAIR.zBack - STAIR.zBottom], [0, STAIR.ceil + 0.1, (STAIR.zBack + STAIR.zBottom) / 2], ceil);
-    b([2 * CW, STAIR.ceil - H, T], [0, (H + STAIR.ceil) / 2, STAIR.zBottom - T / 2], wall); // bulkhead over the stairs
+    b([2 * CW, STAIR.ceil - H, BULK], [0, (H + STAIR.ceil) / 2, Z0 + BULK / 2], wall); // bulkhead over the stairs
     b([GEN.x1 - GEN.x0, 0.2, GEN.z0 - GEN.z1], [(GEN.x0 + GEN.x1) / 2, H + 0.1, (GEN.z0 + GEN.z1) / 2], ceil);
-    b([LAB.x1 - LAB.x0, 0.2, LAB.z0 - LAB.z1], [(LAB.x0 + LAB.x1) / 2, H + 0.1, (LAB.z0 + LAB.z1) / 2], ceil);
     b([2 * HALL.x, 0.2, HALL.z0 - HALL.z1], [0, HALL.h + 0.1, (HALL.z0 + HALL.z1) / 2], ceil);
     b([2 * LIFT.w, 0.2, HALL.z1 - LIFT.z1], [0, H + 0.1, (HALL.z1 + LIFT.z1) / 2], ceil);
 
-    // corridor + stairwell side walls, with the generator and lab doorways
+    // stairwell walls
+    for (const s of [-1, 1]) b([T, STAIR.ceil, STAIR.zBack - STAIR.zBottom], [s * (CW + T / 2), STAIR.ceil / 2, (STAIR.zBack + STAIR.zBottom) / 2]);
+    b([2 * CW + 2 * T, STAIR.ceil, T], [0, STAIR.ceil / 2, STAIR.zBack + T / 2]); // stairwell back wall
+    // corridor envelope side walls with the generator and lab doorways
     const sideWall = (side, doorZ) => {
-      const x = side * (CW + T / 2);
-      const top = STAIR.zBack;
-      b([T, STAIR.ceil, top - STAIR.zBottom], [x, STAIR.ceil / 2, (top + STAIR.zBottom) / 2]);
+      const x = side * (NW + T / 2);
       const a = STAIR.zBottom;
       b([T, H, a - (doorZ + DOOR_W / 2)], [x, H / 2, (a + doorZ + DOOR_W / 2) / 2]);
       b([T, H, doorZ - DOOR_W / 2 - CORRIDOR_END], [x, H / 2, (doorZ - DOOR_W / 2 + CORRIDOR_END) / 2]);
@@ -166,16 +189,19 @@ export class FacilityScene extends BaseScene {
     };
     sideWall(-1, GEN.door);
     sideWall(1, LAB.door);
-    b([2 * CW + 2 * T, STAIR.ceil, T], [0, STAIR.ceil / 2, STAIR.zBack + T / 2]); // stairwell back wall
+    // the lab is 4 m tall: its wall goes on above the corridor ceiling
+    b([T, LAB.h - H, LAB.z0 - LAB.z1 + T], [NW + T / 2, (H + LAB.h) / 2, (LAB.z0 + LAB.z1) / 2], wall, { collider: false });
+    // bulkheads with the tube portals (the side away from the tube faces the junction)
+    for (const [z, dir] of [[Z0, 1], [J1, -1], [J1 - JN, 1], [J2, -1]]) this.#bulkhead(z + (dir * BULK) / 2);
 
     // generator room
     b([GEN.x1 - GEN.x0 + T, H, T], [(GEN.x0 + GEN.x1) / 2, H / 2, GEN.z0 + T / 2]);
     b([GEN.x1 - GEN.x0 + T, H, T], [(GEN.x0 + GEN.x1) / 2, H / 2, GEN.z1 - T / 2]);
     b([T, H, GEN.z0 - GEN.z1], [GEN.x0 - T / 2, H / 2, (GEN.z0 + GEN.z1) / 2]);
-    // lab
-    b([LAB.x1 - LAB.x0 + T, H, T], [(LAB.x0 + LAB.x1) / 2, H / 2, LAB.z0 + T / 2]);
-    b([LAB.x1 - LAB.x0 + T, H, T], [(LAB.x0 + LAB.x1) / 2, H / 2, LAB.z1 - T / 2]);
-    b([T, H, LAB.z0 - LAB.z1], [LAB.x1 + T / 2, H / 2, (LAB.z0 + LAB.z1) / 2]);
+    // lab: the model has its back and north walls; colliders for those, a real wall on the open south side
+    this.wall([LAB.x1 - LAB.x0 + T, LAB.h, T], [(LAB.x0 + LAB.x1) / 2, LAB.h / 2, LAB.z0 + T / 2]);
+    this.wall([T, LAB.h, LAB.z0 - LAB.z1], [LAB.x1 + T / 2, LAB.h / 2, (LAB.z0 + LAB.z1) / 2]);
+    b([LAB.x1 - LAB.x0 + T, LAB.h, T], [(LAB.x0 + LAB.x1) / 2, LAB.h / 2, LAB.z1 - T / 2]);
 
     // corridor end wall = hall north wall, with the security door opening
     const zN = CORRIDOR_END - T / 2;
@@ -194,6 +220,16 @@ export class FacilityScene extends BaseScene {
     // lift car
     for (const s of [-1, 1]) b([T, H, HALL.z1 - LIFT.z1], [s * (LIFT.w + T / 2), H / 2, (HALL.z1 + LIFT.z1) / 2], this.mats.rust);
     b([2 * LIFT.w + 2 * T, H, T], [0, H / 2, LIFT.z1 - T / 2], this.mats.rust);
+  }
+
+  /** Metal bulkhead across the corridor envelope at z with the tube's portal cut out. */
+  #bulkhead(z) {
+    const { rust } = this.mats;
+    const W = NW + T;
+    const pw = PORTAL.w / 2;
+    for (const s of [-1, 1]) this.#b([W - pw, H, BULK], [s * (pw + (W - pw) / 2), H / 2, z], rust);
+    this.#b([2 * pw, H - PORTAL.h, BULK], [0, PORTAL.h + (H - PORTAL.h) / 2, z], rust, { collider: false });
+    this.wall([2 * pw, H - 2.2, BULK], [0, 2.2 + (H - 2.2) / 2, z]); // lintel collider high enough for an Echo
   }
 
   /** Steps down from the hatch: visual treads on a smooth ramp collider, ladder up to the hatch. */
@@ -240,40 +276,57 @@ export class FacilityScene extends BaseScene {
     this.#sign(-CW + 0.03, 2.6 + STAIR.top - 1.2, 3.4, Math.PI / 2, 0.55);
   }
 
+  /** The tube segments (scifi_corridor.glb, instanced) + junction dressing + the lab door. */
   #corridor() {
     const { red, panel, rust, dark } = this.mats;
-    const len = STAIR.zBottom - CORRIDOR_END;
-    const mid = (STAIR.zBottom + CORRIDOR_END) / 2;
-    // red emergency strips low on both walls, and along the ceiling edges
-    for (const s of [-1, 1]) {
-      this.#b([0.03, 0.04, len - 1], [s * (CW - 0.02), 0.28, mid], red, { collider: false });
-      this.#b([0.05, 0.03, len - 1], [s * (CW - 0.05), H - 0.06, mid], red, { collider: false });
+    const gltf = this.glbs.scifi_corridor;
+    if (gltf) {
+      const segs = TUBES.map((z) => new THREE.Matrix4().compose(new THREE.Vector3(0, TUBE_Y, z), new THREE.Quaternion(), new THREE.Vector3(TUBE_K, TUBE_K, TUBE_K)));
+      const { group, materials } = buildTubeCorridor(gltf, segs);
+      this.root.add(group);
+      this.tube = group;
+      this.tubeMats = materials;
+      for (const m of Object.values(materials)) {
+        m.color.multiplyScalar(0.75); // a little grime
+        m.roughness = Math.min(1, m.roughness * 1.15);
+        m.userData.emissive = m.emissive.clone();
+      }
+    } else {
+      // fallback: plain walls along the walkway
+      for (const zc of TUBES) for (const s of [-1, 1]) this.#b([0.1, TUBE_CEIL, TUBE_LEN], [s * (WALK + 0.05), TUBE_CEIL / 2, zc], this.mats.wall, { collider: false });
     }
-    // ceiling light panels (dead until the power comes back)
-    for (let z = -2; z > CORRIDOR_END + 1; z -= 4) this.#b([0.9, 0.04, 0.32], [0, H - 0.03, z], panel, { collider: false });
-    // pipes + cable tray along the ceiling
-    for (const [x, y, r] of [[-1.15, 2.72, 0.07], [-0.92, 2.78, 0.045], [1.12, 2.7, 0.09]]) {
-      const pipe = this.#b([r * 2, r * 2, len], [x, y, mid], rust, { collider: false });
-      pipe.geometry.dispose();
-      pipe.geometry = new THREE.CylinderGeometry(r, r, len, 10).rotateX(Math.PI / 2);
+    // tube colliders: walkway sides + ceiling (the model itself is visual only)
+    for (const zc of TUBES) {
+      for (const s of [-1, 1]) this.wall([0.2, H, TUBE_LEN], [s * (WALK + 0.1), H / 2, zc]);
+      this.wall([2 * WALK, 0.2, TUBE_LEN], [0, TUBE_CEIL + 0.1, zc]);
     }
-    this.#b([0.4, 0.03, len], [0.55, 2.9, mid], dark, { collider: false });
-    // wall ribs every 4 m
-    for (let z = -0.5; z > CORRIDOR_END; z -= 4) {
-      if (Math.abs(z - GEN.door) < 1.3 || Math.abs(z - LAB.door) < 1.3) continue;
-      for (const s of [-1, 1]) this.#b([0.12, H, 0.22], [s * (CW - 0.06), H / 2, z], rust, { collider: false });
+    // junctions + antechamber: red emergency strips, ceiling panels, pipes
+    const spans = [[J1 - BULK, J1 - JN + BULK], [J2 - BULK, CORRIDOR_END]];
+    for (const [za, zb] of spans) {
+      const len = za - zb;
+      const mid = (za + zb) / 2;
+      for (const s of [-1, 1]) {
+        this.#b([0.03, 0.04, len - 0.2], [s * (NW - 0.02), 0.28, mid], red, { collider: false });
+        this.#b([0.05, 0.03, len - 0.2], [s * (NW - 0.05), H - 0.06, mid], red, { collider: false });
+      }
+      for (const [x, y, r] of [[-1.7, 2.72, 0.07], [-1.45, 2.78, 0.045], [1.65, 2.7, 0.09]]) {
+        const pipe = this.#b([r * 2, r * 2, len], [x, y, mid], rust, { collider: false });
+        pipe.geometry.dispose();
+        pipe.geometry = new THREE.CylinderGeometry(r, r, len, 10).rotateX(Math.PI / 2);
+      }
     }
+    for (const z of [J1 - JN / 2, J2 - JN / 2, (ANTE + CORRIDOR_END) / 2]) this.#b([0.9, 0.04, 0.32], [0, H - 0.03, z], panel, { collider: false });
     // door frames
-    for (const [x, z] of [[-CW, GEN.door], [CW, LAB.door]]) {
+    for (const [x, z] of [[-NW, GEN.door], [NW, LAB.door]]) {
       for (const dz of [-1, 1]) this.#b([T + 0.1, 2.3, 0.1], [x, 1.15, z + dz * (DOOR_W / 2 + 0.05)], rust, { collider: false });
       this.#b([T + 0.1, 0.1, DOOR_W + 0.2], [x, 2.35, z], rust, { collider: false });
     }
     // lab door: sliding panel, locked until the power returns (red/green lamp above)
-    this.labDoor = this.box([0.08, 2.3, DOOR_W], [CW + T / 2, 1.15, LAB.door], rust, { cast: false, collider: false });
-    this.labDoorCollider = this.physics.addBox(new THREE.Vector3(CW + T / 2, 1.15, LAB.door), new THREE.Vector3(T, 2.3, DOOR_W));
+    this.labDoor = this.box([0.08, 2.3, DOOR_W], [NW + T / 2, 1.15, LAB.door], rust, { cast: false, collider: false });
+    this.labDoorCollider = this.physics.addBox(new THREE.Vector3(NW + T / 2, 1.15, LAB.door), new THREE.Vector3(T, 2.3, DOOR_W));
     this.labLampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.2, 0.15) });
     const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.2), this.labLampMat);
-    lamp.position.set(CW - 0.03, 2.55, LAB.door);
+    lamp.position.set(NW - 0.03, 2.55, LAB.door);
     this.root.add(lamp);
     this.labDoorEntry = this.interactable(this.labDoor, {
       prompt: 'Lab door',
@@ -285,18 +338,19 @@ export class FacilityScene extends BaseScene {
     const g = this.glbs;
     const cx = (GEN.x0 + GEN.x1) / 2;
     const cz = (GEN.z0 + GEN.z1) / 2;
-    this.#single('generator', { x: cx - 1, z: cz + 0.2, size: 3.2 });
-    this.#instances('pipes', [
+    this.zones.gen.push(this.#single('generator', { x: cx - 1, z: cz + 0.2, size: 3.2 }));
+    this.zones.gen.push(this.#instances('pipes', [
       { x: GEN.x0 + 0.4, z: cz + 1.5, rotY: Math.PI / 2, size: 2.6 },
       { x: GEN.x0 + 0.4, z: cz - 1.6, rotY: Math.PI / 2, size: 2.6 },
       { x: cx - 2.5, z: GEN.z0 - 0.45, rotY: Math.PI, size: 2.4 },
-    ]);
+    ]));
     this.#instances('cable_bundle', [
       { x: cx + 1.4, z: cz - 0.6, rotY: 0.6, size: 1.0 },
       { x: cx - 3.2, z: cz - 2.6, rotY: 2.2, size: 0.8 },
     ], { collide: false });
     // frequency console against the south wall, facing into the room
     const con = this.#single('freq_console', { x: cx + 1.2, z: GEN.z1 + 0.55, rotY: 0, size: 1.25 });
+    this.zones.gen.push(con);
     this.consolePos = new THREE.Vector3(cx + 1.2, 1.2, GEN.z1 + 0.6);
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.32), this.screenMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 0.9, 1.6) }));
     screen.position.set(cx + 1.2, 1.38, GEN.z1 + 0.95);
@@ -323,37 +377,99 @@ export class FacilityScene extends BaseScene {
     this.#b([0.4, 0.05, 0.6], [cx + 1.2, 2.995, cz], this.mats.panel, { collider: false });
   }
 
+  /** The lab: scifi_lab.glb (darkened, LOD, only drawn near/in the lab) + racks, records, card, the Lost. */
   #lab() {
+    const r = rng(11);
+    const hiG = this.glbs.scifi_lab;
+    const place = (o) => {
+      o.rotation.y = -Math.PI / 2;
+      o.position.set(LAB_T.x, 0, LAB_T.z);
+      o.updateMatrixWorld(true);
+    };
     const cx = (LAB.x0 + LAB.x1) / 2;
-    this.tables = this.#instances('lab_table', [
-      { x: cx - 0.3, z: -15.2, rotY: 0, size: 2.1 },
-      { x: cx - 0.3, z: -18.4, rotY: Math.PI, size: 2.1 },
-    ], { colliderTop: 0.75 }); // below the work surface, so papers on it can be picked
-    this.tables.updateMatrixWorld(true);
-    const surf = (x, z) => surfaceY(this.tables, x, z, 0.95);
-    this.#instances('server_rack', [
-      { x: LAB.x1 - 0.4, z: -13.2, rotY: -Math.PI / 2, size: 2.1 },
-      { x: LAB.x1 - 0.4, z: -14.2, rotY: -Math.PI / 2, size: 2.1 },
-      { x: LAB.x1 - 0.4, z: -15.2, rotY: -Math.PI / 2, size: 2.1 },
-    ]);
-    // terminal with Kessler's day-40 log
-    const term = this.#single('terminal', { x: LAB.x1 - 0.65, z: -18.0, rotY: -Math.PI / 2, size: 1.45 });
-    const termScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.24), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 1.1, 0.7) }));
-    termScreen.position.set(LAB.x1 - 1.0, 1.25, -18.0);
-    termScreen.rotation.y = -Math.PI / 2;
-    termScreen.visible = !term;
-    this.root.add(termScreen);
-    this.interactable(term ?? termScreen, { prompt: 'Read terminal log', ignore: term?.userData.collider, onInteract: () => this.#read('doc_02') });
-    // containment tubes along the back wall: the middle one is open glass with the Lost inside
-    this.#instances('containment_tube', [
-      { x: cx - 2.2, z: LAB.z1 + 0.9, rotY: 0, size: 2.7 },
-      { x: cx + 2.4, z: LAB.z1 + 0.9, rotY: 0, size: 2.7 },
-    ]);
-    this.lostPos = new THREE.Vector3(cx + 0.1, 0, LAB.z1 + 1.0);
-    this.#lostTube(this.lostPos);
-    // card + day-1 log on the first table
-    this.#document('doc_01', cx - 0.75, surf(cx - 0.75, -15.1) + 0.012, -15.1, -0.3);
-    this.cardObj = this.#single('access_card', { x: cx + 0.15, y: surf(cx + 0.15, -15.05) + 0.004, z: -15.05, size: 0.11, lay: true, collide: false });
+    let model = null;
+    if (hiG) {
+      model = hiG.scene.clone(true);
+      model.name = 'lab-hi';
+      this.labScreens = prepareLab(model, r);
+      place(model);
+      this.root.add(model);
+      const loG = this.glbs.scifi_lab_lod1;
+      if (loG) {
+        const lod = loG.scene.clone(true);
+        lod.name = 'lab-lod1';
+        shareMaterials(model, lod);
+        place(lod);
+        lod.visible = false;
+        this.root.add(lod);
+        this.labLod = lod;
+      }
+      this.labModel = model;
+      // colliders for the big furniture (world AABBs, shrunk a little)
+      const parts = {};
+      model.traverse((o) => o.isMesh && (parts[o.material.name] ??= o));
+      this.labParts = parts;
+      const solid = { Panel_sterowania: 0.9, szafka_body: 0.95, rura_gwna_baza: 0.8, rura_przod: 0.9, rura_tylna: 0.9, szafka: 0.9, tablica: 0.8, SCIANA_PODLOGA: 1, stolik: 0.95 };
+      for (const [name, k] of Object.entries(solid)) {
+        if (!parts[name]) continue;
+        const bb = meshBox(parts[name]);
+        if (name === 'stolik') bb.max.y = 0.7; // below the work surface, so papers on it can be picked
+        const size = bb.getSize(new THREE.Vector3());
+        size.x *= k;
+        size.z *= k;
+        const c = this.physics.addBox(bb.getCenter(new THREE.Vector3()), size);
+        if (name === 'tablica') this.termCollider = c;
+      }
+    } else {
+      this.#b([LAB.x1 - LAB.x0, 0.2, LAB.z0 - LAB.z1], [cx, -0.1, (LAB.z0 + LAB.z1) / 2], this.mats.floor, { collider: false });
+    }
+    const surf = (x, z) => (model ? surfaceY(model, x, z, 0.76, 2) : 0.76);
+
+    // server racks (Tripo) against the south wall
+    this.zones.lab.push(this.#instances('server_rack', [
+      { x: LAB.x0 + 0.85, z: LAB.z1 + 0.45, rotY: 0, size: 2.1 },
+      { x: LAB.x0 + 1.85, z: LAB.z1 + 0.45, rotY: 0, size: 2.1 },
+      { x: LAB.x0 + 2.85, z: LAB.z1 + 0.45, rotY: 0, size: 2.1 },
+    ]));
+    // terminal with Kessler's day-40 log: the lab's own display stand
+    const stand = this.labParts?.tablica;
+    let termObj = stand;
+    if (!stand) {
+      termObj = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.24), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 1.1, 0.7) }));
+      termObj.position.set(cx, 1.25, LAB.z0 + 3);
+      this.root.add(termObj);
+    }
+    // aim point: the stand's screen at the top (the pole below is thin)
+    const sb = stand && meshBox(stand);
+    this.termPos = sb ? sb.getCenter(new THREE.Vector3()).setY(sb.max.y - 0.15) : termObj.position.clone();
+    this.interactable(termObj, { prompt: 'Read terminal log', ignore: this.termCollider, distance: 2.6, onInteract: () => this.#read('doc_02') });
+
+    // the Lost: in the main containment tube's glass chamber
+    const glass = this.labParts?.rura_glowna_szybka;
+    if (glass) {
+      const bb = meshBox(glass);
+      const c = bb.getCenter(new THREE.Vector3());
+      this.lostPos = new THREE.Vector3(c.x, bb.min.y + 0.03, c.z);
+      this.holoScale = Math.min(1, (bb.max.y - bb.min.y - 0.08) / 1.72);
+    } else {
+      this.lostPos = new THREE.Vector3(cx + 2, 0, (LAB.z0 + LAB.z1) / 2);
+      this.holoScale = 1;
+    }
+    this.holo = buildHologram();
+    this.holo.mesh.position.copy(this.lostPos);
+    this.holo.mesh.rotation.y = -Math.PI / 2 - 0.3; // faces the door
+    this.holo.mesh.scale.setScalar(this.holoScale);
+    this.root.add(this.holo.mesh);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.02, 6, 28).rotateX(Math.PI / 2), this.mats.cyan);
+    ring.position.copy(this.lostPos).setY(this.lostPos.y + 0.01);
+    this.root.add(ring);
+
+    // card + day-1 log at the south end of the table, by the door
+    const tb = this.labParts?.stolik ? meshBox(this.labParts.stolik) : new THREE.Box3(new THREE.Vector3(3.3, 0, LAB.door + 0.9), new THREE.Vector3(4.8, 0.74, LAB.door + 3.5));
+    const tz = tb.min.z + 0.32;
+    const tx = (tb.min.x + tb.max.x) / 2;
+    this.#document('doc_01', tx - 0.35, surf(tx - 0.35, tz + 0.05) + 0.012, tz + 0.05, -0.3);
+    this.cardObj = this.#single('access_card', { x: tx + 0.3, y: surf(tx + 0.3, tz) + 0.004, z: tz, size: 0.11, lay: true, collide: false });
     if (this.cardObj) {
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.12), new THREE.MeshBasicMaterial({ color: 0x4fb4ff, transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending }));
       glow.rotation.x = -Math.PI / 2;
@@ -361,30 +477,10 @@ export class FacilityScene extends BaseScene {
       this.cardObj.add(glow);
       this.cardEntry = this.interactable(this.cardObj, { prompt: 'Take the access card', distance: 2.4, once: true, onInteract: () => this.#takeCard() });
     }
-    this.#sign(LAB.x0 + 0.03, 1.9, -13.2, Math.PI / 2, 0.5);
-    for (const z of [-14, -17, -20.5]) this.#b([0.4, 0.05, 1.2], [cx, 2.995, z], this.mats.panel, { collider: false });
-  }
-
-  /** Procedural glass tube (so the hologram shows through) with the Lost hologram. */
-  #lostTube(p) {
-    const { rust, glass, cyan } = this.mats;
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.78, 0.35, 20), rust);
-    base.position.set(p.x, 0.175, p.z);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.62, 0.3, 20), rust);
-    cap.position.set(p.x, 2.55, p.z);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.025, 6, 28).rotateX(Math.PI / 2), cyan);
-    ring.position.set(p.x, 0.37, p.z);
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 2.05, 24, 1, true), glass);
-    tube.position.set(p.x, 1.38, p.z);
-    tube.renderOrder = 3;
-    this.static.add(base, cap, ring);
-    this.root.add(tube);
-    this.physics.addCylinder(new THREE.Vector3(p.x, 1.3, p.z), 0.75, 2.6);
-    this.holo = buildHologram();
-    this.holo.mesh.position.set(p.x, 0.38, p.z);
-    this.holo.mesh.rotation.y = 0.25;
-    this.holo.mesh.scale.setScalar(1.02);
-    this.root.add(this.holo.mesh);
+    this.#sign(LAB.x0 + 0.03, 1.9, LAB.door - 1.6, Math.PI / 2, 0.5);
+    // dust in the stale air
+    this.labDust = buildDust([LAB.x0 + 0.1, LAB.x1 - 0.1, 0.2, 3.6, LAB.z1 + 0.1, LAB.z0 - 0.1], 260, r);
+    this.root.add(this.labDust);
   }
 
   #securityDoor() {
@@ -400,13 +496,13 @@ export class FacilityScene extends BaseScene {
     const led = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.04, 0.1), this.readerMat);
     led.position.set(-0.03, 0.08, 0);
     reader.add(body, led);
-    reader.position.set(CW - 0.03, 1.3, z + 0.6);
+    reader.position.set(NW - 0.03, 1.3, z + 0.6);
     this.root.add(reader);
     const open = { prompt: 'Use the access card', onInteract: () => this.#useDoor() };
     this.readerEntry = this.interactable(reader, open);
     this.doorEntry = this.interactable(this.secDoor, { ...open, distance: 2.4 });
     // Mara's note taped to the wall on the other side
-    this.#document('doc_04', -CW + 0.02, 1.45, z + 0.7, 0, true);
+    this.#document('doc_04', -NW + 0.02, 1.45, z + 0.7, 0, true);
     this.#sign(0, 2.95, z + 0.02, 0, 0.5, true);
   }
 
@@ -414,7 +510,7 @@ export class FacilityScene extends BaseScene {
     const { red, cyan, dark } = this.mats;
     const tubes = [];
     for (const x of [-4.5, 4.5]) for (let z = -39; z >= -57.5; z -= 4.6) tubes.push({ x, z, rotY: x < 0 ? Math.PI / 2 : -Math.PI / 2, size: 2.6 });
-    this.#instances('containment_tube', tubes);
+    this.zones.hall.push(this.#instances('containment_tube', tubes));
     // cold glow rings at each tube base + floor strips
     for (const t of tubes) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.02, 5, 24).rotateX(Math.PI / 2), cyan);
@@ -453,7 +549,7 @@ export class FacilityScene extends BaseScene {
     this.interactable(panel, { prompt: 'Take the elevator down', distance: 2.8, once: true, onInteract: () => this.#takeLift() });
   }
 
-  /** Puddles, rubble, papers, cables. */
+  /** Puddles, rubble, papers, cables, dust. */
   #dressing() {
     const r = rng(7);
     const { water, wall, paper, cable } = this.mats;
@@ -462,33 +558,41 @@ export class FacilityScene extends BaseScene {
       this.root.add(m);
       return m;
     };
+    const ante = (ANTE + CORRIDOR_END) / 2;
     add(puddleGeometry([
-      { x: 0.4, z: -4.5, r: 0.5 }, { x: -0.6, z: -12, r: 0.7 }, { x: 0.3, z: -23, r: 0.6 }, { x: -0.2, z: -29.5, r: 0.45 },
-      { x: -6, z: -3.5, r: 0.8 }, { x: 4.5, z: -21, r: 0.5 }, { x: -2.2, z: -40, r: 1.1 }, { x: 2.5, z: -50, r: 0.9 },
-      { x: -1.4, z: -60, r: 1.2 }, { x: 0.8, z: -63.5, r: 0.6 },
+      { x: 0.2, z: TUBES[0] + 2, r: 0.4 }, { x: -0.25, z: TUBES[1] - 3, r: 0.5 }, { x: 0.5, z: LAB.door, r: 0.6 }, { x: -0.8, z: ante, r: 0.7 },
+      { x: -6.5, z: GEN.z0 - 2.5, r: 0.8 }, { x: LAB.x0 + 3, z: LAB.z1 + 2.2, r: 0.6 }, { x: LAB.x1 - 2.5, z: LAB.z0 - 2, r: 0.5 },
+      { x: -2.2, z: -40, r: 1.1 }, { x: 2.5, z: -50, r: 0.9 }, { x: -1.4, z: -60, r: 1.2 }, { x: 0.8, z: -63.5, r: 0.6 },
     ], r), water);
     add(debrisGeometry([
-      { x: 1.1, z: -9, n: 10, spread: 0.4, slab: true }, { x: -1.0, z: -26, n: 12, spread: 0.45 }, { x: -9.5, z: -9.5, n: 8 },
-      { x: 10.6, z: -22.2, n: 9, spread: 0.5, slab: true }, { x: -7.2, z: -36, n: 14, spread: 0.6, slab: true },
-      { x: -7.3, z: -62, n: 10, spread: 0.5 }, { x: 0.9, z: -31.5, n: 6, spread: 0.3 },
+      { x: 0.35, z: TUBES[0] - 3, n: 5, spread: 0.25 }, { x: -1.5, z: ante + 0.6, n: 12, spread: 0.45, slab: true }, { x: GEN.x0 + 1.2, z: GEN.z1 + 1.2, n: 8 },
+      { x: LAB.x1 - 0.6, z: LAB.z0 - 4.2, n: 9, spread: 0.5, slab: true }, { x: LAB.x0 + 3.9, z: LAB.z1 + 0.9, n: 7, spread: 0.4 },
+      { x: LAB.x0 + 5.2, z: LAB.door + 4.5, n: 6, spread: 0.6 },
+      { x: -7.2, z: -36, n: 14, spread: 0.6, slab: true }, { x: -7.3, z: -62, n: 10, spread: 0.5 }, { x: 1.6, z: J2 - JN / 2 + 0.6, n: 6, spread: 0.3 },
     ], r), wall);
     add(paperGeometry([
-      { x: -0.3, z: -14, n: 5 }, { x: 6, z: -17, n: 6, spread: 1.0 }, { x: -3.5, z: -3.2, n: 3 }, { x: 0.4, z: -33, n: 4 },
-      { x: -2.5, z: -46, n: 4, spread: 1.2 },
+      { x: LAB.x0 + 2.6, z: LAB.door - 0.6, n: 6, spread: 1.0 }, { x: LAB.x0 + 4.8, z: LAB.z0 - 3, n: 5, spread: 1.1 }, { x: -3.5, z: GEN.z0 - 1.7, n: 3 },
+      { x: 0.4, z: ante - 0.5, n: 4 }, { x: -0.1, z: TUBES[1] + 4, n: 3, spread: 0.3 }, { x: -2.5, z: -46, n: 4, spread: 1.2 },
     ], r), paper);
+    // cables: sagging in the junctions, torn loose in the lab, across the hall
+    const y = H - 0.05;
+    const ly = LAB.h - 0.15;
     add(cableGeometry([
-      [-0.9, 2.95, -7.5, 0.8, 2.95, -10.5, 0.9], [0.9, 2.95, -19, -0.6, 2.95, -22, 1.4], [-0.7, 2.95, -27, 0.9, 2.95, -29.5, 0.7],
-      [-3, 5.6, -41, 2.6, 5.6, -47, 2.2], [3.5, 5.6, -50, -2.0, 5.6, -55, 2.8], [-6, 2.95, -5, -3, 2.95, -8.5, 0.8],
-      [4, 2.95, -13, 8, 2.95, -15, 0.6],
+      [-1.6, y, J1 - 0.6, 1.4, y, J1 - JN + 0.6, 0.9], [1.2, y, J2 - 0.6, -1.5, y, ANTE - 1.5, 1.3],
+      [LAB.x0 + 0.6, ly, LAB.z0 - 2, LAB.x0 + 4.5, ly, LAB.z0 - 5, 1.6], [LAB.x0 + 3, ly, LAB.door - 1, LAB.x1 - 1, ly, LAB.door - 3.5, 2.1],
+      [LAB.x0 + 1.5, ly, LAB.z1 + 1.5, LAB.x0 + 2.5, ly, LAB.door + 2, 2.4], [LAB.x1 - 2, ly, LAB.z0 - 1, LAB.x1 - 1.2, ly, LAB.z1 + 4, 1.2],
+      [-3, 5.6, -41, 2.6, 5.6, -47, 2.2], [3.5, 5.6, -50, -2.0, 5.6, -55, 2.8], [GEN.x1 - 3, y, GEN.z0 - 1, GEN.x1 - 0.6, y, GEN.z0 - 4, 0.8],
     ]), cable);
     this.#instances('cable_bundle', [
-      { x: -1.05, z: -20.5, rotY: 1.2, size: 0.7 }, { x: 6.6, z: -64.5, rotY: 0.4, size: 0.9 }, { x: -6.5, z: -47.5, rotY: 2.0, size: 1.0 },
+      { x: -0.75, z: TUBES[1] + 1.5, rotY: 1.2, size: 0.6 }, { x: LAB.x0 + 4.5, z: LAB.z1 + 1.0, rotY: 2.6, size: 0.8 },
+      { x: 6.6, z: -64.5, rotY: 0.4, size: 0.9 }, { x: -6.5, z: -47.5, rotY: 2.0, size: 1.0 },
     ], { collide: false });
-    this.#sign(CW - 0.03, 1.7, -9, -Math.PI / 2, 0.5);
-    this.#sign(-CW + 0.03, 1.7, -24, Math.PI / 2, 0.5);
+    this.#sign(-NW + 0.03, 1.7, ante, Math.PI / 2, 0.5);
+    this.corridorDust = buildDust([-0.9, 0.9, 0.15, 2.3, CORRIDOR_END + 0.2, STAIR.zBottom], 300, r);
+    this.root.add(this.corridorDust);
   }
 
-  /** Exactly three small point lights (no shadows): two in the corridor, one in the generator room. */
+  /** Four small point lights (no shadows): one per tube, the generator room, the lab. */
   #lights() {
     const mk = (x, y, z, color, intensity, dist) => {
       const l = new THREE.PointLight(color, intensity, dist, 1.8);
@@ -499,10 +603,12 @@ export class FacilityScene extends BaseScene {
       return l;
     };
     this.lights = [
-      mk(0, 2.6, -3.5, 0xff2a18, 2.4, 9),
-      mk(0, 2.6, -20, 0xff2a18, 2.4, 9),
+      mk(0, TUBE_CEIL - 0.35, TUBES[0], 0xff2a18, 2.6, 10),
+      mk(0, TUBE_CEIL - 0.35, TUBES[1], 0xff2a18, 2.6, 10),
       mk((GEN.x0 + GEN.x1) / 2 + 1, 2.5, GEN.z1 + 2, 0xff3a1e, 1.6, 8),
     ];
+    // the room light lives in the generator room, or in the lab while the player is near it
+    this.roomLight = { gen: this.lights[2].position.clone(), lab: new THREE.Vector3((LAB.x0 + LAB.x1) / 2 - 0.5, LAB.h - 0.9, (LAB.z0 + LAB.z1) / 2) };
   }
 
   // --- prop helpers ------------------------------------------------------------------
@@ -688,10 +794,10 @@ export class FacilityScene extends BaseScene {
 
   #spawnCorridorEcho(i) {
     const routes = [
-      [new THREE.Vector3(0, 0, -30), new THREE.Vector3(0.3, 0, -10)],
-      [new THREE.Vector3(-0.2, 0, -14), new THREE.Vector3(0, 0, -31)],
+      [new THREE.Vector3(0, 0, CORRIDOR_END + 3), new THREE.Vector3(0, 0, TUBES[0])],
+      [new THREE.Vector3(0, 0, GEN.door - 1), new THREE.Vector3(0, 0, CORRIDOR_END + 2.5)],
     ];
-    const start = [new THREE.Vector3(0, 0, -31), new THREE.Vector3(0, 0, -25)][i];
+    const start = [new THREE.Vector3(0, 0, CORRIDOR_END + 2.5), new THREE.Vector3(0, 0, LAB.door + 0.5)][i];
     const echo = this.game.enemies.spawnEcho({ position: start, yaw: Math.PI, route: routes[i] });
     this.echoes.push(echo);
   }
@@ -794,14 +900,14 @@ export class FacilityScene extends BaseScene {
   /** Scanner points the way: the next door towards the current goal. */
   #guidePoint() {
     const p = this.game.player.position;
-    const inGen = p.x < -CW && p.z < GEN.z0 && p.z > GEN.z1;
-    const inLab = p.x > CW && p.z < LAB.z0 && p.z > LAB.z1;
+    const inGen = p.x < -NW && p.z < GEN.z0 && p.z > GEN.z1;
+    const inLab = p.x > NW && p.z < LAB.z0 && p.z > LAB.z1;
     const inHall = p.z < CORRIDOR_END;
     const goal = this.stage === 'power' ? 'gen' : this.stage === 'lab' || this.stage === 'lost' ? (this.stage === 'lost' && this.card ? 'door' : 'lab') : 'lift';
-    if (goal === 'gen') return inGen ? _guide.copy(this.consolePos) : _guide.set(-CW, 1.2, GEN.door);
-    if (goal === 'lab') return inLab ? _guide.set(this.lostPos.x, 1.2, -16) : _guide.set(CW, 1.2, LAB.door);
-    if (inGen) return _guide.set(-CW, 1.2, GEN.door);
-    if (inLab) return _guide.set(CW, 1.2, LAB.door);
+    if (goal === 'gen') return inGen ? _guide.copy(this.consolePos) : _guide.set(-NW, 1.2, GEN.door);
+    if (goal === 'lab') return inLab ? _guide.set(this.lostPos.x - 1.2, 1.2, this.lostPos.z) : _guide.set(NW, 1.2, LAB.door);
+    if (inGen) return _guide.set(-NW, 1.2, GEN.door);
+    if (inLab) return _guide.set(NW, 1.2, LAB.door);
     if (goal === 'door' || !inHall) return _guide.set(0, 1.2, CORRIDOR_END);
     return _guide.copy(this.liftPos);
   }
@@ -820,7 +926,7 @@ export class FacilityScene extends BaseScene {
     }
 
     // triggers
-    if (!this.flags.genRoom && p.x < -CW - 0.6 && p.z < GEN.z0 && p.z > GEN.z1 && !this.power) {
+    if (!this.flags.genRoom && p.x < -NW - 0.4 && p.z < GEN.z0 && p.z > GEN.z1 && !this.power) {
       this.flags.genRoom = true;
       g.dialogue.play('fa_elias_03');
     }
@@ -851,6 +957,9 @@ export class FacilityScene extends BaseScene {
     // lights: red emergency until the power returns, then the panels stutter on
     const t = this.time;
     const red = 0.85 + 0.15 * Math.sin(t * 1.7);
+    let on = 0;
+    let flick = 1;
+    let labFlick = 0;
     if (!this.power) {
       this.mats.red.emissiveIntensity = 1.6 * red;
       this.lights[0].intensity = this.lights[0].userData.base * red;
@@ -858,20 +967,93 @@ export class FacilityScene extends BaseScene {
     } else {
       this.powerT += dt;
       const k = this.powerT;
-      const on = k > 2.4 ? 1 : Math.sin(k * 41) * Math.sin(k * 13.7) > 0.2 - k * 0.25 ? 1 : 0.05;
-      const flick = Math.sin(t * 23) * Math.sin(t * 7.3) > 0.97 ? 0.4 : 1; // one bad tube
+      on = k > 2.4 ? 1 : Math.sin(k * 41) * Math.sin(k * 13.7) > 0.2 - k * 0.25 ? 1 : 0.05;
+      flick = Math.sin(t * 23) * Math.sin(t * 7.3) > 0.97 ? 0.4 : 1; // one bad tube
+      labFlick = Math.sin(t * 17.3) * Math.sin(t * 3.1) > 0.9 ? 0.25 : 0.85 + Math.sin(t * 50) * 0.08;
       this.mats.panel.emissiveIntensity = 2.0 * on * flick;
       this.mats.red.emissiveIntensity = 0.5;
+      const lab = this.lightInLab;
       for (const [i, l] of this.lights.entries()) {
-        l.color.setHex(i === 2 ? 0xffd9a8 : 0xdfe8ff);
-        l.intensity = (i === 2 ? 3.2 : 5.5) * on * (i === 1 ? flick : 1);
-        l.distance = 11;
+        l.color.setHex(i === 2 ? (lab ? 0xb8d4ff : 0xffd9a8) : 0xdfe8ff);
+        l.intensity = (i === 2 ? (lab ? 4.2 * labFlick : 3.2) : 4.5) * on * (i === 1 ? flick : 1);
+        l.distance = i === 2 && lab ? 13 : 11;
       }
     }
+    this.#tubeLights(red, on, flick);
+    this.#labView(p, t);
+    this.corridorDust?.update(t);
     this.screenMat.color.setRGB(0.2, 0.9 + Math.sin(t * 9) * 0.2, 1.6);
     this.mats.cyan.emissiveIntensity = 0.75 + Math.sin(t * 2.2) * 0.15;
     this.leakMat.color.setRGB(0.3 + Math.sin(t * 0.8) * 0.04, 0.45, 0.85);
     this.holo?.update(t, THREE.MathUtils.clamp(1 - (lostD - 1.5) / 3, 0, 1));
+  }
+
+  /** Tube model: emergency red through its light strips until the power returns, then cold white. */
+  #tubeLights(red, on, flick) {
+    const m = this.tubeMats;
+    if (!m) return;
+    if (m.light) {
+      if (this.power) m.light.emissive.setRGB(1.6, 1.75, 2).multiplyScalar(on * flick);
+      else m.light.emissive.setRGB(2.2 * red, 0.12, 0.06);
+    }
+    const k = this.power ? 0.9 : 0.45;
+    for (const [name, mat] of Object.entries(m)) if (name !== 'light') mat.emissive.copy(mat.userData.emissive).multiplyScalar(k);
+  }
+
+  /**
+   * The lab model is only drawn from inside the lab (full detail) or from the corridor near its
+   * open door (lod1); everywhere else it is hidden. Its screens flicker, some are dead.
+   */
+  #labView(p, t) {
+    const inLab = p.x > LAB.x0 - 0.4 && p.z < LAB.z0 && p.z > LAB.z1;
+    const atDoor = this.labDoorOpenT > 0 && p.x > -NW && p.z < J1 - JN && p.z > CORRIDOR_END;
+    if (this.labModel) {
+      this.labModel.visible = inLab;
+      if (this.labLod) this.labLod.visible = !inLab && atDoor;
+      else this.labModel.visible ||= atDoor;
+    }
+    // the tubes are hidden from deep inside the side rooms and the far hall (never in view there)
+    if (this.tube) this.tube.visible = !(inLab && p.x > LAB.x0 + 0.6) && !(p.x < GEN.x1 - 2.5) && p.z > HALL.z0 - 10;
+    // room props: only drawn where their room can be seen (no occlusion culling otherwise)
+    const genView = p.x < GEN.x1 + 0.3 || (p.z < J1 + 1 && p.z > J1 - JN - 1);
+    const hallView = this.doorOpen && p.z < ANTE + 1;
+    for (const o of this.zones.gen) if (o) o.visible = genView;
+    for (const o of this.zones.hall) if (o) o.visible = hallView;
+    for (const o of this.zones.lab) if (o) o.visible = inLab || atDoor;
+    this.holo.mesh.visible = inLab || atDoor;
+    this.lightInLab = this.power && (p.z < J1 - JN || p.x > 0.5);
+    this.lights[2].position.copy(this.lightInLab ? this.roomLight.lab : this.roomLight.gen);
+    const shown = inLab || atDoor;
+    this.labDust.visible = inLab;
+    if (!shown) return;
+    this.labDust.update(t);
+    for (const s of this.labScreens ?? []) {
+      const n = Math.sin(t * 13.1 + s.phase) * Math.sin(t * 4.7 + s.phase * 2);
+      const k = !this.power ? 0.08 : s.broken ? (n > 0.6 ? 0.9 : 0.04) : n > 0.93 ? 0.2 : 0.75 + 0.15 * Math.sin(t * 31 + s.phase);
+      s.mat.emissiveIntensity = s.base * k;
+    }
+  }
+
+  /** Key points for the scripted test (the layout lives here, not in the test). */
+  get nav() {
+    const v = (o) => o.getWorldPosition(new THREE.Vector3()).toArray();
+    const cz = GEN.z0 - 1.6;
+    const tb = this.docObjs.doc_01.position;
+    return {
+      toGen: [[0, 1.0], [0, GEN.door], [-NW - 0.9, GEN.door], [this.consolePos.x, this.consolePos.z + 1.7]],
+      console: this.consolePos.toArray(),
+      toMemo: [[GEN.x1 - 1.6, GEN.door + 1.5], [GEN.x1 - 1.1, cz]],
+      memo: v(this.docObjs.doc_03),
+      toLab: [[-NW - 0.9, GEN.door], [0, GEN.door - 0.3], [0, LAB.door], [LAB.x0 + 1.0, LAB.door], [tb.x + 0.9, tb.z - 1.0]],
+      toLost: [[LAB.x0 + 3.8, LAB.door + 0.4], [this.lostPos.x - 2.2, this.lostPos.z]],
+      lost: [this.lostPos.x, this.lostPos.y + 1.2, this.lostPos.z],
+      toTerminal: [[this.termPos.x - 0.9, this.termPos.z - 1.6]],
+      terminal: this.termPos.toArray(),
+      toNote: [[LAB.x0 + 1.0, LAB.door], [0, LAB.door], [0, CORRIDOR_END + 2.2], [-0.3, CORRIDOR_END + 1.4]],
+      note: v(this.docObjs.doc_04),
+      toReader: [[0.5, CORRIDOR_END + 1.2]],
+      reader: [NW - 0.03, 1.3, CORRIDOR_END + 0.6],
+    };
   }
 
   dispose() {
@@ -884,9 +1066,9 @@ export class FacilityScene extends BaseScene {
 }
 
 const _ray = new THREE.Raycaster();
-/** Height of the first surface of `object` straight below (x, 3, z), or fallback. */
-function surfaceY(object, x, z, fallback) {
-  _ray.set(new THREE.Vector3(x, 3, z), new THREE.Vector3(0, -1, 0));
+/** Height of the first surface of `object` straight below (x, from, z), or fallback. */
+function surfaceY(object, x, z, fallback, from = 3) {
+  _ray.set(new THREE.Vector3(x, from, z), new THREE.Vector3(0, -1, 0));
   const hit = _ray.intersectObject(object, true)[0];
   return hit ? hit.point.y : fallback;
 }

@@ -1,4 +1,5 @@
 import { QUALITY_LEVELS, QUALITY_PRESETS } from '../core/Quality.js';
+import { MODEL_CREDITS, TEAM_CREDITS } from '../data/credits.js';
 
 /** DOM overlay: crosshair, prompt, subtitles, objective, fades, title/pause screens. */
 export class UI {
@@ -66,15 +67,17 @@ export class UI {
 
   /**
    * Bottom-centre subtitle. The speaker is always shown in caps ("MARA:").
-   * radio: static/glitch styling + characters resolving out of noise; whisper: faint italic.
+   * radio: static/glitch styling + characters resolving out of noise; whisper: faint italic;
+   * clear: a radio line that resolves fast and stays clean (the signal getting stronger).
    */
-  setSubtitle(text, speaker, { radio = false, whisper = false } = {}) {
+  setSubtitle(text, speaker, { radio = false, whisper = false, clear = false } = {}) {
     const el = this.el.subtitle;
     clearInterval(this.glitchTimer);
     el.classList.toggle('hidden', !text);
     if (!text) return;
     el.classList.toggle('radio', radio);
     el.classList.toggle('whisper', whisper);
+    el.classList.toggle('clear', clear);
     this.el.subSpeaker.textContent = speaker ? `${String(speaker).toUpperCase()}:` : '';
     const line = this.el.subLine;
     if (!radio) {
@@ -85,12 +88,12 @@ export class UI {
     const glyphs = '▒░▓#/\\|=-_~';
     const start = performance.now();
     const render = () => {
-      const k = Math.min(1, (performance.now() - start) / 450);
+      const k = Math.min(1, (performance.now() - start) / (clear ? 220 : 450));
       let out = '';
       for (let i = 0; i < text.length; i++) {
         const ch = text[i];
         const settled = i / text.length < k;
-        const flick = settled && k >= 1 && ch !== ' ' && Math.random() < 0.012;
+        const flick = !clear && settled && k >= 1 && ch !== ' ' && Math.random() < 0.012;
         out += !settled || flick ? (ch === ' ' ? ' ' : glyphs[(Math.random() * glyphs.length) | 0]) : ch;
       }
       line.textContent = out;
@@ -189,8 +192,9 @@ export class UI {
     el.classList.add('pulse');
   }
 
-  /** Fade to black (resolves when fully black). */
-  fadeOut(seconds = 0.8) {
+  /** Fade to black (resolves when fully black). color: 'white' for the endings' flashes. */
+  fadeOut(seconds = 0.8, color = 'black') {
+    this.el.fade.classList.toggle('white', color === 'white');
     return this.#fade(1, seconds);
   }
 
@@ -207,13 +211,13 @@ export class UI {
     return new Promise((r) => setTimeout(r, seconds * 1000 + 30));
   }
 
-  /** Full-screen title card (endings, chapter cards). */
-  async showCard(title, text, seconds = 4) {
+  /** Full-screen title card (endings, chapter cards). wait: optional (seconds) => Promise. */
+  async showCard(title, text, seconds = 4, wait = null) {
     const card = document.createElement('div');
     card.id = 'card';
     card.innerHTML = `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(text)}</p>`;
     document.body.appendChild(card);
-    await new Promise((r) => setTimeout(r, seconds * 1000));
+    await (wait ? wait(seconds) : new Promise((r) => setTimeout(r, seconds * 1000)));
     card.remove();
   }
 
@@ -253,14 +257,76 @@ export class UI {
       </div>`, h, 'gameover');
   }
 
-  showCredits(h) {
+  /** Credits (main menu, and after an ending with roll = true: slow scroll, then h.back()). */
+  showCredits(h, { roll = false, label = 'BACK' } = {}) {
+    const models = MODEL_CREDITS.map((m) => `<li><b>${escapeHtml(m.title)}</b> by ${escapeHtml(m.author)} · ${escapeHtml(m.licence)} <span>(${escapeHtml(m.use)})</span></li>`).join('');
     this.#showScreen(`
-      <h2>CREDITS</h2>
-      <p>A Siam University team · AI Game Making hackathon (Bangkok Bank × MIT Media Lab) 2026</p>
-      <p>Built with three.js · Rapier · postprocessing · howler.js · Rajdhani (OFL)</p>
-      <p>Code with Claude Code · 3D models with Tripo · voices with ElevenLabs</p>
-      <p>Full list: CREDITS.md</p>
-      <div class="menu"><button data-a="back">BACK</button></div>`, h);
+      <div class="credits${roll ? ' roll' : ''}">
+        <h2>CREDITS</h2>
+        ${TEAM_CREDITS.map((t) => `<p>${escapeHtml(t)}</p>`).join('')}
+        <h3>3D MODELS (CC BY 4.0, Sketchfab)</h3>
+        <ul class="models">${models}</ul>
+        <p>Full list: CREDITS.md</p>
+      </div>
+      <div class="menu"><button data-a="back">${label}</button></div>`, h, roll ? 'credits-roll' : '');
+  }
+
+  /**
+   * Final choice (mockup: two cards, blue A / red B). Mouse or the A / B keys.
+   * h: { a(), b() }. Returns a function that removes the key handler.
+   */
+  showChoice(h) {
+    this.#showScreen(`
+      <h2 class="choice-title">THE LAST FREQUENCY</h2>
+      <p class="choice-sub">MAKE YOUR CHOICE</p>
+      <div class="choices">
+        <button class="choice a" data-a="a"><kbd>A</kbd><b>THE SILENCE ENDS</b><span>Restore the world.</span></button>
+        <button class="choice b" data-a="b"><kbd>B</kbd><b>THE WORLD REMEMBERS</b><span>Release the truth.</span></button>
+      </div>`, h, 'choice-screen');
+    const onKey = (e) => {
+      if (e.code === 'KeyA') h.a?.();
+      else if (e.code === 'KeyB') h.b?.();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    this.screenCleanup = () => window.removeEventListener('keydown', onKey);
+  }
+
+  /** Full-screen white noise (0..1), for ending B. */
+  setNoise(level) {
+    let el = document.getElementById('noise');
+    if (!el && level > 0) {
+      el = document.createElement('div');
+      el.id = 'noise';
+      const c = document.createElement('canvas');
+      c.width = c.height = 192;
+      const g = c.getContext('2d');
+      const img = g.createImageData(192, 192);
+      for (let i = 0; i < img.data.length; i += 4) {
+        const v = Math.random() * 255;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+        img.data[i + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+      el.style.backgroundImage = `url(${c.toDataURL()})`;
+      document.body.appendChild(el);
+    }
+    if (!el) return;
+    el.style.opacity = String(level);
+    if (level <= 0) el.remove();
+  }
+
+  /** Small "[SPACE] SKIP" tag during the endings. */
+  setSkip(visible) {
+    let el = document.getElementById('skip');
+    if (visible && !el) {
+      el = document.createElement('div');
+      el.id = 'skip';
+      el.innerHTML = '<kbd>SPACE</kbd> SKIP';
+      document.body.appendChild(el);
+    }
+    if (!visible) el?.remove();
   }
 
   /** settings: {volume, sensitivity}; onChange(key, value). */
@@ -287,6 +353,8 @@ export class UI {
   }
 
   hideScreen() {
+    this.screenCleanup?.();
+    this.screenCleanup = null;
     this.screen?.remove();
     this.screen = null;
   }

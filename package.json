@@ -13,6 +13,7 @@
     "test:opening": "npm run build && node scripts/opening.mjs",
     "test:death": "npm run build && node scripts/death.mjs",
     "test:facility": "npm run build && node scripts/facility.mjs",
+    "test:reactor": "npm run build && node scripts/reactor.mjs",
     "shots": "npm run build && node scripts/shots.mjs",
     "look": "npm run build && node scripts/look.mjs"
   },

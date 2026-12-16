@@ -28,8 +28,10 @@ export function merge(geos) {
 /**
  * The Lost: a static human silhouette made of light. One merged mesh, hologram shader
  * (fresnel rim, rising scan lines, flicker and glitch slices). update(t, near) animates it.
+ * girl: true -> Mara: slimmer build, long hair (scale it to ~1.5 m where it is placed).
+ * Also usable on any geometry: hologramMaterial().
  */
-export function buildHologram() {
+export function buildHologram({ girl = false } = {}) {
   const parts = [];
   const cap = (r, len, x, y, z, rx = 0, rz = 0) => {
     const g = new THREE.CapsuleGeometry(r, len, 4, 10);
@@ -51,8 +53,31 @@ export function buildHologram() {
     cap(0.045, 0.24, k * 0.22, 1.2, 0, 0, k * 0.12); // upper arm
     cap(0.038, 0.24, k * 0.25, 0.9, 0.03, -0.12, k * 0.05); // forearm
   }
+  if (girl) {
+    const hair = new THREE.CapsuleGeometry(0.1, 0.22, 4, 10);
+    hair.scale(1.05, 1, 0.75);
+    hair.translate(0, 1.5, -0.045);
+    parts.push(hair);
+  }
   const geo = merge(parts);
-  const mat = new THREE.ShaderMaterial({
+  if (girl) geo.scale(0.86, 1, 0.86);
+  const mat = hologramMaterial();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.renderOrder = 2;
+  return {
+    mesh,
+    update(t, near) {
+      mat.uniforms.uTime.value = t;
+      mat.uniforms.uNear.value = near;
+      // drops out for a frame now and then, like a bad signal
+      mat.uniforms.uFade.value = Math.sin(t * 2.3) * Math.sin(t * 5.1) > 0.85 ? 0.15 : 1;
+    },
+  };
+}
+
+/** The hologram shader (fresnel rim, scan lines, flicker, glitch slices). uFade 0..1, uNear 0..1. */
+export function hologramMaterial() {
+  return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { uTime: { value: 0 }, uNear: { value: 0 }, uFade: { value: 1 } },
     vertexShader: /* glsl */ `
@@ -81,17 +106,6 @@ export function buildHologram() {
         gl_FragColor = vec4(col * a * (0.55 + uNear * 0.35), 1.0);
       }`,
   });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.renderOrder = 2;
-  return {
-    mesh,
-    update(t, near) {
-      mat.uniforms.uTime.value = t;
-      mat.uniforms.uNear.value = near;
-      // drops out for a frame now and then, like a bad signal
-      mat.uniforms.uFade.value = Math.sin(t * 2.3) * Math.sin(t * 5.1) > 0.85 ? 0.15 : 1;
-    },
-  };
 }
 
 /** Irregular flat puddle shapes (one merged geometry). spots: [{x, z, r}]. */

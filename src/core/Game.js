@@ -30,7 +30,8 @@ const BASE_SENSITIVITY = 0.0022;
 
 /**
  * Composition root + main loop.
- * States: 'title' (main menu over the forest), 'playing', 'paused', 'dead' (SIGNAL LOST).
+ * States: 'title' (main menu over the forest), 'playing', 'paused', 'dead' (SIGNAL LOST),
+ * 'cinematic' (final choice + endings: no player control, pointer free, cameraOverride drives the view).
  * `?smoke` in the URL skips the title and pointer lock (automated tests).
  */
 export class Game {
@@ -44,7 +45,8 @@ export class Game {
     this.playTime = 0; // seconds of actual play since New Game (pauses/fades excluded)
     this.metrics = {}; // first-time milestones in playTime seconds (read by tests)
     this.shakeAmount = 0;
-    this.modal = null; // open terminal overlay (frequency puzzle, document): freezes play
+    this.modal = null; // open terminal overlay (frequency puzzle, document): freezes play unless modal.live
+    this.cameraOverride = null; // (dt, camera) => void, set by cinematics
     this.settings = new Settings();
   }
 
@@ -148,7 +150,7 @@ export class Game {
   }
 
   #resume() {
-    if (this.state === 'playing' || this.state === 'dead' || this.transitioning) return;
+    if (this.state === 'playing' || this.state === 'dead' || this.state === 'cinematic' || this.transitioning) return;
     if (this.state === 'title') this.#newGame();
     this.#setPlaying();
     events.emit('game:resume');
@@ -230,6 +232,28 @@ export class Game {
     this.#enterPlay();
   }
 
+  /** Final choice / endings: player control off, HUD off, pointer free (Esc no longer pauses). */
+  enterCinematic() {
+    this.closeModal();
+    this.state = 'cinematic';
+    this.player.enabled = false;
+    this.scanner.toggle(false);
+    this.ui.setHudVisible(false);
+    this.ui.setPrompt(null);
+    this.input.exitLock();
+  }
+
+  /** Same as the pause menu's RESTART FROM CHECKPOINT (used by test:reactor). */
+  restartFromCheckpoint() {
+    return this.#restartFromCheckpoint();
+  }
+
+  /** Back to the main menu (after the ending credits). */
+  toMainMenu() {
+    this.cameraOverride = null;
+    return this.#toMainMenu();
+  }
+
   /** Back to the main menu: fresh forest behind the title. */
   async #toMainMenu() {
     this.ui.hideScreen();
@@ -257,6 +281,7 @@ export class Game {
     const input = this.input;
     const live = this.state === 'playing' && !this.transitioning;
     const playing = live && !this.modal;
+    const world = live && (!this.modal || !!this.modal.live); // live modals (reactor nodes): enemies keep coming
 
     if (input.wasPressed('F3')) this.debug.toggle();
     if (this.debug.visible && !this.transitioning) {
@@ -281,7 +306,7 @@ export class Game {
       let steps = 0;
       while (this.accumulator >= FIXED_DT && steps++ < MAX_STEPS) {
         this.player.fixedUpdate(FIXED_DT);
-        if (playing) this.enemies.fixedUpdate(FIXED_DT);
+        if (world) this.enemies.fixedUpdate(FIXED_DT);
         this.physics.step();
         this.accumulator -= FIXED_DT;
       }
@@ -290,16 +315,18 @@ export class Game {
     }
     this.player.updateCamera(alpha, this.state === 'paused' ? 0 : dt);
     this.#applyShake(dt);
+    this.cameraOverride?.(dt, this.camera);
 
     this.flashlight.update(dt);
     this.viewModel.update(dt, this.player, input);
     this.interaction.update(this.physics, this.player, playing);
     this.weapon.update(dt, playing);
-    this.health.update(dt, playing);
-    this.enemies.update(dt, playing);
+    this.health.update(dt, world);
+    this.enemies.update(dt, world);
     this.effects.update(this.state === 'paused' ? 0 : dt);
     this.scanner.update(dt, playing);
     this.dialogue.update(dt);
+    this.endings.update(dt, input);
     this.scenes.update(dt);
     this.environment.update(this.player.position, this.camera);
 
