@@ -22,4 +22,6 @@ Status: open · fixed · won't fix.
 | 2026-12-16 | Claude Code (scripted run-through) | web-06 (pre-release) | The Lost whisper did not trigger from the aisle beside the table (3.2 m radius) | minor | fixed |
 | 2026-12-16 | Claude Code (automated screenshot review) | web-06 (pre-release) | Flashlight blew close facility surfaces out to white; cable bundles looked like white crystals | minor | fixed |
 | 2026-12-16 | Claude Code (automated screenshot review) | web-06 (pre-release) | Lab tables (Tripo) read as crumpled grey blobs | minor | open |
+| 2026-12-16 | Claude Code (automated screenshot review) | web-07 (pre-release) | Terrain and road were invisible (wrong triangle winding, back-face culled); "ground" was the sky | major | fixed |
+| 2026-12-16 | Claude Code (scripted run-through) | web-07 (pre-release) | Crash tree trunk blocked the walk from the car to the road | major | fixed |
 

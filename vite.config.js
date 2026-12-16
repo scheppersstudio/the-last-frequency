@@ -66,9 +66,29 @@ function assetManifest() {
   };
 }
 
+/**
+ * Forest only: @dgreenheck/ez-tree's published build inlines ~4 MB of base64 textures and its
+ * textures module loads all 20 of them on import. We only use its geometry generator, so import
+ * its src/ and swap that one module for a stub (src/world/forest/ezTreeTextures.js).
+ */
+function ezTreeLite() {
+  const EZ = resolve(import.meta.dirname, 'node_modules/@dgreenheck/ez-tree/src/lib');
+  return {
+    name: 'tlf-ez-tree-lite',
+    enforce: 'pre',
+    resolveId(id, importer) {
+      if (id === '@dgreenheck/ez-tree') return resolve(EZ, 'index.js');
+      if (id.startsWith('ez-tree-assets/')) return resolve(EZ, 'assets', id.slice('ez-tree-assets/'.length));
+      if (id === './textures' && importer && resolve(importer).startsWith(EZ)) {
+        return resolve(import.meta.dirname, 'src/world/forest/ezTreeTextures.js');
+      }
+    },
+  };
+}
+
 export default defineConfig({
   base: './', // relative paths so dist/ runs from any folder (itch.io)
-  plugins: [assetManifest()],
+  plugins: [ezTreeLite(), assetManifest()],
   build: {
     target: 'es2022',
     assetsDir: 'bundle', // keep Vite output apart from public/assets

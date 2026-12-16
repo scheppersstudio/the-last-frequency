@@ -1,7 +1,7 @@
 // npm run look -- <prefix> [forest|facility]   (after npm run build)
-// 4 fixed views on Medium: saves reports/<prefix>-<view>.png and prints draw calls / triangles /
+// Fixed views on Medium: saves reports/<prefix>-<view>.png and prints draw calls / triangles /
 // FPS per view (+ SPLIT / BREAKDOWN / TRIS env for the heaviest draw sources).
-//   forest:   start, mid-path, tower, cabin
+//   forest:   start, car, mid-path, tower, cabin
 //   facility: corridor (emergency light), generator room, lab (the Lost), containment hall (Listener)
 import { preview } from 'vite';
 import { chromium } from 'playwright';
@@ -21,6 +21,7 @@ const VIEWS = sceneName === 'facility' ? [
   ['hall', [0.6, -36.2], [0, 1.4, -52], HALL],
 ] : [
   ['start', null, null],
+  ['car', [pathX(-5) - 0.6, -5], [pathX(2.2) + 2.8, 0.6, 2.2]],
   ['mid', [pathX(-20), -20], [pathX(-34), 1.6, -34]],
   ['tower', [pathX(-40), -40], [pathX(-58) - 7.5, 6, -58]],
   ['cabin', [pathX(-58) + 2, -58], [pathX(-66) + 1, 1.2, -68]],

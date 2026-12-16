@@ -184,3 +184,48 @@
   - C is the safe crouch key (Ctrl+W closes the tab).
   - Flashlight 70 indoors.
   - Reactor stub unchanged.
+
+## 2026-12-16: 07 forest realism pass
+
+- **Goal:** move the forest closer to the "Dead Forest" reference: a narrow road corridor, dense dark conifers, wet ground, an overcast moon sky, the tower and cabin readable from the spawn. Keep ≥40 FPS on Medium and ≤90 draws. Forest files only (the facility is being built in parallel).
+- **Built (src/world/forest/):**
+  - `layout.js`: road path, height field (road crown, ditches, rolling rise, clearing) and POIs every 10–15 m.
+  - `terrain.js`: road-aligned terrain plus an asphalt ribbon (Poly Haven PBR) with crumbling edges, moss, centre line and sky-reflecting puddles.
+  - `trees.js` (ez-tree):
+    - 6 variants (4 conifers, 2 dead), ~25 % dead.
+    - Real geometry within 22 m; beyond that, crossed-card impostors from a runtime 1024² atlas.
+    - Card shadows only within 30 m. Per-instance view-cone culling.
+  - `scatter.js`: grid-hashed placement with sightlines to the tower and the cabin window.
+  - `vegetation.js`: instanced grass, ferns, dead bushes, leaf litter, logs and stumps (with wind sway).
+  - `props.js`: roadblock with a burnt flare, backpack, stump radio, road sign, fence, and the tower with Points lights.
+  - `sky.js`: fbm clouds with the moon through thin cloud, stars only in gaps; baked to PMREM for wet reflections.
+  - `particles.js`: dust/ash and falling leaves.
+  - Car: crashed half off the road, wet rust, a flickering headlight beam on the radio.
+- **Results (Medium, 1080p, AMD iGPU, D3D11):**
+
+  | View | Draws (before → after) | Tris (before → after) | FPS (before → after) |
+  | --- | --- | --- | --- |
+  | start | 56 → 85 | 187k → 191k | 46 → 50–55 |
+  | car | new → 58 | new → 165k | new → 58 |
+  | mid | 89 → 79 | 281k → 198k | 60 → 59 |
+  | tower | 73 → 72 | 218k → 146k | 60 → 60 |
+  | cabin | 74 → 76 | 134k → 127k | 58 → 60 |
+
+- **Tools/models:** Claude Code (Opus 5.5), Poly Haven API, ez-tree, Playwright (`npm run look`, new "car" view).
+- **Problems:**
+  - ez-tree's published build inlines about 4 MB of textures.
+  - Terrain and road had downward normals (winding), so the ground was culled.
+  - The start view rose to 141 draws.
+  - The crash tree blocked the tower view, and later the walking route.
+  - The fallen tree read as a pale pole.
+  - Needles were neon under the torch.
+- **Fixes:**
+  - A Vite plugin imports ez-tree's `src` with a texture stub.
+  - Fixed the index winding.
+  - Merged and colour-baked props; tower lights as one Points draw; far-prop culling past 46 m.
+  - Moved the crash tree; the fallen tree now slopes down to the shoulder.
+  - Desaturated the needle tint.
+- **Decisions:**
+  - Tripo rocks kept (darker); Tripo trees no longer used in the forest.
+  - Shadow softness and bias are set only while the forest is active and restored on dispose.
+  - `public/assets/models/ext/` not committed (teammate's).

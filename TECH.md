@@ -16,6 +16,7 @@
 | [postprocessing](https://github.com/pmndrs/postprocessing) | 6.39.6 | Zlib | Bloom, ACES tone mapping, vignette, film grain, SMAA |
 | [howler](https://howlerjs.com) | 2.2.4 | MIT | Audio playback |
 | [@fontsource/rajdhani](https://fontsource.org/fonts/rajdhani) | 5.3.1 | OFL-1.1 | UI font (self-hosted, no CDN) |
+| [@dgreenheck/ez-tree](https://github.com/dgreenheck/ez-tree) | 1.1.0 | MIT | Procedural forest trees (6 variants grown at load, instanced + runtime impostor atlas). Imported from its `src/` through the `tlf-ez-tree-lite` Vite plugin in `vite.config.js`, which swaps its eager texture module for a stub so only the pine needle card is bundled |
 
 These ship with three (from `three/examples/jsm/libs`) and are bundled by Vite. They are
 only fetched when a model needs them: Draco decoder (Apache-2.0), Basis Universal
@@ -54,3 +55,4 @@ transcoder (Apache-2.0), meshoptimizer decoder (MIT).
 | 2026-12-16 | Added dev dependencies @gltf-transform/core, /functions, /extensions and meshoptimizer (already installed as CLI sub-dependencies, now declared directly) | The optimize script imports them for the triangle-budget simplify step |
 | 2026-12-16 | No new libraries for session 06. three.js addons now also used: SkeletonUtils (Echo clones), BufferGeometryUtils (facility/Listener merges) | Echo GLB + facility level |
 | 2026-12-16 | meshoptimizer moved from devDependencies to dependencies; three.js `HDRLoader` addon (part of three) used for the night sky | Runtime LOD simplify in the browser; night.hdr sky dome + PMREM environment |
+| 2026-12-16 | Added @dgreenheck/ez-tree 1.1.0 (dependency) + forest-only Vite resolve plugin | Replaces the Tripo trees with procedural conifers and dead snags; the stub keeps about 4 MB of inlined textures out of the bundle |

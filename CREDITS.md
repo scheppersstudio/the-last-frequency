@@ -16,6 +16,10 @@ Code libraries are listed in [TECH.md](TECH.md).
 | echo.glb (Echo creature, 78-joint rig, 7 clips) | Tripo Studio (image to model, rig, 6 preset retargets + 1 text-to-motion), see `public/assets/models/raw/ASSETS-CREATURES.md` | Tripo commercial (organiser Pro plan) | 2026-12-16 | Optimised to 9,999 tris; clip root-scale fixed at load; dark tint + static/glitch shader overlay, glowing eyes added in code |
 | Facility level: walls/floors/stairs, Lost hologram (figure + shader), Listener fallback body, glass tube, puddles, rubble, cables, papers, card reader, elevator | Procedural, written in code (Claude Code) | Project's own | 2026-12-16 | Facility textures: concrete, metal_floor, metal_rust sets in `public/assets/textures` (see the texture rows) |
 | Frequency puzzle + document overlays | HTML/CSS/canvas in code (Claude Code) | Project's own | 2026-12-16 | |
+| Asphalt 02 (diff, nor_gl, arm, 1k JPG) → `public/assets/textures/asphalt/` | Rob Tuytel, [Poly Haven](https://polyhaven.com/a/asphalt_02) (API download) | CC0 | 2026-12-16 | None; shader adds crumbling edges, moss, centre line, puddles |
+| Forest Leaves 04 (diff, nor_gl, arm, 1k JPG) → `public/assets/textures/forest_floor/` | Rob Tuytel, [Poly Haven](https://polyhaven.com/a/forest_leaves_04) (API download) | CC0 | 2026-12-16 | None; shader darkens, adds wet patches and puddles |
+| Forest trees (6 variants) + `pine_color.png` needle card | Daniel Greenheck, [ez-tree](https://github.com/dgreenheck/ez-tree) 1.1.0 | MIT | 2026-12-16 | Grown procedurally at load; needles tinted/desaturated; impostor atlas baked at runtime |
+| Forest sky (clouds, moon, stars), grass/fern/bush/leaf masks, roadblock/sign textures, dust and leaf particles | Procedural shaders and canvas textures in code (Claude Code) | Project's own | 2026-12-16 | |
 
 <!-- asset-batches:start -->
 
