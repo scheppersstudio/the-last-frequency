@@ -1,0 +1,3011 @@
+ ▐▛███▛█   Claude Code v2.1.348
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   ~\Projects\the-last-frequency
+
+
+❯ /clear                                                                        
+
+❯ /login                                                                        
+  ⎿  Login successful
+
+❯ Read CLAUDE.md. git pull --rebase --autostash first. Other sessions are       
+  working at the same time: Sun's overnight session (forest, held items, audio, 
+  docs) and my menu session (src/ui/MainMenu.js, src/ui/menu.css, menu hooks    
+  in UI.js/Game.js). Don't edit those. Pull right before committing; if there's 
+  a conflict, keep both changes, rebuild, retest, then push.                    
+                                                                                
+  PART 1 — The Deep tunnel end door + props (looks cheap in                     
+  reports/13G-after-door.png):                                                  
+  - The tunnel's end door is a flat black box with orange bars. Rebuild it as a 
+  heavy industrial blast door: thick steel slab on our metal_rust texture,      
+  rivets/bolts, a central lock wheel or hinge bar, hazard stripes, a frame      
+  bolted into the rock, a red→green status light, a faint glowing seam when it  
+  unlocks, and an opening animation (slide or swing with a dust puff + light    
+  change).                                                                      
+  - Mine support beams: proper wood or rusty metal texture with variation, not  
+  flat black.                                                                   
+  - Remove the dark circle on the floor (reads as a hole) or replace it with a  
+  real puddle with subtle reflections.                                          
+  - The white cylinder pickup: make it a clear energy cell — metal end caps,    
+  glass middle, glowing core, slow bob + spin, soft glow ring on the ground.    
+    Before/after screenshots → reports/13C-before-*.png / 13C-after-*.png.      
+                                                                                
+  PART 2 — New character models + character graphics:                           
+  First check echo.glb: compare the raw Tripo file (models/raw) with the        
+  optimized runtime version. Confirm the baseColor/normal textures survive      
+  optimization and the material isn't near-black (check color, roughness,       
+  metalness, envMap). If textures were stripped or crushed, fix the optimize    
+  step for characters. Save a close-up of the Echo in good light vs in-game →   
+  reports/13C-echo-check.png.                                                   
+                                                                                
+  New Tripo models are in public/assets/models/raw/: listener.glb (Idle, Walk,  
+  Run, Attack, Hit, Roar), brute.glb (Idle, Walk, Run, Attack, Hit),            
+  crawler.glb (quadruped, Walk + maybe one test clip). Each is ~30k tris and 1  
+  unit tall: run them through npm run optimize and reduce each to ≤10k tris     
+  (keep skin weights + clips), scale Listener ~4 m and Brute ~2.2 m, fix facing 
+  direction (Echo faced +X — check), use fixClipUnits for clip scale.           
+  - Wire Listener to the boss (line up the weak-point crystals with its chest   
+  core; keep the 13G stand-in as fallback).                                     
+  - Wire Brute to the Brute enemy and Crawler to the Crawler enemy.             
+  - Crawler missing clips, built from Walk in code: Idle = Walk at 0.15 speed,  
+  Run = Walk at 1.8 speed, Attack = short forward lunge, Hit = quick flinch.    
+  - Sleeper keeps the Echo mesh.                                                
+                                                                                
+  Shared "signal creature" look for ALL enemies: dark wet skin (roughness       
+  variation + normal detail), cold blue fresnel rim light so silhouettes read   
+  in the dark, emissive veins that pulse slowly (faster when                    
+  chasing/attacking), glowing eyes visible at distance without the flashlight   
+  (not too bright), short glitch/RGB jitter when hit, white-blue hit flash,     
+  death = dissolve into static particles + fizz sound (no gore, no blood).      
+  Shadows on.                                                                   
+  Identity accents: Brute red-orange chest core, heavy slow movement. Crawler   
+  green glow. Sleeper dusty grey with eyes off; when it wakes, eyes and veins   
+  ignite with a burst. Listener blue crystals and seam glow brightly.           
+  If a new model looks broken in a screenshot, keep the old version for that    
+  enemy and say so in the report.                                               
+  After screenshots → reports/13C-after-*.png (one close-up per enemy).         
+                                                                                
+  Budgets: ≥40 FPS on Medium, ≤90 draw calls (the corridor is at 43 FPS — don't 
+  make it heavier). Build, run test:facility, test:tunnel, test:reactor,        
+  test:death, test:smoke. Update DEVLOG and CREDITS (all three new models as    
+  Tripo AI-generated). Commit "13C tunnel door + new creatures + character      
+  graphics" and push. Write reports/13C-graphics.md (max 12 lines).             
+  Also: the facility start area is almost black on Medium — raise it so the     
+  player can see the first room without the flashlight (keep it moody).         
+
+● Bash(git pull --rebase --autostash 2>&1 | tail -5 && git log --oneline -8 &&
+      ls src/enemies src/scenes src/systems src/core scripts reports | head -80)
+  ⎿   create mode 100644 scripts/held.mjs
+      create mode 100644 src/scenes/forest/glows.js
+      create mode 100644 src/scenes/forest/moonShafts.js
+     … +90 lines (ctrl+o to expand)
+  ⎿  Updated CREDITS.md +3 -2
+  ⎿  Updated DEVLOG.md +76
+  ⎿  Updated PLAYTEST.md +9
+  ⎿  Updated README.md +93 -51
+  ⎿  Updated TECH.md +3 -2
+  ⎿  … +104 files changed
+     ai-logs\README.md
+     docs\DEVELOPMENT.md
+     docs\PLAYTEST.md
+     +101 more
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+
+  Read 2 files, listed 1 directory (ctrl+o to expand)
+
+● Now Echo.js — the core.
+
+  Searched for 2 patterns, read 2 files, ran 2 shell commands (ctrl+o to expand)
+
+● Stop Task
+  ⎿  cat > "$TEMP/claude/s/587935105625/scratchpad/insp.mjs" 2>/dev/null ||
+     mkdir -p
+     /c/Users/Aryan/AppData/Local/Temp/claude/s/587935105625/scratchpad;
+     cat > /c/Use… · stopped
+
+● Quick update: I've pulled the latest changes and read the enemy code. Now I'm
+  checking the raw and optimized creature models before I run out of usage.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Your usage limit was reached, so I stopped early. None of the 13C work is 
+  built yet. I haven't changed or committed anything: the working tree is
+  exactly as you left it, plus the pulled changes.
+
+  Done:
+  - git pull --rebase --autostash: brought in Sun's 14S-A to 14S-F commits
+    cleanly, with no conflicts.
+  - Read the code the creature work depends on:
+    - Echo.js loads the models, applies the glitch material and fixes the clip
+      scale.
+    - variants.js holds Brute, Crawler and Sleeper. All three reuse echo.glb,
+      scaled and tinted.
+    - Listener.js and Boss.js: the boss extends the Listener, uses listener.glb
+      at 4 m, and puts its crystals on the rig at a fixed chest height whenever
+      a model file is loaded.
+    - scripts/optimize.mjs: names starting echo|listener|... get a 10k triangle
+      target. brute and crawler aren't on that list, so they would fall to the
+      4k prop default and then the 8k floor for skinned meshes.
+
+  Two likely causes of the dark Echo (from the code, not yet checked in a 
+  screenshot):
+  - glitchMaterial() forces the colour to 0x4a5260 and roughness to at least
+    0.8.
+  - The Brute's tint multiplies that by 0.42 on top, which makes it close to
+    black.
+
+  Not done (all of the request):
+  - Model check: my inspection script never ran, because a stray command hung
+    and I had to stop it. I haven't confirmed whether optimizing strips or
+    crushes echo.glb's textures, and haven't made 13C-echo-check.png.
+  - Part 1: the blast door and its opening animation, the mine beams, the floor
+    circle (removed or made a puddle), and the energy cell.
+  - Part 2: running listener, brute and crawler through npm run optimize (each
+    also needs a ≤10k target in TARGETS), then wiring them in:
+    - scale, facing and fixClipUnits for each model
+    - the Crawler clips built in code from Walk
+    - mounting the boss crystals on a chest bone
+    - the shared creature look and each enemy's colour accents
+  - Raising the light in the facility start area on Medium.
+  - Screenshots, tests, DEVLOG/CREDITS, the commit and push, and
+    reports/13C-graphics.md.
+
+  When you continue, run the optimizer first with npm run optimize -- listener 
+  brute crawler, after adding brute|crawler to the character triangle target.
+  Then take a screenshot of each new model before wiring it in.
+
+∷ Usage limit reached · set to continue automatically at 3am
+
+✻ Cogitated for 3m 8s · done 2:02 AM
+
+∷ Usage limit reset · Continuing automatically
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Write(scripts\_insp.mjs)
+  ⎿  Wrote 22 lines to scripts\_insp.mjs
+       1 import { NodeIO, getBounds } from '@gltf-transform/core';
+       2 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+       3 import { MeshoptDecoder } from 'meshoptimizer';
+       4 await MeshoptDecoder.ready;
+       5 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).regis
+         terDependencies({ 'meshopt.decoder': MeshoptDecoder });
+       6 for (const f of process.argv.slice(2)) {
+       7   const doc = await io.read(f);
+       8   const r = doc.getRoot();
+       9   const b = getBounds(r.listScenes()[0]);
+     … +13 lines (ctrl+o to expand)
+
+● Bash(timeout 100 node scripts/_insp.mjs public/assets/models/raw/echo.glb
+      public/assets/models/echo.glb public/assets/models/raw/listener.glb
+      public/assets/models/ra…)
+  ⎿  == echo.glb tris 17252 bmin -0.09,0.00,-0.31 bmax 0.09,1.00,0.31
+      anims Idle:93ch Walk:93ch Run:93ch Attack:93ch Hit:93ch Twitch:93ch S
+     hamble:93ch
+     … +85 lines (ctrl+o to expand)
+  ⎿  (file diff unavailable for this command; 1 file changed)
+
+● Bash(ls node_modules | grep -i -E "^sharp|^ndarray|pngjs|jpeg" ; sed -i
+      's/\[\/\^(echo|listener|lost|mara|character|elias)\/i,
+      10000\]/[\/^(echo|listener|brute|crawl…)
+  ⎿  ndarray
+     ndarray-lanczos
+     ndarray-ops
+     … +4 lines (ctrl+o to expand)
+  ⎿  Updated scripts\optimize.mjs +190 -190
+        1 -// npm run optimize   [-- radio.glb pine_01 ...] [--force]    
+        2 -// One pipeline for every source model:                       
+        3 -//   public/assets/models/raw/*.glb  (Tripo / generated)      
+          -─┐                                                            
+        4 -//   public/assets/models/ext/*.glb  (free Sketchfab, CREDITS)
+          - ─┴─> public/assets/models/*.glb (runtime folder)             
+        5 -// The game only loads public/assets/models/*.glb; raw/ and ex
+          -t/ are excluded from the manifest and dist/.                  
+        6 -//  1. gltf-transform optimize: meshopt geometry, textures ≤10
+          -24 px (less for big environments) as WebP                     
+        7 -//     (its own error-based simplify is off; step 3 does a bud
+          -geted one).                                                   
+        8 -//  2. Trees (ext): every alpha (leaf) primitive goes onto the
+          - dominant leaf material and every opaque one                  
+        9 -//     onto the dominant bark material, unused textures pruned
+          -.                                                             
+       10 -//  3. Budgeted simplify (meshoptimizer) towards a per-asset t
+          -riangle target; skinned meshes never go                       
+       11 -//     below 8k. LODS adds simplified copies (scifi_lab_lod1.g
+          -lb) with the same node layout.                                
+       12 -//  4. Merges raw/ASSETS-BATCH*.md tables into CREDITS.md (scr
+          -ipts/credits.mjs).                                            
+       13 -// Outputs newer than their source are skipped unless --force 
+          -(or the file is named).                                       
+       14 -// OPT_RAW / OPT_OUT env vars override the folders (one source
+          - folder; used for testing the pipeline).                      
+       15 -import { readdirSync, mkdirSync, statSync, copyFileSync, exist
+          -sSync } from 'node:fs';                                       
+       16 -import { resolve, join } from 'node:path';                    
+       17 -import { spawnSync } from 'node:child_process';               
+       18 -import { NodeIO } from '@gltf-transform/core';                
+       19 -import { ALL_EXTENSIONS } from '@gltf-transform/extensions';  
+       20 -import { prune, simplify, weld } from '@gltf-transform/functio
+          -ns';                                                          
+       21 -import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } f
+          -rom 'meshoptimizer';                                          
+       22 -import { mergeBatchCredits } from './credits.mjs';            
+       23 -                                                              
+       24 -const root = resolve(import.meta.dirname, '..');              
+       25 -const models = resolve(root, 'public/assets/models');         
+       26 -const SOURCES = process.env.OPT_RAW ? [resolve(process.env.OPT
+          -_RAW)] : [join(models, 'raw'), join(models, 'ext')];          
+       27 -const outDir = process.env.OPT_OUT ? resolve(process.env.OPT_O
+          -UT) : models;                                                 
+       28 -mkdirSync(outDir, { recursive: true });                       
+       29 -                                                              
+       30 -/** Triangle targets by file name (first match wins). */      
+       31 -const TARGETS = [                                             
+       32 -  // free Sketchfab models (ext/)                             
+       33 -  [/^(pine_01|spruce_01|conifer_01|dead_tree_01|dead_pine_01)\
+          -b/i, 30000],                                                  
+       34 -  [/^stump_01/i, 8000],                                       
+       35 -  [/^fallen_spruce/i, 14000],                                 
+       36 -  [/^car_cadillac/i, 16000],                                  
+       37 -  [/^cabin_wood/i, 10000],                                    
+       38 -  [/^tower/i, 16000],                                         
+       39 -  [/^gun_emitter/i, 9000],                                    
+       40 -  [/^gun_cannon/i, 9000],                                     
+     … +340 lines (ctrl+o to expand)
+
+● Bash(timeout 280 npm run optimize -- listener brute crawler 2>&1 | grep -v
+      "^>" | tail -15)
+  ⎿  [optimize] brute.glb
+     [optimize] brute.glb: 29786 -> 9978 tris (target 10000, skinned)
+     [optimize] brute.glb: 1423 KB -> 563 KB
+     … +7 lines (ctrl+o to expand)
+  ⎿  Updated CREDITS.md +30 -30
+      66  | radio_prc152.glb | “PRC 152” by r4m, [Sketchfab](https://sket
+          chfab.com/3d-models/00e19a0326c84dabb2a995d92985470b) | CC BY 4
+          .0 | 2026-12-16 | Held radio + hood/stump radios; screen glows
+          amber (emissive re-tinted) |
+      67  | flashlight.glb | “[Horror game] Flashlight [Download Game-rea
+          dy]” by Wenedi, [Sketchfab](https://sketchfab.com/3d-models/a8d
+          ef4fb92ee4b3383726d053ff0f0e1) | CC BY 4.0 | 2026-12-16 | Not u
+          sed since session 10 (the flashlight has no visible model now)
+          |
+      68 
+      69 -<!-- asset-batches:start -->                                   
+      70 -                                                               
+      71 -## Asset batches (merged from `public/assets/models/raw/ASSETS-
+         -BATCH*.md`)                                                    
+      72 -                                                               
+      73 -| Asset | Source / tool | Licence | Date | Changes |           
+      74 -| --- | --- | --- | --- | --- |                                
+      75 -| radio.glb |  |  |  | old handheld military field radio with a
+         - long antenna and a small glowing screen; Task id (generate): 0
+         -1a27d4a-947b-7dfe-81e0-7a9d6abdc688; Model id: pending; Steps: 
+         -1 (Smart Mesh, 3k); Credits: 115 (Smart Mesh, per Tripo Usage H
+         -istory); Triangles: n/a; File size: not downloaded (task unfini
+         -shed); Preview: n/a; from ASSETS-BATCH1.md |                   
+      76 -| emitter.glb |  |  |  | prototype signal emitter pistol, metal
+         - body with glowing blue coils and cables; Task id (generate): 0
+         -1a27d4d-4960-75aa-a5a8-ca50194bb908; Model id: 01a27d4f-2af6-7a
+         -8a-90c6-5acb6e5c115d; Steps: 2; Credits: 45 (model 30 + texture
+         - 10 + PBR 5); Triangles: not measured; File size: 10.9 MB; Prev
+         -iew: see note; from ASSETS-BATCH1.md |                         
+      77 -| car.glb |  |  |  | abandoned rusted 1990s sedan, flat tyres, 
+         -broken windows; Task id (generate): 01a27d4d-4c66-71c1-840f-fc7
+         -4c45ffa25; Model id: 01a27d4e-e4ca-7e32-b48d-2cb2707e705a; Step
+         -s: 2; Credits: 45 (model 30 + texture 10 + PBR 5); Triangles: n
+         -ot measured; File size: 10.3 MB; Preview: see note; from ASSETS
+         --BATCH1.md |                                                   
+      78 -| tree_dead_01.glb |  |  |  | dead leafless pine tree, twisted 
+         -bare branches; Task id (generate): 01a27d4d-4f2a-7eaf-a052-2bd5
+         -f20aa68e; Model id: 01a27d4e-7562-7894-8c3c-55511e60fa9e; Steps
+         -: 2; Credits: 45 (model 30 + texture 10 + PBR 5); Triangles: no
+         -t measured; File size: 6.5 MB; Preview: see note; from ASSETS-B
+         -ATCH1.md |                                                     
+      79 -| tree_dead_02.glb |  |  |  | dead tree trunk snapped in half, 
+         -bare branches; Task id (generate): 01a27d4d-52e9-706d-bccb-37d4
+         -3acad5fe; Model id: 01a27d4e-a13d-71a2-ac3c-e2a20a1a1286; Steps
+         -: 2; Credits: 45 (model 30 + texture 10 + PBR 5); Triangles: no
+         -t measured; File size: 7.3 MB; Preview: see note; from ASSETS-B
+         -ATCH1.md |                                                     
+      80 -| tree_dead_03.glb |  |  |  | tall thin dead birch tree, peelin
+         -g bark; Task id (generate): 01a27d4e-22df-7bf5-b757-58d86b86ee0
+         -7; Model id: 01a27d4f-7260-777a-8236-3f68af3ef344; Steps: 2; Cr
+         -edits: 45 (model 30 + texture 10 + PBR 5); Triangles: not measu
+         -red; File size: 7.2 MB; Preview: see note; from ASSETS-BATCH1.m
+         -d |                                                            
+      81 -| rock_01.glb |  |  |  | large mossy boulder; Task id (generate
+         -): 01a27d4e-2591-77a6-8cf9-c77bd01739bb; Model id: 01a27d50-544
+         -c-7850-b690-f63a26601332; Steps: 2; Credits: 45 (model 30 + tex
+         -ture 10 + PBR 5); Triangles: not measured; File size: 11.2 MB; 
+         -Preview: see note; from ASSETS-BATCH1.md |                     
+      82 -| rock_02.glb |  |  |  | cluster of small flat rocks; Task id (
+         -generate): 01a27d4e-286c-7927-8fc1-b81180a60c0d; Model id: 01a2
+         -7d4f-f026-7e26-a04a-93e57d6e7130; Steps: 2; Credits: 45 (model 
+         -30 + texture 10 + PBR 5); Triangles: not measured; File size: 1
+         -0.6 MB; Preview: see note; from ASSETS-BATCH1.md |             
+      83 -| cabin.glb |  |  |  | small wooden radio station cabin, metal 
+         -door, one window, antenna on the roof; Task id (generate): 01a2
+         -7d4e-2b2a-7189-93e8-1edd93815d31; Model id: 01a27d50-1b16-7196-
+         -b33d-e9e4da507613; Steps: 2; Credits: 45 (model 30 + texture 10
+         - + PBR 5); Triangles: not measured; File size: 9.5 MB; Preview:
+         - see note; from ASSETS-BATCH1.md |                             
+      84 -| generator.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 0
+         -1a27d53-c653-7bf8-9c66-5cc6efa7ac9a; Model id: 01a27d56-13cb-76
+         -6b-a92e-086d9959e9ba; Steps: 2; File size: 11.4 MB; from ASSETS
+         --BATCH2.md |                                                   
+      85 -| terminal.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 01
+         -a27d53-c99d-76d4-a052-21d9f346de02; Model id: 01a27d55-9fd7-7e5
+         -2-8d9e-105605c46c60; Steps: 2; File size: 9.5 MB; from ASSETS-B
+         -ATCH2.md |                                                     
+      86 -| freq_console.glb |  |  | 16 Dec 2026 | 45; Task id (generate)
+         -: 01a27d53-cc60-7616-834a-7d000948cf2a; Model id: 01a27d55-9660
+         --719d-acc9-44a2ae3ae376; Steps: 2; File size: 9.9 MB; from ASSE
+         -TS-BATCH2.md |                                                 
+      87 -| door_security.glb |  |  | 16 Dec 2026 | 45; Task id (generate
+         -): 01a27d53-cf25-71f0-b01b-78efd3ed9bb7; Model id: 01a27d55-a29
+         -9-750a-b3d0-67204d5e5e22; Steps: 2; File size: 10.7 MB; from AS
+         -SETS-BATCH2.md |                                               
+      88 -| containment_tube.glb |  |  | 16 Dec 2026 | 45; Task id (gener
+         -ate): 01a27d53-d1ea-73e6-875d-5c2caea52e8e; Model id: 01a27d55-
+         -8900-79a0-89e7-e5c244b1f8f4; Steps: 2; File size: 10.2 MB; from
+         - ASSETS-BATCH2.md |                                            
+      89 -| lab_table.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 0
+         -1a27d53-d4d5-7d78-ae21-491d9f456b7e; Model id: 01a27d55-cce5-70
+         -94-95f9-21a623b4ff3b; Steps: 2; File size: 9.8 MB; from ASSETS-
+         -BATCH2.md |                                                    
+      90 -| server_rack.glb |  |  | 16 Dec 2026 | 45; Task id (generate):
+         - 01a27d53-db48-78e8-abd1-15d89d4e8bc1; Model id: 01a27d55-8888-
+         -78d4-baef-bd08c91fa59f; Steps: 2; File size: 9.0 MB; from ASSET
+         -S-BATCH2.md |                                                  
+      91 -| pipes.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 01a27
+         -d53-de0e-7858-a1d8-40c5ab20d850; Model id: 01a27d55-df54-70f8-a
+         -135-bc913f5114e6; Steps: 2; File size: 10.6 MB; from ASSETS-BAT
+         -CH2.md |                                                       
+      92 -| access_card.glb |  |  | 16 Dec 2026 | 45; Task id (generate):
+         - 01a27d53-e324-713b-88df-d6287d27c9fd; Model id: 01a27d55-9dcb-
+         -7e8c-ace6-28a38759ad87; Steps: 2; File size: 9.9 MB; from ASSET
+         -S-BATCH2.md |                                                  
+      93 -| warning_sign.glb |  |  | 16 Dec 2026 | 45; Task id (generate)
+         -: 01a27d53-e5d4-7c1c-b95b-4e6c8488d71f; Model id: 01a27d55-d688
+         --776c-bce2-fbb3ef2d0737; Steps: 2; File size: 10.0 MB; from ASS
+         -ETS-BATCH2.md |                                                
+      94 -| reactor_core.glb |  |  | 16 Dec 2026 | 45; Task id (generate)
+         -: 01a27d5b-a77b-77b2-a64b-d9fdef32b61d; Model id: 01a27d5e-0185
+         --7380-9c1b-569783afb9c1; Steps: 2; File size: 11.6 MB; from ASS
+         -ETS-BATCH2.md |                                                
+      95 -| control_panel.glb |  |  | 16 Dec 2026 | 45; Task id (generate
+         -): 01a27d5b-ab47-7347-a770-6aec34cd3399; Model id: 01a27d5d-481
+         -c-734c-bc75-83dc7a61dd6d; Steps: 2; File size: 9.8 MB; from ASS
+         -ETS-BATCH2.md |                                                
+      96 -| machinery_hanging.glb |  |  | 16 Dec 2026 | 45; Task id (gene
+         -rate): 01a27d5b-afa3-74cd-a3c7-f2e676b5be89; Model id: 01a27d5d
+         --5340-7404-af5c-a5e946e2839c; Steps: 2; File size: 10.2 MB; fro
+         -m ASSETS-BATCH2.md |                                           
+      97 -| cable_bundle.glb |  |  | 16 Dec 2026 | 45; Task id (generate)
+         -: 01a27d5b-b458-7553-8090-7d5f7900fd41; Model id: 01a27d5d-c16e
+         --7675-8a7d-4f562fad2cb7; Steps: 2; File size: 11.3 MB; from ASS
+         -ETS-BATCH2.md |                                                
+      98 -                                                               
+      69 +<!-- asset-batches:start -->                                   
+      70 +                                                               
+      71 +## Asset batches (merged from `public/assets/models/raw/ASSETS-
+         +BATCH*.md`)                                                    
+      72 +                                                               
+      73 +| Asset | Source / tool | Licence | Date | Changes |           
+      74 +| --- | --- | --- | --- | --- |                                
+      75 +| radio.glb |  |  |  | old handheld military field radio with a
+         + long antenna and a small glowing screen; Task id (generate): 0
+         +1a27d4a-947b-7dfe-81e0-7a9d6abdc688; Model id: pending; Steps: 
+         +1 (Smart Mesh, 3k); Credits: 115 (Smart Mesh, per Tripo Usage H
+         +istory); Triangles: n/a; File size: not downloaded (task unfini
+         +shed); Preview: n/a; from ASSETS-BATCH1.md |                   
+     … +24 lines (ctrl+o to expand)
+  ⎿  … +3 files changed
+     public\assets\models\brute.glb
+     public\assets\models\crawler.glb
+     public\assets\models\listener.glb
+  ⎿  (timeout 5m)
+
+● All three new creatures are now optimized to about 10k triangles each. Next
+  I'm checking whether the Echo's material reads as metal, which would explain
+  why it renders nearly black.
+
+● Bash(cat > scripts/_tex.mjs <<'EOF'
+      import { NodeIO } from '@gltf-transform/core';…)
+  ⎿  raw/echo.glb base 81/81/84 | mr 255/191/8
+     models/echo.glb base 81/82/84 | mr 254/191/8
+     models/listener.glb base 34/57/90 | mr 254/107/63
+     … +12 lines (ctrl+o to expand)
+  ⎿  Deleted scripts\_insp.mjs -22
+       1 -import { NodeIO, getBounds } from '@gltf-transform/core';      
+       2 -import { ALL_EXTENSIONS } from '@gltf-transform/extensions';   
+       3 -import { MeshoptDecoder } from 'meshoptimizer';                
+       4 -await MeshoptDecoder.ready;                                    
+       5 -const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).regi
+         -sterDependencies({ 'meshopt.decoder': MeshoptDecoder });       
+       6 -for (const f of process.argv.slice(2)) {                       
+       7 -  const doc = await io.read(f);                                
+       8 -  const r = doc.getRoot();                                     
+       9 -  const b = getBounds(r.listScenes()[0]);                      
+      10 -  let tris = 0;                                                
+      11 -  for (const m of r.listMeshes()) for (const p of m.listPrimiti
+         -ves()) tris += (p.getIndices()?.getCount() ?? 0) / 3;          
+      12 -  console.log('==', f.split(/[\\/]/).pop(), 'tris', tris, 'bmin
+         -', b.min.map((v) => v.toFixed(2)).join(','), 'bmax', b.max.map(
+         -(v) => v.toFixed(2)).join(','));                               
+      13 -  console.log(' anims', r.listAnimations().map((a) => `${a.getN
+         -ame()}:${a.listChannels().length}ch`).join(' '));              
+      14 -  for (const m of r.listMaterials()) {                         
+      15 -    const t = (x) => (x ? `${x.getMimeType()} ${x.getSize()?.jo
+         -in('x')}` : '-');                                              
+      16 -    console.log(' mat', m.getName(), 'base', m.getBaseColorFact
+         -or().map((v) => v.toFixed(2)).join(','), 'rough', m.getRoughnes
+         -sFactor(), 'metal', m.getMetallicFactor(),                     
+      17 -      '| baseTex', t(m.getBaseColorTexture()), '| nrm', t(m.get
+         -NormalTexture()), '| mr', t(m.getMetallicRoughnessTexture()), '
+         -| emis', t(m.getEmissiveTexture()));                           
+      18 -  }                                                            
+      19 -  const joints = r.listSkins()[0]?.listJoints().map((j) => j.ge
+         -tName()) ?? [];                                                
+      20 -  console.log(' joints', joints.length, joints.join(','));     
+      21 -  console.log(' other nodes', r.listNodes().filter((n) => !join
+         -ts.includes(n.getName())).map((n) => `${n.getName()}[s${n.getSc
+         -ale().map((v) => +v.toFixed(3))} r${n.getRotation().map((v) => 
+         -+v.toFixed(2))}]`).join(' '));                                 
+      22 -}                                                              
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Bash(git checkout CREDITS.md 2>/dev/null; cat scripts/echo-look.mjs; ls
+      scripts/lib; grep -n "export" scripts/lib/*.mjs | head -20)
+  ⎿  // node scripts/echo-look.mjs  (after npm run build)
+     // Spawns the Echo 3.5 m in front of the player in the forest and save
+     s one screenshot per
+     … +53 lines (ctrl+o to expand)
+  ⎿  Updated CREDITS.md +30 -30
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+
+  Searched for 1 pattern, listed 1 directory, ran 1 shell command (ctrl+o to expand)
+
+● Textures come through optimization intact; the near-black Echo comes from the
+  shader multiplying an already dark texture by a forced colour and a 0.42 tint
+  on the Brute. I'm writing the shared "signal creature" material next. 
+  · summary
+
+● Write(src\enemies\look.js)
+  ⎿  Wrote 127 lines to src\enemies\look.js
+       1 import * as THREE from 'three';
+       2 
+       3 /**
+       4  * Shared "signal creature" look (13C). Every enemy GLB gets gli
+         tchMaterial (Echo.js) with these
+       5  * per-kind values: skin multiplier (on top of the Tripo texture
+         ), wet roughness, cold blue rim,
+       6  * emissive vein colour + idle/hunting pulse rates, eye colour a
+         nd an optional chest-core accent.
+       7  * Colours above 1 are HDR (bloom picks them up).
+     … +120 lines (ctrl+o to expand)
+
+● Now the material itself in Echo.js:
+● Bash(cat >
+      /c/Users/Aryan/AppData/Local/Temp/claude/s/587935105625/scratchpad/mat.py
+      <<'PYEOF'
+      import re,sys…)
+  ⎿  1:import * as THREE from 'three';
+     2:import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUt
+     ils.js';
+     … +7 lines (ctrl+o to expand)
+  ⎿  Updated src\enemies\Echo.js +50 -17
+      726    }`;
+      727 
+      728  /**
+      729 - * Clones a lit GLB material and layers the Echo look on top o
+          -f its textures: glitch bands                                  
+      730 - * that shear the skinned mesh, signal scan lines, static spec
+          -kle, a cold smoky fresnel edge,                               
+      731 - * hit flash and the noise dissolve (with a bright static edge
+          -).                                                            
+      729 + * Clones a lit GLB material and layers the shared signal-crea
+          +ture look (LOOKS in look.js) on its                           
+      730 + * Tripo textures: cooled skin colour, metalness off (no env m
+          +ap: metal reads black), wet roughness                         
+      731 + * variation and fine normal grain, a cold blue fresnel rim (s
+          +ilhouettes read in the dark), emissive                        
+      732 + * veins that pulse (uVein), glitch bands that shear the skinn
+          +ed mesh, an RGB split + white-blue                            
+      733 + * flash on hits and the noise dissolve into static (bright ed
+          +ge).                                                          
+      734   */
+      733 -export function glitchMaterial(src) {                         
+      735 +export function glitchMaterial(src, look = LOOKS.echo) {      
+      736    const m = src.clone();
+      735 -  m.color?.set(0x4a5260); // darken + cool the pale Tripo skin
+          -: a figure made of shadow and static                          
+      736 -  m.roughness = Math.max(m.roughness ?? 1, 0.8);              
+      737 -  const u = { uTime: { value: 0 }, uGlitch: { value: 0 }, uDis
+          -solve: { value: 0 }, uHit: { value: 0 } };                    
+      737 +  m.color?.set(look.skin);                                    
+      738 +  m.metalness = 0;                                            
+      739 +  m.metalnessMap = null;                                      
+      740 +  m.roughness = look.rough;                                   
+      741 +  const u = {                                                 
+      742 +    uTime: { value: 0 }, uGlitch: { value: 0 }, uDissolve: { v
+          +alue: 0 }, uHit: { value: 0 },                                
+      743 +    uVein: { value: look.veinBase }, uVeinColor: { value: new 
+          +THREE.Color(...look.vein) },                                  
+      744 +    uRimColor: { value: new THREE.Color(...look.rim) }, uDust:
+          + { value: look.dusty ? 1 : 0 },                               
+      745 +  };                                                          
+      746    m.userData.glitch = u;
+      739 -  m.customProgramCacheKey = () => 'echo-glitch';              
+      747 +  m.customProgramCacheKey = () => 'echo-glitch-13c';          
+      748    m.onBeforeCompile = (sh) => {
+      749      Object.assign(sh.uniforms, u);
+      750      sh.vertexShader = sh.vertexShader
+      743 -      .replace('#include <common>', '#include <common>\nunifor
+          -m float uTime; uniform float uGlitch; varying vec3 vGlW;')    
+      751 +      .replace('#include <common>', '#include <common>\nunifor
+          +m float uTime; uniform float uGlitch; varying vec3 vGlW; varyi
+          +ng vec3 vObj;')                                               
+      752 +      .replace('#include <begin_vertex>', '#include <begin_ver
+          +tex>\nvObj = position;')                                      
+      753        .replace('#include <skinning_vertex>', /* glsl */ `#incl
+           ude <skinning_vertex>
+      754          {
+      755            float band = step(0.9, fract(sin(floor(transformed.y
+            * 7.0) * 91.7 + floor(uTime * 8.0) * 13.1) * 4375.5));
+      747 -          transformed.x += band * (0.012 + uGlitch * 0.1) * si
+          -n(uTime * 60.0 + transformed.y * 20.0);                       
+     … +49 lines (ctrl+o to expand)
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● Now the class changes in Echo.js (imports, preload, model setup, eyes, core,
+  pulse):
+
+● Bash(cat >
+      /c/Users/Aryan/AppData/Local/Temp/claude/s/587935105625/scratchpad/cls.py
+      <<'PYEOF'
+      p='src/enemies/Echo.js'…)
+  ⎿  ok
+  ⎿  Updated src\enemies\Echo.js +89 -54
+       5  import { events } from '../core/EventBus.js';
+       6  import { assets } from '../core/assets.js';
+       7  import { SIZES, normalizeObject } from '../core/normalize.js';
+       8 +import { LOOKS, eyeMaterial, isEyeMaterial, frontPoint, nearest
+         +Bone, alignedMount, glowTexture } from './look.js';            
+       9 
+      10  export const ECHO_CFG = {
+      11    radius: 0.3,
+     ...
+      41  };
+      42  /** Clips shorter than this (single-frame exports) are only use
+          d as held poses. */
+      43  const MIN_CLIP = 0.2;
+      43 -/** Glowing white eye material (HDR colour -> bloom). Shared; n
+         -ever disposed. */                                              
+      44 -const EYE_MAT = new THREE.MeshBasicMaterial({ color: new THREE.
+         -Color(7, 7, 8), fog: false });                                 
+      44 +/** Creature GLBs preloaded with the Echo (encounters mix them 
+         +in any scene). */                                              
+      45 +const VARIANT_GLBS = ['assets/models/brute.glb', 'assets/models
+         +/crawler.glb'];                                                
+      46  const EYE_GEO = new THREE.SphereGeometry(1, 8, 6);
+      47 
+      48  const _to = new THREE.Vector3();
+     ...
+       85    static TINT = 1;
+       86    /** Body pose: scale.y squash and forward lean (radians) of 
+           the rig (the Crawler runs low). */
+       87    static HUNCH = { squash: 1, lean: 0 };
+       88 +  /** Shared creature look (look.js LOOKS key). */            
+       89 +  static LOOK = 'echo';                                       
+       90 +  /** Chest band (fractions of height from the bottom) for the
+          + core accent. */                                              
+       91 +  static CORE_BAND = [0.66, 0.72];                            
+       92 
+       88 -  /** Loads the GLB once if it exists (call from the scene's l
+          -oad()). */                                                    
+       93 +  /** Loads the GLB once if it exists (call from the scene's l
+          +oad()). The Echo also loads its variants'. */                 
+       94    static preload(loader) {
+       90 -    const path = this.GLB;                                    
+       91 -    if (!assets.has(path)) return Promise.resolve(null);      
+       92 -    if (!glbCache.has(path)) glbCache.set(path, loader.tryGLB(
+          -path));                                                       
+       93 -    return glbCache.get(path);                                
+       95 +    const load = (path) => {                                  
+       96 +      if (!assets.has(path)) return Promise.resolve(null);    
+       97 +      if (!glbCache.has(path)) glbCache.set(path, loader.tryGL
+          +B(path));                                                     
+       98 +      return glbCache.get(path);                              
+       99 +    };                                                        
+      100 +    if (this === Echo) VARIANT_GLBS.forEach(load);            
+      101 +    return load(this.GLB);                                    
+      102    }
+     … +190 lines (ctrl+o to expand)
+
+● Now the variants: Brute/Crawler get their own models and looks, the Crawler
+  builds its missing clips from Walk, and the Sleeper gets a dusty look plus a
+  wake burst.
+
+● Bash(cat >
+      /c/Users/Aryan/AppData/Local/Temp/claude/s/587935105625/scratchpad/var.py
+      <<'PYEOF'
+      p='src/enemies/variants.js'…)
+  ⎿  49:  static LOOK = 'listener';
+     51:  static MODEL_YAW = -Math.PI / 2; // GLB only (Tripo faces +X); th
+     e procedural body ignores it
+  ⎿  Updated src\enemies\variants.js +76 -19
+       1  import * as THREE from 'three';
+       2  import { Echo, ECHO_CFG } from './Echo.js';
+       3  import { events } from '../core/EventBus.js';
+       4 +import { LOOKS } from './look.js';                             
+       5 
+       6  /**
+       6 - * Echo variants (same echo.glb, different body + numbers):    
+       7 - *  Brute   — 1.3x, darker, slower, 6 emitter hits (2 cannon be
+         -ams), hits for 25, roars.                                      
+       8 - *  Crawler — 0.9x, low and hunched (Shamble), fast, 2 hits, sc
+         -reeches.                                                       
+       9 - *  Sleeper — an Echo standing in a containment tube; noise nea
+         -r it (walking upright, sprinting,                              
+      10 - *            shots) fills its stir meter until it breaks the g
+         -lass. Crouching past is silent.                                
+       7 + * Echo variants (13C: own Tripo models, shared signal-creature
+         + look with identity accents):                                  
+       8 + *  Brute   — brute.glb, 2.2 m, red-orange chest core + veins, 
+         +heavy and slow, 6 emitter hits                                 
+       9 + *            (2 cannon beams), hits for 25, roars.            
+      10 + *  Crawler — crawler.glb quadruped (1.8 m long), green glow, f
+         +ast, 2 hits, screeches. The model                              
+      11 + *            only has Walk: idle/run are Walk at 0.15x/1.8x, t
+         +he attack lunge and hit flinch are procedural.                 
+      12 + *  Sleeper — echo.glb, dusty grey with dark eyes in a containm
+         +ent tube; noise near it (walking upright,                      
+      13 + *            sprinting, shots) fills its stir meter until it b
+         +reaks the glass, then eyes and veins ignite.                   
+      14   */
+      15  const BRUTE_CFG = {
+      16    ...ECHO_CFG,
+      14 -  radius: 0.42, halfHeight: 0.9, height: 2.47,                 
+      17 +  radius: 0.42, halfHeight: 0.75, height: 2.2,                 
+      18    patrolSpeed: 0.85, chaseSpeed: 2.6, attackRange: 2.2, attackD
+          amage: 25, attackWindup: 0.55, attackCooldown: 1.6,
+      19    hitsToDissolve: 6, stunTime: 0.6, dissolveTime: 1.8, turnRate
+          : 3.6, emergeTime: 2.4, cannonDamage: 3,
+      20    interference: 26, interferenceGain: 1.15, ignoreLight: true,
+      21  };
+      22 
+      23  export class Brute extends Echo {
+      21 -  static SIZE = { height: 2.47 };                              
+      24 +  static GLB = 'assets/models/brute.glb';                      
+      25 +  static SIZE = { height: 2.2 };                               
+      26    static CFG = BRUTE_CFG;
+      27    static KIND = 'brute';
+      24 -  static TINT = 0.42;                                          
+      28 +  static LOOK = 'brute';                                       
+      29 +  static EYE_BAND = [0.06, 0.1];                               
+      30 +  static EYE_SPREAD = 0.04;                                    
+      31 
+      32    onStateChange(state, prev) {
+     … +127 lines (ctrl+o to expand)
+  ⎿  Updated src\enemies\Listener.js +3 -1
+      46    static CFG = CFG;
+      47    static KIND = 'listener';
+      48    static EYES = false; // it has none
+      49 -  static MODEL_YAW = 0;                                        
+      49 +  static LOOK = 'listener';                                    
+      50 +  static CORE_BAND = [0.64, 0.7];                              
+      51 +  static MODEL_YAW = -Math.PI / 2; // GLB only (Tripo faces +X)
+         +; the procedural body ignores it                               
+      52    static STATE_CLIPS = {
+      53      idle: ['idle'], patrol: ['walk'], detect: ['roar', 'idle'],
+           chase: ['run', 'walk'], search: ['idle'],
+      54      attack: ['attack'], stunned: ['hit', 'idle'], dissolve: ['h
+          it', 'idle'],
+
+● Next: a screenshot script for each creature. I'm also making EnemySystem.spawn
+  preload the model for that enemy type, so any type can be spawned in any
+  scene.
+
+● Bash(python - <<'EOF'
+      p='src/enemies/EnemySystem.js'…)
+  ⎿  71:    this.loader = new AssetLoader(this.renderer.renderer);
+     75:    this.viewModel = new ViewModel(this.camera, this.loader);
+     1:// npm run test:smoke  (builds first, see package.json)
+     … +5 lines (ctrl+o to expand)
+  ⎿  Updated src\enemies\EnemySystem.js +1
+      30    /** spawn('brute', {position, yaw, emerge: {mode: 'ground'}})
+           */
+      31    spawn(kind, opts) {
+      32      const Cls = ENEMY_KINDS[kind] ?? Echo;
+      33 +    Cls.preload?.(this.game.loader); // no-op when cached; the 
+         +body appears once its GLB is in                                
+      34      return this.#add(new Cls(this.game, opts));
+      35    }
+      36 
+
+● Write(scripts\creature-look.mjs)
+  ⎿  Wrote 67 lines to scripts\creature-look.mjs
+       1 // node scripts/creature-look.mjs [kind ...]  (after npm run bui
+         ld)
+       2 // Spawns each creature 4 m in front of the player on the forest
+          path, frozen, and saves
+       3 // reports/13C-after-<kind>.png (in-game light) and reports/13C-
+         lit-<kind>.png (bright studio
+       4 // light, to judge the textures). Prints tris/draws. Fails on co
+         nsole errors.
+       5 import { preview } from 'vite';
+       6 import { chromium } from 'playwright';
+     … +61 lines (ctrl+o to expand)
+
+● Bash(python - <<'EOF'
+      p='scripts/creature-look.mjs'…)
+  ⎿  ✓ built in 2.90s
+     [creature-look] echo {"model":true,"clip":"twitch","eyes":2,"core":fal
+     se,"clips":["idle","walk","shamble","run","attack","hit","twitch"],"tr
+     … +12 lines (ctrl+o to expand)
+  ⎿  Updated scripts\creature-look.mjs +65 -67
+       1 -// node scripts/creature-look.mjs [kind ...]  (after npm run bu
+         -ild)                                                           
+       2 -// Spawns each creature 4 m in front of the player on the fores
+         -t path, frozen, and saves                                      
+       3 -// reports/13C-after-<kind>.png (in-game light) and reports/13C
+         --lit-<kind>.png (bright studio                                 
+       4 -// light, to judge the textures). Prints tris/draws. Fails on c
+         -onsole errors.                                                 
+       5 -import { preview } from 'vite';                                
+       6 -import { chromium } from 'playwright';                         
+       7 -import { resolve } from 'node:path';                           
+       8 -                                                               
+       9 -const root = resolve(import.meta.dirname, '..');               
+      10 -const kinds = process.argv.slice(2).length ? process.argv.slice
+         -(2) : ['echo', 'brute', 'crawler', 'sleeper', 'listener'];     
+      11 -const server = await preview({ root, preview: { port: 4189, str
+         -ictPort: false, open: false }, logLevel: 'warn' });            
+      12 -const browser = await chromium.launch({ args: ['--use-angle=d3d
+         -11', '--enable-gpu', '--ignore-gpu-blocklist'] });             
+      13 -const page = await browser.newPage({ viewport: { width: 1280, h
+         -eight: 720 } });                                               
+      14 -const errors = [];                                             
+      15 -page.on('console', (m) => m.type() === 'error' && errors.push(m
+         -.text()));                                                     
+      16 -page.on('pageerror', (e) => errors.push(e.message));           
+      17 -await page.goto(server.resolvedUrls.local[0] + '?smoke');      
+      18 -await page.waitForFunction(() => window.__game?.state === 'play
+         -ing');                                                         
+      19 -await page.waitForTimeout(1500);                               
+      20 -                                                               
+      21 -for (const kind of kinds) {                                    
+      22 -  const dist = kind === 'listener' ? 6.5 : kind === 'crawler' ?
+         - 3.2 : 4;                                                      
+      23 -  await page.evaluate(({ kind, dist }) => {                    
+      24 -    const g = window.__game;                                   
+      25 -    g.dialogue.clear();                                        
+      26 -    for (const e of g.enemies.list) e.dispose();               
+      27 -    g.enemies.list = [];                                       
+      28 -    const p = g.player;                                        
+      29 -    const x = Math.sin(-20 * 0.045) * 2.6;                     
+      30 -    p.currPos.set(x, 1.0, -20); p.prevPos.copy(p.currPos); p.bo
+         -dy.setTranslation(p.currPos, true);                            
+      31 -    p.yaw = 0;                                                 
+      32 -    p.pitch = kind === 'listener' ? 0.12 : kind === 'crawler' ?
+         - -0.2 : -0.04;                                                 
+      33 -    p.updateCamera(1, 0);                                      
+      34 -    const fwd = g.camera.getWorldDirection(p.position.clone()).
+         -setY(0).normalize();                                           
+      35 -    const pos = p.position.clone().addScaledVector(fwd, dist).s
+         -etY(0);                                                        
+      36 -    const e = g.enemies.spawn(kind, { position: pos, yaw: Math.
+         -atan2(-fwd.x, -fwd.z) + 0.5, patrolRadius: 0.01, front: pos });
+      37 -    e.cfg.sight = 0; e.cfg.hearSprint = 0; e.cfg.hearWalk = 0; 
+         -e.cfg.touch = 0;                                               
+      38 -    e.setState(kind === 'sleeper' ? 'sleep' : 'idle');         
+      39 -    e.pauseFor = 999;                                          
+      40 -    window.__c = e;                                            
+     … +92 lines (ctrl+o to expand)
+  ⎿  … +10 files changed
+     reports\13C-after-brute.png
+     reports\13C-after-crawler.png
+     reports\13C-after-echo.png
+     +7 more
+  ⎿  (timeout 4m 40s)
+
+  Read 2 files (ctrl+o to expand)
+
+● The vein pattern covers the whole body, but its quantized integer positions
+  make the noise frequency very high, so I'm normalizing the object-space
+  coordinates by each mesh's own bounds. · summary
+
+● Bash(python - <<'EOF'
+      p='src/enemies/Echo.js'…)
+  ⎿  ✓ built in 2.34s
+  ⎿  Updated src\enemies\Echo.js +7 -2
+      224        o.receiveShadow = false;
+      225        o.frustumCulled = false; // skinned bounds are unreliabl
+           e
+      226        o.material = glitchMaterial(o.material, this.look);
+      227 +      // quantized GLB positions: normalise object space to ~2
+          + units over the mesh's longest side                           
+      228 +      if (!o.geometry.boundingBox) o.geometry.computeBoundingB
+          +ox();                                                         
+      229 +      const size = o.geometry.boundingBox.getSize(_a);        
+      230 +      o.material.userData.glitch.uObjScale.value = 2 / Math.ma
+          +x(size.x, size.y, size.z, 1e-6);                              
+      231        this.glitch.push(o.material.userData.glitch);
+      232        this.meshes = [...(this.meshes ?? []), o];
+      233      });
+     ...
+      781      uTime: { value: 0 }, uGlitch: { value: 0 }, uDissolve: { v
+           alue: 0 }, uHit: { value: 0 },
+      782      uVein: { value: look.veinBase }, uVeinColor: { value: new
+           THREE.Color(...look.vein) },
+      783      uRimColor: { value: new THREE.Color(...look.rim) }, uDust:
+            { value: look.dusty ? 1 : 0 },
+      784 +    uObjScale: { value: 1 },                                  
+      785    };
+      786    m.userData.glitch = u;
+      787    m.customProgramCacheKey = () => 'echo-glitch-13c';
+      788    m.onBeforeCompile = (sh) => {
+      789      Object.assign(sh.uniforms, u);
+      790      sh.vertexShader = sh.vertexShader
+      786 -      .replace('#include <common>', '#include <common>\nunifor
+          -m float uTime; uniform float uGlitch; varying vec3 vGlW; varyi
+          -ng vec3 vObj;')                                               
+      787 -      .replace('#include <begin_vertex>', '#include <begin_ver
+          -tex>\nvObj = position;')                                      
+      791 +      .replace('#include <common>', '#include <common>\nunifor
+          +m float uTime; uniform float uGlitch; uniform float uObjScale;
+          + varying vec3 vGlW; varying vec3 vObj;')                      
+      792 +      .replace('#include <begin_vertex>', '#include <begin_ver
+          +tex>\nvObj = position * uObjScale;')                          
+      793        .replace('#include <skinning_vertex>', /* glsl */ `#incl
+           ude <skinning_vertex>
+      794          {
+      795            float band = step(0.9, fract(sin(floor(transformed.y
+            * 7.0) * 91.7 + floor(uTime * 8.0) * 13.1) * 4375.5));
+  ⎿  … +10 files changed
+     reports\13C-after-brute.png
+     reports\13C-after-crawler.png
+     reports\13C-after-echo.png
+     +7 more
+  ⎿  (timeout 4m 40s)
+
+  Read 4 files (ctrl+o to expand)
+
+● The overlay is too heavy: rim and veins hide the Tripo textures. I'm toning it
+  down and moving the camera closer.
+
+● Bash(python - <<'EOF'
+      p='src/enemies/Echo.js'…)
+  ⎿  ✓ built in 2.36s
+  ⎿  Updated scripts\creature-look.mjs +3 -3
+      19  await page.waitForTimeout(1500);
+      20 
+      21  for (const kind of kinds) {
+      22 -  const dist = kind === 'listener' ? 6.5 : kind === 'crawler' ?
+         - 3.2 : 4;                                                      
+      22 +  const dist = kind === 'listener' ? 5 : kind === 'crawler' ? 2
+         +.6 : kind === 'brute' ? 3.2 : 2.6;                             
+      23    await page.evaluate(({ kind, dist }) => {
+      24      const g = window.__game;
+      25      g.dialogue.clear();
+     ...
+      29      const x = Math.sin(-20 * 0.045) * 2.6;
+      30      p.currPos.set(x, 1.0, -20); p.prevPos.copy(p.currPos); p.bo
+          dy.setTranslation(p.currPos, true);
+      31      p.yaw = 0;
+      32 -    p.pitch = kind === 'listener' ? 0.12 : kind === 'crawler' ?
+         - -0.2 : -0.04;                                                 
+      32 +    p.pitch = kind === 'listener' ? 0.22 : kind === 'crawler' ?
+         + -0.3 : 0.02;                                                  
+      33      p.updateCamera(1, 0);
+      34      const fwd = g.camera.getWorldDirection(p.position.clone()).
+          setY(0).normalize();
+      35      const pos = p.position.clone().addScaledVector(fwd, dist).s
+          etY(0);
+      36 -    const e = g.enemies.spawn(kind, { position: pos, yaw: Math.
+         -atan2(-fwd.x, -fwd.z) + 0.5, patrolRadius: 0.01, front: pos });
+      36 +    const e = g.enemies.spawn(kind, { position: pos, yaw: Math.
+         +atan2(-fwd.x, -fwd.z) + (kind === 'crawler' ? 1.0 : 0.4), patro
+         +lRadius: 0.01, front: pos });                                  
+      37      e.cfg.sight = 0; e.cfg.hearSprint = 0; e.cfg.hearWalk = 0;
+          e.cfg.touch = 0;
+      38      e.setState(kind === 'sleeper' ? 'sleep' : 'idle');
+      39      e.pauseFor = 999;
+  ⎿  Updated src\enemies\Echo.js +3 -3
+      815          }`)
+      816        .replace('#include <emissivemap_fragment>', /* glsl */ `
+           #include <emissivemap_fragment>
+      817          {
+      818 -          float frE = pow(1.0 - saturate(dot(normal, normalize
+          -(vViewPosition))), 3.0);                                      
+      818 +          float frE = pow(1.0 - saturate(dot(normal, normalize
+          +(vViewPosition))), 4.0);                                      
+      819            totalEmissiveRadiance += uRimColor * frE * (1.0 - uD
+           ust * 0.7);
+      820            float v1 = 1.0 - abs(n3(vObj * 5.0 + 3.1) * 2.0 - 1.
+           0);
+      821            float v2 = 1.0 - abs(n3(vObj * 11.0 + 7.7) * 2.0 - 1
+           .0);
+      822 -          float vein = smoothstep(0.9, 0.985, v1) + 0.6 * smoo
+          -thstep(0.93, 0.99, v2) * step(0.45, n3(vObj * 3.0));          
+      822 +          float vein = smoothstep(0.955, 0.995, v1) + 0.5 * sm
+          +oothstep(0.97, 0.997, v2) * step(0.55, n3(vObj * 3.0));       
+      823            float flow = 0.7 + 0.3 * sin(vObj.y * 18.0 - uTime *
+            3.0);
+      824            totalEmissiveRadiance += uVeinColor * vein * uVein *
+            flow;
+      825          }`)
+     ...
+      828          if (dn < uDissolve) discard;
+      829          float st = h3(vec3(floor(gl_FragCoord.xy / 2.0), floor
+           (uTime * 24.0)));
+      830          outgoingLight *= 0.86 + 0.14 * step(0.35, fract(vGlW.y
+            * 38.0 - uTime * 2.5));
+      831 -        outgoingLight += vec3(0.1, 0.14, 0.22) * step(0.96 - u
+          -Glitch * 0.25, st) * (0.2 + uGlitch);                         
+      831 +        outgoingLight += vec3(0.1, 0.14, 0.22) * step(0.985 - 
+          +uGlitch * 0.3, st) * (0.15 + uGlitch);                        
+      832          float split = step(0.5, fract(gl_FragCoord.y / 6.0 + f
+           loor(uTime * 30.0) * 0.37));
+      833          outgoingLight *= mix(vec3(1.0), mix(vec3(1.7, 0.5, 0.6
+           ), vec3(0.4, 1.2, 1.8), split), min(1.0, uGlitch * 0.8));
+      834          outgoingLight += vec3(0.7, 0.95, 1.5) * uHit * (0.5 +
+           st);
+  ⎿  Updated src\enemies\look.js +127 -127
+        1 -import * as THREE from 'three';                               
+        2 -                                                              
+        3 -/**                                                           
+        4 - * Shared "signal creature" look (13C). Every enemy GLB gets g
+          -litchMaterial (Echo.js) with these                            
+        5 - * per-kind values: skin multiplier (on top of the Tripo textu
+          -re), wet roughness, cold blue rim,                            
+        6 - * emissive vein colour + idle/hunting pulse rates, eye colour
+          - and an optional chest-core accent.                           
+        7 - * Colours above 1 are HDR (bloom picks them up).             
+        8 - */                                                           
+        9 -export const LOOKS = {                                        
+       10 -  echo: {                                                     
+       11 -    skin: 0xaab4c4, rough: 0.55, rim: [0.16, 0.32, 0.7], vein:
+          - [0.2, 0.55, 1.4], veinBase: 0.55,                            
+       12 -    eye: [2.2, 2.6, 3.4], pulse: [1.1, 4.5],                  
+       13 -  },                                                          
+       14 -  brute: {                                                    
+       15 -    skin: 0xa09088, rough: 0.6, rim: [0.18, 0.3, 0.6], vein: [
+          -1.5, 0.42, 0.1], veinBase: 0.5,                               
+       16 -    eye: [3.2, 1.3, 0.35], pulse: [0.7, 3], core: [4.5, 1.4, 0
+          -.3], coreSize: 0.075,                                         
+       17 -  },                                                          
+       18 -  crawler: {                                                  
+       19 -    skin: 0x9aa49a, rough: 0.5, rim: [0.14, 0.34, 0.6], vein: 
+          -[0.3, 1.4, 0.45], veinBase: 0.6,                              
+       20 -    eye: [1.2, 3.2, 1.0], pulse: [1.4, 5.5],                  
+       21 -  },                                                          
+       22 -  sleeper: {                                                  
+       23 -    skin: 0xa8a6a0, rough: 0.92, rim: [0.08, 0.1, 0.14], vein:
+          - [0.2, 0.55, 1.4], veinBase: 0,                               
+       24 -    eye: [2.2, 2.6, 3.4], pulse: [0.4, 4.5], dusty: true,     
+       25 -  },                                                          
+       26 -  listener: {                                                 
+       27 -    skin: 0x9aa4bc, rough: 0.5, rim: [0.25, 0.5, 1.1], vein: [
+          -0.4, 1.3, 3.2], veinBase: 0.9,                                
+       28 -    eye: [0, 0, 0], pulse: [0.9, 3.5], core: [1.6, 3.8, 7], co
+          -reSize: 0.09,                                                 
+       29 -  },                                                          
+       30 -};                                                            
+       31 -                                                              
+       32 -const eyeMats = new Map();                                    
+       33 -/** One shared eye material per kind (fog off: the eyes read i
+          -n the dark at distance). Never disposed. */                   
+       34 -export function eyeMaterial(kind) {                           
+       35 -  if (!eyeMats.has(kind)) {                                   
+       36 -    const e = LOOKS[kind]?.eye ?? LOOKS.echo.eye;             
+       37 -    eyeMats.set(kind, new THREE.MeshBasicMaterial({ color: new
+          - THREE.Color(...e), fog: false }));                           
+       38 -  }                                                           
+       39 -  return eyeMats.get(kind);                                   
+       40 -}                                                             
+     … +214 lines (ctrl+o to expand)
+  ⎿  … +10 files changed
+     reports\13C-after-brute.png
+     reports\13C-after-crawler.png
+     reports\13C-after-echo.png
+     +7 more
+  ⎿  (timeout 4m 40s)
+
+  Read 3 files (ctrl+o to expand)
+
+● In-game the Echo now reads as wet skin with a cold rim. The Crawler looks
+  wrong (an arch shape), so I'm checking it in bind pose to see whether the Walk
+  clip is distorting it.
+
+● Bash(cat > scripts/_bind.mjs <<'EOF'
+      import { preview } from 'vite';…)
+  ⎿  bind-side {"yaw":1.57,"vis":0}
+     walk-side {"yaw":1.57,"vis":0}
+     walk-front {"yaw":0,"vis":0}
+  ⎿  Created scripts\_bind.mjs +35
+       1 +import { preview } from 'vite';                                
+       2 +import { chromium } from 'playwright';                         
+       3 +import { resolve } from 'node:path';                           
+       4 +const root = resolve(import.meta.dirname, '..');               
+       5 +const server = await preview({ root, preview: { port: 4191, str
+         +ictPort: false, open: false }, logLevel: 'warn' });            
+       6 +const browser = await chromium.launch({ args: ['--use-angle=d3d
+         +11', '--enable-gpu', '--ignore-gpu-blocklist'] });             
+       7 +const page = await browser.newPage({ viewport: { width: 1280, h
+         +eight: 720 } });                                               
+       8 +await page.goto(server.resolvedUrls.local[0] + '?smoke');      
+       9 +await page.waitForFunction(() => window.__game?.state === 'play
+         +ing');                                                         
+      10 +await page.waitForTimeout(1500);                               
+      11 +for (const [name, bind, side] of [['bind-side', true, 1.57], ['
+         +walk-side', false, 1.57], ['walk-front', false, 0]]) {         
+      12 +  await page.evaluate(({ bind, side }) => {                    
+      13 +    const g = window.__game;                                   
+      14 +    g.dialogue.clear();                                        
+      15 +    for (const e of g.enemies.list) e.dispose();               
+      16 +    g.enemies.list = [];                                       
+      17 +    const p = g.player;                                        
+      18 +    p.currPos.set(Math.sin(-20 * 0.045) * 2.6, 1.0, -20); p.pre
+         +vPos.copy(p.currPos); p.body.setTranslation(p.currPos, true);  
+      19 +    p.yaw = 0; p.pitch = -0.3; p.updateCamera(1, 0);           
+      20 +    const fwd = g.camera.getWorldDirection(p.position.clone()).
+         +setY(0).normalize();                                           
+      21 +    const pos = p.position.clone().addScaledVector(fwd, 2.8).se
+         +tY(0);                                                         
+      22 +    const e = g.enemies.spawn('crawler', { position: pos, yaw: 
+         +Math.atan2(-fwd.x, -fwd.z) + side, patrolRadius: 0.01 });      
+      23 +    e.cfg.sight = 0; e.cfg.hearSprint = 0; e.cfg.patrolSpeed = 
+         +0; e.setState('patrol');                                       
+      24 +    window.__c = e; window.__bind = bind;                      
+      25 +    const L = g.scene.children.find((o) => o.isHemisphereLight)
+         +?.constructor;                                                 
+      26 +    if (L && !window.__h) { window.__h = new L(0xffffff, 0x4040
+         +40, 3); g.scene.add(window.__h); }                             
+      27 +  }, { bind, side });                                          
+      28 +  await page.waitForTimeout(1500);                             
+      29 +  if (bind) await page.evaluate(() => { const e = window.__c; e
+         +.mixer.stopAllAction(); e.mixer = null; e.model.traverse((o) =>
+         + o.isSkinnedMesh && o.skeleton.pose()); });                    
+      30 +  await page.waitForTimeout(300);                              
+      31 +  await page.screenshot({ path: `C:/Users/Aryan/AppData/Local/T
+         +emp/claude/s/587935105625/scratchpad/crawler-${name}.png` });  
+      32 +  console.log(name, await page.evaluate(() => { const e = windo
+         +w.__c; const b = new (e.object.position.constructor)(); return 
+         +JSON.stringify({ yaw: e.yaw, vis: e.visual.rotation.y }); })); 
+      33 +}                                                              
+      34 +await browser.close();                                         
+      35 +await new Promise((r) => server.httpServer.close(r));          
+  ⎿  (timeout 2m 50s)
+
+  Read 2 files (ctrl+o to expand)
+
+● Bind pose looks right (a long, low four-legged creature), but the Walk clip
+  crumples it. I'm checking the clip's tracks.
+
+● Bash(cat > scripts/_clip.mjs <<'EOF'
+      import { NodeIO } from '@gltf-transform/core';…)
+  ⎿  Walk tripo::Root translation keys 78 first 0,0.013,0 node 0,0.013,0
+     Walk tripo::0_Left_Limb_0 rotation keys 78 first 23362,-2645,2568,2267
+     8 node 0.71,-0.08,0.08,0.69
+     … +18 lines (ctrl+o to expand)
+  ⎿  Created scripts\_clip.mjs +11
+       1 +import { NodeIO } from '@gltf-transform/core';                 
+       2 +import { ALL_EXTENSIONS } from '@gltf-transform/extensions';   
+       3 +import { MeshoptDecoder } from 'meshoptimizer';                
+       4 +await MeshoptDecoder.ready;                                    
+       5 +const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).regi
+         +sterDependencies({ 'meshopt.decoder': MeshoptDecoder });       
+       6 +const doc = await io.read(process.argv[2]);                    
+       7 +for (const a of doc.getRoot().listAnimations()) for (const c of
+         + a.listChannels()) {                                           
+       8 +  const s = c.getSampler(); const o = s.getOutput().getArray();
+         + const n = c.getTargetNode();                                  
+       9 +  const k = c.getTargetPath() === 'rotation' ? 4 : 3;          
+      10 +  console.log(a.getName(), n.getName(), c.getTargetPath(), 'key
+         +s', s.getInput().getCount(), 'first', [...o.slice(0, k)].map(v=
+         +>+v.toFixed(3)).join(','), 'node', c.getTargetPath()==='transla
+         +tion'? n.getTranslation().map(v=>+v.toFixed(3)).join(','): c.ge
+         +tTargetPath()==='rotation'? n.getRotation().map(v=>+v.toFixed(2
+         +)).join(','): n.getScale().join(','));                         
+      11 +}                                                              
+
+● The Walk clip retargets badly onto this skeleton, so I'm keeping the mesh and
+  driving the Crawler's legs procedurally at your idle 0.15× and run 1.8× speed
+  ratios. · summary
+
+● Bash(python - <<'EOF'
+      p='src/enemies/variants.js'…)
+  ⎿  ✓ built in 1.71s
+     walk-front {"yaw":0,"vis":0}
+  ⎿  Updated src\enemies\variants.js +56 -5
+       85      if (state === 'detect') events.emit('crawler_screech', { p
+           osition: this.feet.clone(), enemy: this });
+       86    }
+       87 
+       88 -  /** Walk stands in for every clip: idle 0.15x, run 1.8x, slo
+          -wed for the lunge and the flinch. */                          
+       89 -  clipSpeed(key, state, entry) {                              
+       90 -    if (key !== 'walk') return super.clipSpeed(key, state, ent
+          -ry);                                                          
+       91 -    return { idle: 0.15, detect: 0.3, chase: 1.8, attack: 0.5,
+          - stunned: 0.15, dissolve: 0.1, emerge: 1.4 }[state] ?? 1;     
+       88 +  /**                                                         
+       89 +   * Tripo's quadruped Walk is a bad retarget (its spine keys 
+          +fold the body in half), so the gait is                        
+       90 +   * procedural on the limb bones: a diagonal walk cycle whose
+          + rate is the "Walk" clip's role per                           
+       91 +   * state (idle 0.15x, run 1.8x, slowed for the lunge and the
+          + flinch).                                                     
+       92 +   */                                                         
+       93 +  setupModel(gltf) {                                          
+       94 +    super.setupModel(gltf);                                   
+       95 +    this.mixer.stopAllAction();                               
+       96 +    this.clips = {};                                          
+       97 +    this.currentKey = null;                                   
+       98 +    this.rig.updateMatrixWorld(true);                         
+       99 +    const q = this.rig.getWorldQuaternion(new THREE.Quaternion
+          +());                                                          
+      100 +    const side = new THREE.Vector3(1, 0, 0).applyQuaternion(q)
+          +;                                                             
+      101 +    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+      102 +    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q); 
+      103 +    const centre = this.rig.getWorldPosition(new THREE.Vector3
+          +());                                                          
+      104 +    const local = (bone, axis) => axis.clone().applyQuaternion
+          +(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert
+          +()).normalize();                                              
+      105 +    const joint = (bone) => ({ bone, rest: bone.quaternion.clo
+          +ne(), side: local(bone, side), fwd: local(bone, fwd), up: loca
+          +l(bone, up) });                                               
+      106 +    this.legs = [];                                           
+      107 +    this.spine = [];                                          
+      108 +    this.model.traverse((o) => {                              
+      109 +      if (!o.isBone) return;                                  
+      110 +      if (/Spine_\d$/.test(o.name)) this.spine.push(joint(o));
+      111 +      const m = o.name.match(/(\d)_(Left|Right)_Limb_0$/);    
+      112 +      if (!m) return;                                         
+      113 +      const knee = o.children.find((c) => c.isBone);          
+      114 +      const at = o.getWorldPosition(new THREE.Vector3()).sub(c
+          +entre);                                                       
+      115 +      const front = at.dot(fwd) > 0;                          
+      116 +      const left = at.dot(side) > 0;                          
+      117 +      this.legs.push({ hip: joint(o), knee: knee ? joint(knee)
+          + : null, diag: front !== left ? 1 : 0, out: left ? 1 : -1 }); 
+      118 +    });                                                       
+      119 +    this.gait = 0;                                            
+      120    }
+     … +31 lines (ctrl+o to expand)
+  ⎿  (timeout 3m 20s)
+
+  Read 2 files (ctrl+o to expand)
+
+● The Crawler now walks as a proper quadruped, head first. Next I'm reshooting
+  all creatures to check the Listener, Brute and Sleeper.
+
+● Bash(timeout 200 node scripts/creature-look.mjs 2>&1 | grep -i -E
+      "error|listener|brute")
+  ⎿  [creature-look] brute {"model":true,"clip":"idle","eyes":2,"core":true
+     ,"clips":["idle","walk","run","attack","hit"],"tris":327863,"calls":82
+     }
+     … +3 lines (ctrl+o to expand)
+  ⎿  10 files changed (binary, mode only, too large, or hidden by a rule or
+     hook)
+     reports\13C-after-brute.png
+     reports\13C-after-crawler.png
+     reports\13C-after-echo.png
+     +7 more
+  ⎿  (timeout 3m 40s)
+
+  Read 3 files (ctrl+o to expand)
+● The Sleeper looks right, but the fine normal grain turns the Brute's and
+  Listener's wet highlights into white speckles. I'm reducing that grain and
+  keeping the rim on the smoother normal. · summary
+
+● Bash(python - <<'EOF'
+      p='src/enemies/Echo.js'…)
+  ⎿  29:const BODY_SCALE = 1.6; // the procedural Listener body is 2.5 m; t
+     he boss is 4 m
+  ⎿  Updated src\enemies\Echo.js +5 -4
+      806          float wet = n3(vObj * 9.0);
+      807          diffuseColor.rgb = mix(diffuseColor.rgb * (0.75 + 0.5
+           * wet), vec3(dot(diffuseColor.rgb, vec3(0.33))) * 1.25, uDust
+           * 0.75);`)
+      808        .replace('#include <roughnessmap_fragment>', /* glsl */
+           `#include <roughnessmap_fragment>
+      809 -        roughnessFactor = clamp(roughnessFactor * mix(0.6 + 0.
+          -7 * wet, 1.3, uDust), 0.22, 1.0);`)                           
+      809 +        roughnessFactor = clamp(roughnessFactor * mix(0.7 + 0.
+          +6 * wet, 1.3, uDust), 0.38, 1.0);`)                           
+      810        .replace('#include <normal_fragment_maps>', /* glsl */ `
+           #include <normal_fragment_maps>
+      811 +        vec3 nSmooth = normal;                                
+      812          {
+      812 -          vec3 q = vObj * 38.0;                               
+      813 +          vec3 q = vObj * 22.0;                               
+      814            vec3 g = vec3(n3(q) - 0.5, n3(q + 17.3) - 0.5, n3(q
+           + 31.7) - 0.5);
+      814 -          normal = normalize(normal + g * 0.28 * (1.0 - uDust 
+          -* 0.5));                                                      
+      815 +          normal = normalize(normal + g * 0.1 * (1.0 - uDust *
+          + 0.5));                                                       
+      816          }`)
+      817        .replace('#include <emissivemap_fragment>', /* glsl */ `
+           #include <emissivemap_fragment>
+      818          {
+      818 -          float frE = pow(1.0 - saturate(dot(normal, normalize
+          -(vViewPosition))), 4.0);                                      
+      819 +          float frE = pow(1.0 - saturate(dot(nSmooth, normaliz
+          +e(vViewPosition))), 4.0);                                     
+      820            totalEmissiveRadiance += uRimColor * frE * (1.0 - uD
+           ust * 0.7);
+      821            float v1 = 1.0 - abs(n3(vObj * 5.0 + 3.1) * 2.0 - 1.
+           0);
+      822            float v2 = 1.0 - abs(n3(vObj * 11.0 + 7.7) * 2.0 - 1
+           .0);
+
+● Now mounting the boss's weak-point crystals on the Listener's chest core (on
+  the spine bone, so they follow the animation):
+
+● Bash(python - <<'EOF'
+      p='src/enemies/Boss.js'…)
+  ⎿  173:      pivot.rotation.set(z > 0 ? 0.5 : -0.5, ry, 0);
+     179:      this.crystals.push({ i, hp: CRYSTAL_HP, pivot, hb, flash: 0,
+      spin: i * 1.3, color: new THREE.Color(), back: z < 0 });
+  ⎿  Updated src\enemies\Boss.js +27 -7
+      152    async #buildCrystals() {
+      153      await this.ready;
+      154      if (this.dead) return;
+      155 -    const geo = new THREE.OctahedronGeometry(0.16, 0).scale(0.
+          -8, 1.5, 0.8); // 13G: smaller, sits on the thin body          
+      156 -    const hitGeo = new THREE.SphereGeometry(0.3, 8, 6);       
+      155 +    // 13C: on listener.glb the crystals sit round its chest c
+          +ore, on a mount that follows the spine bone                   
+      156 +    const onCore = !this.crystalParent && !!this.coreMount;   
+      157 +    const k = onCore ? 1.35 : 1;                              
+      158 +    const geo = new THREE.OctahedronGeometry(0.16 * k, 0).scal
+          +e(0.8, 1.5, 0.8); // 13G: smaller, sits on the thin body      
+      159 +    const hitGeo = new THREE.SphereGeometry(0.3 * k, 8, 6);   
+      160      const hitMat = new THREE.MeshBasicMaterial({ visible: fals
+           e });
+      158 -    // GLB body: no torso bone we can trust → mount on the rig
+          - at chest height                                              
+      159 -    const glb = !this.crystalParent;                          
+      160 -    const parent = this.crystalParent ?? this.rig;            
+      161 -    this.crystalMesh = new THREE.InstancedMesh(geo, new THREE.
+          -MeshBasicMaterial({ color: 0xffffff, fog: false }), MOUNTS.len
+          -gth);                                                         
+      161 +    // no core mount (GLB without a spine): mount on the rig a
+          +t chest height                                                
+      162 +    const glb = !this.crystalParent && !onCore;               
+      163 +    const parent = this.crystalParent ?? this.coreMount ?? thi
+          +s.rig;                                                        
+      164 +    const mounts = onCore ? this.#coreMounts() : MOUNTS;      
+      165 +    this.crystalMesh = new THREE.InstancedMesh(geo, new THREE.
+          +MeshBasicMaterial({ color: 0xffffff, fog: false }), mounts.len
+          +gth);                                                         
+      166      this.crystalMesh.frustumCulled = false;
+      167      this.crystalMesh.instanceMatrix.setUsage(THREE.DynamicDraw
+           Usage);
+      168      parent.add(this.crystalMesh);
+      165 -    for (const [i, [x, y, z, ry]] of MOUNTS.entries()) {      
+      169 +    for (const [i, [x, y, z, ry]] of mounts.entries()) {      
+      170        const pivot = new THREE.Object3D();
+      171        if (glb) pivot.position.set(x * BODY_SCALE, 1.0 * BODY_S
+           CALE + y * BODY_SCALE, z * BODY_SCALE);
+      172        else pivot.position.set(x, y, z);
+     ...
+      182      }
+      183    }
+      184 
+      185 +  /**                                                         
+      186 +   * Crystal mounts round the GLB chest core, in the core moun
+          +t's frame (rig-aligned, before the                            
+      187 +   * MODEL_YAW turn): two flanking the core on the chest, one 
+          +between the shoulder blades.                                  
+      188 +   */                                                         
+      189 +  #coreMounts() {                                             
+      190 +    const yaw = -this.constructor.MODEL_YAW;                  
+      191 +    const f = new THREE.Vector3(0, 0, 1).applyAxisAngle(THREE.
+          +Object3D.DEFAULT_UP, yaw);                                    
+      192 +    const sd = new THREE.Vector3().crossVectors(THREE.Object3D
+          +.DEFAULT_UP, f);                                              
+      193 +    const cp = this.corePoint;                                
+     … +10 lines (ctrl+o to expand)
+
+● Bash(python - <<'EOF'
+      p='src/enemies/Boss.js'…)
+  ⎿  Updated src\enemies\Boss.js +4 -4
+      166      this.crystalMesh.frustumCulled = false;
+      167      this.crystalMesh.instanceMatrix.setUsage(THREE.DynamicDraw
+           Usage);
+      168      parent.add(this.crystalMesh);
+      169 -    for (const [i, [x, y, z, ry]] of mounts.entries()) {      
+      169 +    for (const [i, [x, y, z, ry, isBack = z < 0]] of mounts.en
+          +tries()) {                                                    
+      170        const pivot = new THREE.Object3D();
+      171        if (glb) pivot.position.set(x * BODY_SCALE, 1.0 * BODY_S
+           CALE + y * BODY_SCALE, z * BODY_SCALE);
+      172        else pivot.position.set(x, y, z);
+      173 -      pivot.rotation.set(z > 0 ? 0.5 : -0.5, ry, 0);          
+      173 +      pivot.rotation.set(isBack ? -0.5 : 0.5, ry, 0);         
+      174        const hb = new THREE.Mesh(hitGeo, hitMat);
+      175        hb.userData.enemy = this;
+      176        hb.userData.part = i;
+      177        pivot.add(hb);
+      178        parent.add(pivot);
+      179 -      this.crystals.push({ i, hp: CRYSTAL_HP, pivot, hb, flash
+          -: 0, spin: i * 1.3, color: new THREE.Color(), back: z < 0 }); 
+      179 +      this.crystals.push({ i, hp: CRYSTAL_HP, pivot, hb, flash
+          +: 0, spin: i * 1.3, color: new THREE.Color(), back: isBack });
+      180        this.hitboxes.push(hb);
+      181        this.crystalMesh.setColorAt(i, new THREE.Color(1.2, 3.2,
+            5.5));
+      182      }
+     ...
+      195      const at = (side, up, fwd) => sd.clone().multiplyScalar(si
+           de).addScaledVector(f, fwd).setY(up);
+      196      const front = [at(-0.3, 0.18, 0.02), at(0.3, -0.12, 0.02)]
+           ;
+      197      const back = at(0, 0.3, -depth - 0.04);
+      198 -    return [...front, back].map((p, i) => [p.x, p.y, p.z, (i =
+          -== 2 ? Math.PI : 0) + yaw]).map(([x, y, z, ry], i) => [x, y, i
+          - === 2 ? -Math.abs(z) || z : z, ry]);                         
+      198 +    return [...front, back].map((p, i) => [p.x, p.y, p.z, (i =
+          +== 2 ? Math.PI : 0) + yaw, i === 2]);                         
+      199    }
+      200 
+      201    // --- hearing + damage ------------------------------------
+           ----------------------------
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● Boss crystals are done; test:reactor will check that they're shootable. Moving
+  on to Part 1, the tunnel:
+
+  Searched for 2 patterns, read 2 files, ran 1 shell command (ctrl+o to expand)
+
+● Restyling the white canister as an energy cell (metal end caps, glass sleeve,
+  glowing core, glow ring on the ground):
+
+● Bash(python - <<'EOF'
+      p='src/systems/Pickups.js'…)
+  ⎿  ok
+  ⎿  Updated src\systems\Pickups.js +52 -18
+      22      this.time = 0;
+      23      this.kinds = {};
+      24      for (const [type, parts] of Object.entries({ health: buildH
+          ealth(), ammo: buildAmmo() })) {
+      25 -      this.kinds[type] = parts.map(({ geometry, material }) => 
+         -{                                                              
+      25 +      this.kinds[type] = parts.map(({ geometry, material, groun
+         +d = false }) => {                                              
+      26          const im = new THREE.InstancedMesh(geometry, material,
+          CAP);
+      27 +        im.userData.ground = ground; // glow ring: stays on the
+         + floor, no spin                                                
+      28          im.count = 0;
+      29          im.visible = false;
+      30          im.frustumCulled = false;
+     ...
+      60      for (const [type, meshes] of Object.entries(this.kinds)) {
+      61        const items = this.list.filter((p) => p.type === type);
+      62        for (const im of meshes) {
+      63 +        const ground = im.userData.ground;                     
+      64          items.forEach((p, i) => {
+      63 -          _q.setFromAxisAngle(_up, p.obj.rotation.y);          
+      65 +          _q.setFromAxisAngle(_up, ground ? 0 : p.obj.rotation.
+         +y);                                                            
+      66            _s.setScalar(p.obj.visible ? 1 : 0);
+      65 -          im.setMatrixAt(i, _m.compose(p.obj.position, _q, _s))
+         -;                                                              
+      67 +          if (ground) _s.multiplyScalar(0.92 + Math.sin(this.ti
+         +me * 2.2 + p.phase) * 0.08); // breathes with the bob          
+      68 +          _v.copy(p.obj.position);                             
+      69 +          if (ground) _v.y = p.base + 0.03;                    
+      70 +          im.setMatrixAt(i, _m.compose(_v, _q, _s));           
+      71          });
+      72          im.count = items.length;
+      73          im.visible = items.some((p) => p.obj.visible);
+     ...
+      88          }
+      89          continue;
+      90        }
+      86 -      p.obj.rotation.y = this.time * 1.4 + p.phase;            
+      87 -      p.obj.position.y = p.base + 0.35 + Math.sin(this.time * 2
+         -.2 + p.phase) * 0.06;                                          
+      91 +      p.obj.rotation.y = this.time * 0.9 + p.phase; // slow spi
+         +n                                                              
+      92 +      p.obj.position.y = p.base + 0.38 + Math.sin(this.time * 2
+         +.2 + p.phase) * 0.05;                                          
+      93        if (!live) continue;
+      94        _v.copy(p.obj.position).setY(pp.y + 0.35);
+      95        if (_v.distanceTo(pp) > 1.25 || Math.abs(p.base - pp.y) >
+           1.6) continue;
+     ...
+      121    }
+      122  }
+      123 
+      119 -/** White canister with a glowing cross band (no red: it reads
+          - as a medkit by shape). */                                    
+     … +69 lines (ctrl+o to expand)
+
+● Next, the blast door. First a quick look at how box() handles UVs and
+  materials:
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● Writing the blast door, wood supports, puddles and the open sequence:
+
+● Bash(cat >
+      /c/Users/Aryan/AppData/Local/Temp/claude/s/587935105625/scratchpad/door.py
+      <<'PYEOF'
+      p='src/scenes/TunnelScene.js'…)
+  ⎿  140:      hazard: new THREE.MeshStandardMaterial({ color: 0x8a6a10, ro
+     ughness: 0.8, metalness: 0.2 }),
+     308:    const { concrete, metal, steel, dark, cyan, hazard } = this.ma
+     … +11 lines (ctrl+o to expand)
+  ⎿  Updated src\scenes\TunnelScene.js +255 -37
+       7  import { mergeStatic } from './forest/props.js';
+       8  import { rng, paperTexture, debrisGeometry } from './facility/d
+          ressing.js';
+       9  import { buildCannonModel } from '../player/cannonModel.js';
+      10 +import { smokeTex } from '../enemies/Echo.js';                 
+      11 
+      12  // --- layout (metres): the lift cage at +z, the tunnel runs to
+           -z, the armory opens to the left ---
+      13  const W = 1.85; // half width (collider inner face)
+     ...
+      108 
+      109    async load() {
+      110      const l = this.game.loader;
+      110 -    const [rock, concrete, metal] = await Promise.all([       
+      111 +    const [rock, concrete, metal, rust] = await Promise.all([ 
+      112        l.pbrMaterial('tunnel_rock', { color: 0x5a544c, roughnes
+           s: 0.95 }),
+      113        l.pbrMaterial('facility_wall', { color: 0x4a4d50, roughn
+           ess: 0.9 }),
+      114        l.pbrMaterial('facility_floor', { color: 0x2a2b2c, rough
+           ness: 0.7, metalness: 0.2 }),
+      115 +      l.pbrMaterial('metal_rust', { color: 0x7a706a, roughness
+          +: 0.75, metalness: 0.7 }),                                    
+      116        Echo.preload(l),
+      117      ]);
+      118 +    rust.userData.tileM = 1.4;                                
+      119 +    const rustDark = rust.clone();                            
+      120 +    rustDark.color.setHex(0x4a4440);                          
+      121      rock.color.setRGB(0.5, 0.5, 0.52); // cooler, less orange 
+           under the warm lamps
+      122      const floor = rock.clone();
+      123      floor.color.setRGB(0.36, 0.33, 0.3);
+     ...
+      125      concrete.color.multiplyScalar(0.7);
+      126      metal.userData.tileM = 1.6;
+      127      this.mats = {
+      123 -      rock, floor, concrete, metal,                           
+      124 -      wood: new THREE.MeshStandardMaterial({ color: 0x3a2a1c, 
+          -roughness: 0.9 }),                                            
+      128 +      rock, floor, concrete, metal, rust, rustDark,           
+      129 +      // 13C: grained, stained timber (two grain directions: p
+          +osts run along v, cap beams along u)                          
+      130 +      wood: woodMaterial(false, 0x8a6a4c),                    
+      131 +      woodBeam: woodMaterial(true, 0x7a5c40),                 
+      132        steel: new THREE.MeshStandardMaterial({ color: 0x3d4146,
+            roughness: 0.45, metalness: 0.85 }),
+      133        rail: new THREE.MeshStandardMaterial({ color: 0x4a4038,
+           roughness: 0.5, metalness: 0.8 }),
+      134        dark: new THREE.MeshStandardMaterial({ color: 0x141619,
+           roughness: 0.5, metalness: 0.7 }),
+      128 -      water: new THREE.MeshStandardMaterial({ color: 0x23272c,
+          - roughness: 0.08, metalness: 0.0, transparent: true, opacity: 
+          -0.82, polygonOffset: true, polygonOffsetFactor: -2 }),        
+      135 +      // 13C: wet patches, not holes: soft ragged edge, mostly
+          + see-through, sharp lamp reflections                          
+      136 +      water: new THREE.MeshStandardMaterial({ color: 0x2a3036,
+          + roughness: 0.04, metalness: 0.35, transparent: true, opacity:
+          + 0.6, alphaMap: puddleAlpha(), depthWrite: false, polygonOffse
+          +t: true, polygonOffsetFactor: -2 }),                          
+      137        bulb: new THREE.MeshBasicMaterial({ color: new THREE.Col
+           or(3.2, 2.1, 1.1) }),
+     … +340 lines (ctrl+o to expand)
+
+● Bash(sed -n 40,53p src/scenes/BaseScene.js; python - <<'EOF'
+      p='src/scenes/TunnelScene.js'…)
+  ⎿    box(size, pos, material, { collider = true, cast = true, receive = t
+     rue, rotY = 0, parent = this.root } = {}) {
+         const geo = new THREE.BoxGeometry(...size);
+     … +15 lines (ctrl+o to expand)
+  ⎿  Updated src\scenes\TunnelScene.js +3 -3
+      252 
+      253    /** Two rails on wooden sleepers, the whole length; a tipped
+           -over mine cart. */
+      254    #rails() {
+      255 -    const { rail, wood, dark } = this.mats;                   
+      255 +    const { rail, woodBeam, dark } = this.mats;               
+      256      const len = 0.4 - Z1 - 1;
+      257      for (const x of [-0.55, 0.55]) this.#b([0.07, 0.09, len],
+           [x, 0.07, 0.4 - len / 2], rail, { collider: false });
+      258 -    for (let z = 0.2; z > Z1 + 1.2; z -= 0.8) this.#b([1.6, 0.
+          -06, 0.2], [0, 0.03, z], wood, { collider: false });           
+      258 +    for (let z = 0.2; z > Z1 + 1.2; z -= 0.8) this.#b([1.6, 0.
+          +06, 0.2], [0, 0.03, z], woodBeam, { collider: false });       
+      259      // mine cart, nose-down on its side
+      260      const cart = new THREE.Group();
+      261      const b = (s, p, m) => {
+     ...
+      757      tex.rotation = Math.PI / 2;
+      758    }
+      759    const m = new THREE.MeshStandardMaterial({ map: tex, color:
+           tint, roughness: 0.88 });
+      760 -  m.userData.tileM = 1.6;                                     
+      760 +  m.userData.tileM = horizontal ? 1.6 : 2.6;                  
+      761    return m;
+      762  }
+      763 
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● Bash(cp reports/13G-after-door.png reports/13C-before-door.png; cp
+      reports/13G-after-arrive.png reports/13C-before-arrive.png; sed -n 30,35p
+      scripts/look.mjs; ONLY=d…)
+  ⎿  const TUNNEL = [
+       ['arrive', [0, 1.8], [0, 1.4, -20], null],
+       ['armory', [-2.4, -23], [-7.4, 1.0, -23], null],
+     … +5 lines (ctrl+o to expand)
+  ⎿  4 files changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\13C-after-arrive.png
+     reports\13C-after-door.png
+     reports\13C-before-arrive.png
+     +1 more
+  ⎿  (timeout 3m 40s)
+
+  Read 1 file (ctrl+o to expand)
+
+● The blast door now reads as heavy industrial steel, the energy cell glows with
+  its ground ring, and the floor circle is gone. Checking the support beams in
+  the arrival view:
+
+  Read 1 file (ctrl+o to expand)
+
+● The front faces of the beams sit in shadow because the lamps hang behind them.
+  I'm adding a faint bounce term so the grain still shows:
+
+● Bash(python - <<'EOF'
+      p='src/scenes/TunnelScene.js'…)
+  ⎿  ✓ built in 1.96s
+     [look] arrive draws 58  tris 24.2k  fps 55.8
+     [look] door   draws 48  tris 22.0k  fps 21.7
+  ⎿  Updated src\scenes\TunnelScene.js +4 -3
+      127      this.mats = {
+      128        rock, floor, concrete, metal, rust, rustDark,
+      129        // 13C: grained, stained timber (two grain directions: p
+           osts run along v, cap beams along u)
+      130 -      wood: woodMaterial(false, 0x8a6a4c),                    
+      131 -      woodBeam: woodMaterial(true, 0x7a5c40),                 
+      130 +      wood: woodMaterial(false, 0xa8866a),                    
+      131 +      woodBeam: woodMaterial(true, 0x9a7656),                 
+      132        steel: new THREE.MeshStandardMaterial({ color: 0x3d4146,
+            roughness: 0.45, metalness: 0.85 }),
+      133        rail: new THREE.MeshStandardMaterial({ color: 0x4a4038,
+           roughness: 0.5, metalness: 0.8 }),
+      134        dark: new THREE.MeshStandardMaterial({ color: 0x141619,
+           roughness: 0.5, metalness: 0.7 }),
+     ...
+      756      tex.center.set(0.5, 0.5);
+      757      tex.rotation = Math.PI / 2;
+      758    }
+      759 -  const m = new THREE.MeshStandardMaterial({ map: tex, color: 
+          -tint, roughness: 0.88 });                                     
+      759 +  // faint bounce light so the grain still reads on faces turn
+          +ed away from the lamps                                        
+      760 +  const m = new THREE.MeshStandardMaterial({ map: tex, color: 
+          +tint, roughness: 0.88, emissive: 0x3a2818, emissiveMap: tex, e
+          +missiveIntensity: 0.55 });                                    
+      761    m.userData.tileM = horizontal ? 1.6 : 2.6;
+      762    return m;
+      763  }
+  ⎿  … +2 files changed
+     reports\13C-after-arrive.png
+     reports\13C-after-door.png
+  ⎿  (timeout 3m 40s)
+
+  Read 1 file (ctrl+o to expand)
+
+● Timber now reads as wood. Next, a mid-opening door shot added to the tunnel
+  test, then the facility start area.
+
+● Bash(python - <<'EOF'
+      p='scripts/tunnel.mjs'…)
+  ⎿  18:const shot = (name) => resolve(root, `reports/${name}.png`);
+     4://   forest:   start, car, sign, crate, mid-path, tower, cabin, radi
+     o (hood close-up), relay, deep (off-road)
+     … +5 lines (ctrl+o to expand)
+  ⎿  Updated scripts\tunnel.mjs +2
+      82    await aimAt(...nav.panel);
+      83    await page.screenshot({ path: shot('09-door') });
+      84    await use('Open the reactor door', nav.panel);
+      85 +  await page.waitForTimeout(1700);                             
+      86 +  await page.screenshot({ path: shot('13C-after-door-open') });
+         + // slab mid-lift: dust, seam, reactor light                   
+      87    await until(() => window.__game.scenes.currentKey === 'reacto
+          r' && !window.__game.transitioning, 'reactor scene', 20_000);
+      88 
+      89    const s = await state();
+
+  Searched for 1 pattern, ran 2 shell commands (ctrl+o to expand)
+
+● Bash(python - <<'EOF'
+      p='scripts/look.mjs'…)
+  ⎿  [look] start  draws 76  tris 68.9k  fps 17.6
+     [look] stairfoot draws 76  tris 68.9k  fps 14.1
+  ⎿  Updated scripts\look.mjs +2
+      34    ['door', [0, -55], [0, 1.4, -63], null],
+      35  ];
+      36  const ONLY = process.env.ONLY; const VIEWS0 = sceneName === 're
+          actor' ? REACTOR : sceneName === 'tunnel' ? TUNNEL : sceneName
+          === 'facility' ? [
+      37 +  ['start', [0, 7], [0, 1.0, -4], null],                       
+      38 +  ['stairfoot', [0, 1.2], [0, 1.3, -12], null],                
+      39    ['corridor', [0, -1.0], [0, 1.4, -20], null],
+      40    ['generator', [-3.2, -9.6], [-7.5, 0.9, -15.5], null],
+      41    ['junction', [0, -10.4], [-3, 1.2, -13.5], LIT],
+  ⎿  … +2 files changed
+     reports\13C-before-start.png
+     reports\13C-before-stairfoot.png
+  ⎿  (timeout 3m 40s)
+
+  Read 2 files (ctrl+o to expand)
+
+● The stairwell is nearly pitch-black, so I'm adding a caged work light over the
+  stairs and raising the ambient fill from 0.6 to 0.8. · summary
+
+● Bash(python - <<'EOF'
+      p='src/scenes/FacilityScene.js'…)  ⎿  128:      dark: new THREE.MeshStandardMaterial({ color: 0x1a1c1f, roug
+     hness: 0.55, metalness: 0.7 }),
+     ✓ built in 1.71s
+     … +2 lines (ctrl+o to expand)
+  ⎿  Updated src\scenes\FacilityScene.js +14 -1
+      78      this.spawn = { position: new THREE.Vector3(0, STAIR.top, 7)
+          , yaw: 0 };
+      79      this.env = {
+      80        fogColor: 0x040508, fogDensity: 0.075, moonIntensity: 0,
+          sky: false,
+      81 -      hemiIntensity: 0.6, hemiSky: 0x3c4a62, hemiGround: 0x0d0a
+         -0a, exposure: 1.15,                                            
+      81 +      hemiIntensity: 0.8, hemiSky: 0x3c4a62, // 13C: 0.6 -> 0.8
+         +, the start read almost black on Medium hemiGround: 0x0d0a0a, e
+         +xposure: 1.15,                                                 
+      82      };
+      83      this.surface = 'concrete';
+      84      this.ambience = 'facility_hum';
+     ...
+      668      this.genFill.decay = 1.4;
+      669      this.anteLight = mk(0, H - 0.3, (ANTE + CORRIDOR_END) / 2,
+            0xff3a22, 1.8, 7);
+      670      this.anteLight.decay = 1.5;
+      671 +    // 13C: a caged work light over the stairs on its own batt
+          +ery, so the first room reads without                          
+      672 +    // the flashlight (cold and dim; it spills down into the s
+          +tart of the corridor)                                         
+      673 +    const sz = (STAIR.zTop + STAIR.zBottom) / 2 + 0.6;        
+      674 +    this.stairLight = mk(0, STAIR.ceil - 0.45, sz, 0xa8bcdc, 7
+          +, 13);                                                        
+      675 +    this.stairLight.decay = 1.2;                              
+      676 +    this.#b([0.9, 0.1, 0.26], [0, STAIR.ceil - 0.06, sz], this
+          +.mats.dark, { collider: false });                             
+      677 +    const tube = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.
+          +04, 0.06), new THREE.MeshBasicMaterial({ color: new THREE.Colo
+          +r(1.8, 2.1, 2.6) }));                                         
+      678 +    tube.position.set(0, STAIR.ceil - 0.14, sz);              
+      679 +    this.root.add(tube);                                      
+      680 +    this.stairTube = tube;                                    
+      681 +    for (const x of [-0.3, 0, 0.3]) this.#b([0.015, 0.08, 0.1]
+          +, [x, STAIR.ceil - 0.15, sz], this.mats.dark, { collider: fals
+          +e }); // cage                                                 
+      682      this.corridorDust.setLights([this.lights[0].position, this
+           .lights[1].position, this.anteLight.position], 3.4);
+      683      this.labDust.setLights([this.roomLight.lab], 4);
+      684    }
+     ...
+      1092        const bat = 0.85 + 0.15 * Math.sin(t * 0.9) - (Math.sin
+            (t * 29) * Math.sin(t * 3.7) > 0.96 ? 0.5 : 0);
+      1093        this.mats.strip.emissiveIntensity = 0.45 * bat;
+      1094        this.genFill.intensity = 6 * bat;
+      1095 +      this.stairLight.intensity = 7 * bat;                   
+      1096 +      this.stairTube.material.color.setRGB(1.8 * bat, 2.1 * b
+           +at, 2.6 * bat);                                              
+      1097        this.genFill.color.setHex(0x86a8ff);
+      1098        this.anteLight.intensity = 3 * red;
+      1099        this.genLampMat.color.setRGB(2.2 * blink, 0.12, 0.08);
+  ⎿  … +2 files changed
+     reports\13C-after-stairfoot.png
+     reports\13C-after-start.png
+  ⎿  (timeout 3m 40s)
+
+  Read 2 files (ctrl+o to expand)
+
+● The change barely shows. Checking whether something caps the number of lights,
+  or whether the camera target is the problem:
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● Bash(sed -i "s/  \['start', \[0, 7\], \[0, 1.0, -4\], null\],/  ['start', [0,
+      7], [0, 2.6, -8], null],/" scripts/look.mjs && ONLY=start timeout 200 node
+      scripts/look…)
+  ⎿  [look] start  draws 76  tris 68.9k  fps 14.0
+  ⎿  Updated scripts\look.mjs +155 -155
+        1 -// npm run look -- <prefix> [forest|facility|tunnel|reactor]  
+          - (after npm run build)                                        
+        2 -// Fixed views on Medium: saves reports/<prefix>-<view>.png an
+          -d prints draw calls / triangles /                             
+        3 -// FPS per view (+ SPLIT / BREAKDOWN / TRIS env for the heavie
+          -st draw sources).                                             
+        4 -//   forest:   start, car, sign, crate, mid-path, tower, cabin
+          -, radio (hood close-up), relay, deep (off-road)               
+        5 -//   reactor:  entrance, node A with two beams, across the rin
+          -g, the core platform with Mara                                
+        6 -//   facility: corridor (emergency light), generator room, jun
+          -ction, lab (the Lost), lab seen from the door, hall           
+        7 -//   tunnel:   arrival from the lift, armory, the wall ambush 
+          -(triggered), the reactor door                                 
+        8 -//   reactor also: boss (the Listener risen, fight running)   
+        9 -import { preview } from 'vite';                               
+       10 -import { chromium } from 'playwright';                        
+       11 -import { resolve } from 'node:path';                          
+       12 -                                                              
+       13 -const root = resolve(import.meta.dirname, '..');              
+       14 -const prefix = process.argv[2] || 'look';                     
+       15 -const pathX = (z) => Math.sin(z * 0.045) * 2.6;               
+       16 -const sceneName = process.argv[3] || (prefix.includes('facilit
+          -y') ? 'facility' : prefix.includes('tunnel') ? 'tunnel' : pref
+          -ix.includes('reactor') || prefix.includes('boss') ? 'reactor' 
+          -: 'forest');                                                  
+       17 -const LIT = { stage: 'lab', power: true };                    
+       18 -const HALL = { stage: 'hall', power: true, card: true, doorOpe
+          -n: true, docs: ['doc_01', 'doc_03', 'doc_04'], lostSeen: true 
+          -};                                                            
+       19 -// [name, [x, z] | null, look-at [x, y, z], facility state (nu
+          -ll = new game), feet y]                                       
+       20 -const TWO = { stage: 'nodes', tuned: [true, true, false], enga
+          -ged: false };                                                 
+       21 -const CHOICE = { stage: 'choice', tuned: [true, true, true], f
+          -lags: { maraSpoke: true } };                                  
+       22 -const BOSS = { stage: 'boss' };                               
+       23 -const REACTOR = [                                             
+       24 -  ['boss', [3.2, 11.4], [-3, 2.2, -8], BOSS],                 
+       25 -  ['entrance', [0, 12.4], [0, 5.2, 0], TWO],                  
+       26 -  ['nodes', [-9.8, 8.4], [3, 4.6, -4], TWO],                  
+       27 -  ['ring', [11.6, -3.2], [-3, 3.5, 3], TWO],                  
+       28 -  ['heart', [0, 8.6], [0, 2.4, 0], CHOICE],                   
+       29 -];                                                            
+       30 -const TUNNEL = [                                              
+       31 -  ['arrive', [0, 1.8], [0, 1.4, -20], null],                  
+       32 -  ['armory', [-2.4, -23], [-7.4, 1.0, -23], null],            
+       33 -  ['ambush', [0, -31.5], [0, 1.2, -42], null],                
+       34 -  ['door', [0, -55], [0, 1.4, -63], null],                    
+       35 -];                                                            
+       36 -const ONLY = process.env.ONLY; const VIEWS0 = sceneName === 'r
+          -eactor' ? REACTOR : sceneName === 'tunnel' ? TUNNEL : sceneNam
+          -e === 'facility' ? [                                          
+       37 -  ['start', [0, 7], [0, 1.0, -4], null],                      
+       38 -  ['stairfoot', [0, 1.2], [0, 1.3, -12], null],               
+       39 -  ['corridor', [0, -1.0], [0, 1.4, -20], null],               
+       40 -  ['generator', [-3.2, -9.6], [-7.5, 0.9, -15.5], null],      
+     … +270 lines (ctrl+o to expand)
+  ⎿  … +1 file changed
+     reports\13C-after-start.png
+  ⎿  (timeout 3m 40s)
+
+  Read 1 file (ctrl+o to expand)
+
+● The stair light seems to have no effect even on the wall 3 m from it.
+  Debugging in the page:
+
+● Bash(cat > scripts/_dbg.mjs <<'EOF'
+      import { preview } from 'vite';…)
+  ⎿  {
+      "stair": {
+       "i": 6.99836422105158,
+     … +22 lines (ctrl+o to expand)
+  ⎿  Created scripts\_dbg.mjs +20
+       1 +import { preview } from 'vite';                                
+       2 +import { chromium } from 'playwright';                         
+       3 +import { resolve } from 'node:path';                           
+       4 +const root = resolve(import.meta.dirname, '..');               
+       5 +const server = await preview({ root, preview: { port: 4193, str
+         +ictPort: false, open: false }, logLevel: 'warn' });            
+       6 +const browser = await chromium.launch({ args: ['--use-angle=d3d
+         +11', '--enable-gpu', '--ignore-gpu-blocklist'] });             
+       7 +const page = await browser.newPage({ viewport: { width: 1280, h
+         +eight: 720 } });                                               
+       8 +await page.addInitScript(() => localStorage.setItem('tlf.qualit
+         +y', 'medium'));                                                
+       9 +await page.goto(server.resolvedUrls.local[0] + '?smoke');      
+      10 +await page.waitForFunction(() => window.__game?.state === 'play
+         +ing');                                                         
+      11 +await page.evaluate(() => window.__game.scenes.load('facility',
+         + { fade: false }));                                            
+      12 +await page.waitForFunction(() => window.__game.scenes.currentKe
+         +y === 'facility' && !window.__game.transitioning);             
+      13 +await page.waitForTimeout(1500);                               
+      14 +console.log(await page.evaluate(() => {                        
+      15 +  const g = window.__game; const s = g.scenes.current;         
+      16 +  const pls = []; g.scene.traverse((o) => o.isLight && pls.push
+         +(`${o.type} i${o.intensity?.toFixed(2)} vis${o.visible} p${o.po
+         +sition.toArray().map((v) => v.toFixed(1))} parentVis${o.parent?
+         +.visible}`));                                                  
+      17 +  return JSON.stringify({ stair: s.stairLight && { i: s.stairLi
+         +ght.intensity, d: s.stairLight.distance, decay: s.stairLight.de
+         +cay, inScene: !!s.stairLight.parent }, cam: g.camera.position.t
+         +oArray(), lights: pls }, null, 1);                             
+      18 +}));                                                           
+      19 +await browser.close();                                         
+      20 +await new Promise((r) => server.httpServer.close(r));          
+  ⎿  (timeout 2m)
+
+● The light is in the scene; it's just weak next to the flashlight (70). Raising
+  it:
+
+● Bash(sed -i "s/this.stairLight = mk(0, STAIR.ceil - 0.45, sz, 0xa8bcdc, 7,
+      13);/this.stairLight = mk(0, STAIR.ceil - 0.45, sz, 0xa8bcdc, 22, 14);/;
+      s/this.stairLight…)
+  ⎿  2
+     ✓ built in 2.10s
+     [look] start  draws 76  tris 68.9k  fps 30.2
+     [look] stairfoot draws 76  tris 68.9k  fps 16.2
+  ⎿  3 files changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\13C-after-stairfoot.png
+     reports\13C-after-start.png
+     src\scenes\FacilityScene.js
+  ⎿  (timeout 3m 40s)
+
+  Read 2 files (ctrl+o to expand)
+
+● The start area is now readable without the flashlight: concrete walls, panels
+  and the corridor show in a cold, dim light. Next: final creature shots, then
+  the test suite.
+
+● Bash(rm -f scripts/_bind.mjs scripts/_clip.mjs scripts/_dbg.mjs; timeout 200
+      node scripts/creature-look.mjs 2>&1 | grep -i -c error)
+  ⎿  0
+  ⎿  Deleted scripts\_bind.mjs -35
+       1 -import { preview } from 'vite';                                
+       2 -import { chromium } from 'playwright';                         
+       3 -import { resolve } from 'node:path';                           
+       4 -const root = resolve(import.meta.dirname, '..');               
+       5 -const server = await preview({ root, preview: { port: 4191, str
+         -ictPort: false, open: false }, logLevel: 'warn' });            
+       6 -const browser = await chromium.launch({ args: ['--use-angle=d3d
+         -11', '--enable-gpu', '--ignore-gpu-blocklist'] });             
+       7 -const page = await browser.newPage({ viewport: { width: 1280, h
+         -eight: 720 } });                                               
+       8 -await page.goto(server.resolvedUrls.local[0] + '?smoke');      
+       9 -await page.waitForFunction(() => window.__game?.state === 'play
+         -ing');                                                         
+      10 -await page.waitForTimeout(1500);                               
+      11 -for (const [name, bind, side] of [['bind-side', true, 1.57], ['
+         -walk-side', false, 1.57], ['walk-front', false, 0]]) {         
+      12 -  await page.evaluate(({ bind, side }) => {                    
+      13 -    const g = window.__game;                                   
+      14 -    g.dialogue.clear();                                        
+      15 -    for (const e of g.enemies.list) e.dispose();               
+      16 -    g.enemies.list = [];                                       
+      17 -    const p = g.player;                                        
+      18 -    p.currPos.set(Math.sin(-20 * 0.045) * 2.6, 1.0, -20); p.pre
+         -vPos.copy(p.currPos); p.body.setTranslation(p.currPos, true);  
+      19 -    p.yaw = 0; p.pitch = -0.3; p.updateCamera(1, 0);           
+      20 -    const fwd = g.camera.getWorldDirection(p.position.clone()).
+         -setY(0).normalize();                                           
+      21 -    const pos = p.position.clone().addScaledVector(fwd, 2.8).se
+         -tY(0);                                                         
+      22 -    const e = g.enemies.spawn('crawler', { position: pos, yaw: 
+         -Math.atan2(-fwd.x, -fwd.z) + side, patrolRadius: 0.01 });      
+      23 -    e.cfg.sight = 0; e.cfg.hearSprint = 0; e.cfg.patrolSpeed = 
+         -0; e.setState('patrol');                                       
+      24 -    window.__c = e; window.__bind = bind;                      
+      25 -    const L = g.scene.children.find((o) => o.isHemisphereLight)
+         -?.constructor;                                                 
+      26 -    if (L && !window.__h) { window.__h = new L(0xffffff, 0x4040
+         -40, 3); g.scene.add(window.__h); }                             
+      27 -  }, { bind, side });                                          
+      28 -  await page.waitForTimeout(1500);                             
+      29 -  if (bind) await page.evaluate(() => { const e = window.__c; e
+         -.mixer.stopAllAction(); e.mixer = null; e.model.traverse((o) =>
+         - o.isSkinnedMesh && o.skeleton.pose()); });                    
+      30 -  await page.waitForTimeout(300);                              
+      31 -  await page.screenshot({ path: `C:/Users/Aryan/AppData/Local/T
+         -emp/claude/s/587935105625/scratchpad/crawler-${name}.png` });  
+      32 -  console.log(name, await page.evaluate(() => { const e = windo
+         -w.__c; const b = new (e.object.position.constructor)(); return 
+         -JSON.stringify({ yaw: e.yaw, vis: e.visual.rotation.y }); })); 
+      33 -}                                                              
+      34 -await browser.close();                                         
+      35 -await new Promise((r) => server.httpServer.close(r));          
+  ⎿  Deleted scripts\_clip.mjs -11
+       1 -import { NodeIO } from '@gltf-transform/core';                 
+       2 -import { ALL_EXTENSIONS } from '@gltf-transform/extensions';   
+       3 -import { MeshoptDecoder } from 'meshoptimizer';                
+       4 -await MeshoptDecoder.ready;                                    
+       5 -const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).regi
+         -sterDependencies({ 'meshopt.decoder': MeshoptDecoder });       
+       6 -const doc = await io.read(process.argv[2]);                    
+       7 -for (const a of doc.getRoot().listAnimations()) for (const c of
+         - a.listChannels()) {                                           
+       8 -  const s = c.getSampler(); const o = s.getOutput().getArray();
+         - const n = c.getTargetNode();                                  
+       9 -  const k = c.getTargetPath() === 'rotation' ? 4 : 3;          
+      10 -  console.log(a.getName(), n.getName(), c.getTargetPath(), 'key
+         -s', s.getInput().getCount(), 'first', [...o.slice(0, k)].map(v=
+         ->+v.toFixed(3)).join(','), 'node', c.getTargetPath()==='transla
+         -tion'? n.getTranslation().map(v=>+v.toFixed(3)).join(','): c.ge
+         -tTargetPath()==='rotation'? n.getRotation().map(v=>+v.toFixed(2
+         -)).join(','): n.getScale().join(','));                         
+      11 -}                                                              
+  ⎿  Deleted scripts\_dbg.mjs -20
+       1 -import { preview } from 'vite';                                
+       2 -import { chromium } from 'playwright';                         
+       3 -import { resolve } from 'node:path';                           
+       4 -const root = resolve(import.meta.dirname, '..');               
+       5 -const server = await preview({ root, preview: { port: 4193, str
+         -ictPort: false, open: false }, logLevel: 'warn' });            
+       6 -const browser = await chromium.launch({ args: ['--use-angle=d3d
+         -11', '--enable-gpu', '--ignore-gpu-blocklist'] });             
+       7 -const page = await browser.newPage({ viewport: { width: 1280, h
+         -eight: 720 } });                                               
+       8 -await page.addInitScript(() => localStorage.setItem('tlf.qualit
+         -y', 'medium'));                                                
+       9 -await page.goto(server.resolvedUrls.local[0] + '?smoke');      
+      10 -await page.waitForFunction(() => window.__game?.state === 'play
+         -ing');                                                         
+      11 -await page.evaluate(() => window.__game.scenes.load('facility',
+         - { fade: false }));                                            
+      12 -await page.waitForFunction(() => window.__game.scenes.currentKe
+         -y === 'facility' && !window.__game.transitioning);             
+      13 -await page.waitForTimeout(1500);                               
+      14 -console.log(await page.evaluate(() => {                        
+      15 -  const g = window.__game; const s = g.scenes.current;         
+      16 -  const pls = []; g.scene.traverse((o) => o.isLight && pls.push
+         -(`${o.type} i${o.intensity?.toFixed(2)} vis${o.visible} p${o.po
+         -sition.toArray().map((v) => v.toFixed(1))} parentVis${o.parent?
+         -.visible}`));                                                  
+      17 -  return JSON.stringify({ stair: s.stairLight && { i: s.stairLi
+         -ght.intensity, d: s.stairLight.distance, decay: s.stairLight.de
+         -cay, inScene: !!s.stairLight.parent }, cam: g.camera.position.t
+         -oArray(), lights: pls }, null, 1);                             
+      18 -}));                                                           
+      19 -await browser.close();                                         
+      20 -await new Promise((r) => server.httpServer.close(r));          
+  ⎿  … +10 files changed
+     reports\13C-after-brute.png
+     reports\13C-after-crawler.png
+     reports\13C-after-echo.png
+     +7 more
+  ⎿  (timeout 3m 40s)
+
+  Read 1 file (ctrl+o to expand)
+
+● The Brute still shows blue speckle. The rim is computed on the normal-mapped
+  normal, which picks up the bumpy Tripo normal map. Switching the rim to the
+  vertex normal:
+
+● Bash(python - <<'EOF'
+      p='src/enemies/Echo.js'…)
+  ⎿  ✓ built in 2.19s
+     0
+  ⎿  Updated src\enemies\Echo.js +1 -2
+      808        .replace('#include <roughnessmap_fragment>', /* glsl */
+           `#include <roughnessmap_fragment>
+      809          roughnessFactor = clamp(roughnessFactor * mix(0.7 + 0.
+           6 * wet, 1.3, uDust), 0.38, 1.0);`)
+      810        .replace('#include <normal_fragment_maps>', /* glsl */ `
+           #include <normal_fragment_maps>
+      811 -        vec3 nSmooth = normal;                                
+      811          {
+      812            vec3 q = vObj * 22.0;
+      813            vec3 g = vec3(n3(q) - 0.5, n3(q + 17.3) - 0.5, n3(q
+           + 31.7) - 0.5);
+     ...
+      815          }`)
+      816        .replace('#include <emissivemap_fragment>', /* glsl */ `
+           #include <emissivemap_fragment>
+      817          {
+      819 -          float frE = pow(1.0 - saturate(dot(nSmooth, normaliz
+          -e(vViewPosition))), 4.0);                                     
+      818 +          float frE = pow(1.0 - saturate(abs(dot(normalize(vNo
+          +rmal), normalize(vViewPosition)))), 4.0); // vertex normal: no
+          + normal-map sparkle                                           
+      819            totalEmissiveRadiance += uRimColor * frE * (1.0 - uD
+           ust * 0.7);
+      820            float v1 = 1.0 - abs(n3(vObj * 5.0 + 3.1) * 2.0 - 1.
+           0);
+      821            float v2 = 1.0 - abs(n3(vObj * 11.0 + 7.7) * 2.0 - 1
+           .0);
+  ⎿  … +6 files changed
+     reports\13C-after-brute.png
+     reports\13C-after-echo.png
+     reports\13C-after-listener.png
+     +3 more
+  ⎿  (timeout 3m 40s)
+
+  Read 3 files (ctrl+o to expand)
+
+● I'm cutting the flashlight-reaction glitch from 0.35 to 0.15 because it's too
+  busy, and pinning the core and eye placement to the body's centre line so the
+  Listener's core sits mid-chest. · summary
+
+● Bash(python - <<'EOF'
+      p='src/enemies/Echo.js'…)
+  ⎿  ✓ built in 1.99s
+     0
+  ⎿  Updated src\enemies\Echo.js +1 -1
+      628      }
+      629      this.mixer.update(dt);
+      630      const t = (this.glitchTime = (this.glitchTime ?? 0) + dt);
+      631 -    const glitch = Math.max(this.hitFlash, this.state === 'stu
+          -nned' ? 0.8 : 0, this.lit ? 0.35 : 0);                        
+      631 +    const glitch = Math.max(this.hitFlash, this.state === 'stu
+          +nned' ? 0.8 : 0, this.lit ? 0.15 : 0);                        
+      632      const dissolve = this.state === 'dissolve' ? Math.min(1, t
+           his.stateTime / this.cfg.dissolveTime) : 0;
+      633      // veins pulse slowly, faster while it hunts; flare on hit
+           s; fade as it dissolves
+      634      const hunting = this.state === 'chase' || this.state === '
+           attack' || this.state === 'detect' || this.state === 'charge'
+           || this.state === 'windup';
+  ⎿  Updated src\enemies\look.js +14 -6
+      62    const H = top - bot;
+      63    const yLo = fromTop ? top - H * hi : bot + H * lo;
+      64    const yHi = fromTop ? top - H * lo : bot + H * hi;
+      65 -  let front = -Infinity;                                       
+      66 -  let back = Infinity;                                         
+      65    const c = new THREE.Vector3();
+      66    let n = 0;
+      67    for (let i = 0; i < pts.length; i += 3) {
+      68      if (pts[i + 1] < yLo || pts[i + 1] > yHi) continue;
+      71 -    _a.set(pts[i], pts[i + 1], pts[i + 2]);                    
+      72 -    front = Math.max(front, _a.dot(fwd));                      
+      73 -    back = Math.min(back, _a.dot(fwd));                        
+      74 -    c.add(_a);                                                 
+      69 +    c.add(_a.set(pts[i], pts[i + 1], pts[i + 2]));             
+      70      n++;
+      71    }
+      72    if (!n) return null;
+      73    c.divideScalar(n);
+      74 +  // front/back surface on the centre line only (arms and shoul
+         +ders in the band would pull it sideways)                       
+      75 +  const side = new THREE.Vector3().crossVectors(THREE.Object3D.
+         +DEFAULT_UP, fwd);                                              
+      76 +  const sc = c.dot(side);                                      
+      77 +  let front = -Infinity;                                       
+      78 +  let back = Infinity;                                         
+      79 +  for (let i = 0; i < pts.length; i += 3) {                    
+      80 +    if (pts[i + 1] < yLo || pts[i + 1] > yHi) continue;        
+      81 +    _a.set(pts[i], pts[i + 1], pts[i + 2]);                    
+      82 +    if (Math.abs(_a.dot(side) - sc) > H * 0.06) continue;      
+      83 +    front = Math.max(front, _a.dot(fwd));                      
+      84 +    back = Math.min(back, _a.dot(fwd));                        
+      85 +  }                                                            
+      86 +  if (front === -Infinity) return null;                        
+      87    c.y = (yLo + yHi) / 2;
+      88    const point = c.clone().addScaledVector(fwd, front - c.dot(fw
+          d));
+      89    const rear = c.clone().addScaledVector(fwd, back - c.dot(fwd)
+          );
+  ⎿  … +10 files changed
+     reports\13C-after-brute.png
+     reports\13C-after-crawler.png
+     reports\13C-after-echo.png
+     +7 more
+  ⎿  (timeout 3m 40s)
+
+  Read 2 files (ctrl+o to expand)
+
+● The Crawler reads well: glowing green veins, low four-legged stance. Building
+  the Echo check image (studio light vs in-game):
+
+● Bash(cat > scripts/_cmp.mjs <<'EOF'
+      import sharp from 'sharp';…)
+  ⎿  13C-after-arrive.png
+     13C-after-brute.png
+     13C-after-crawler.png
+     … +11 lines (ctrl+o to expand)
+  ⎿  6 files changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\13C-echo-check.png
+     reports\13C-lit-brute.png (deleted)
+     reports\13C-lit-crawler.png (deleted)
+     +3 more
+
+● Running the test suite (facility, tunnel, reactor, death, smoke):
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Tests are running. Meanwhile, I'm writing the docs: DEVLOG, CREDITS and the
+  creature asset notes.
+
+  Listed 1 directory (ctrl+o to expand)
+
+● Bash(python - <<'EOF'
+      p='CREDITS.md'…)
+  ⎿   CREDITS.md | 3 +++
+      1 file changed, 3 insertions(+)
+  ⎿  Updated CREDITS.md +3
+      19  | A2 sounds (23) → `public/assets/audio/sfx`: footsteps on asph
+          alt, landing, objective chime, Echo hit static, forest / facili
+          ty / reactor one-shots (owl, distant howl, branch snap, leaves,
+           wind gust, tower creak and static, far thunder, drips, vent, m
+          etal bangs, light buzz, far alarm, energy crackle, deep pulse),
+           generator and lamp-buzz loops | ElevenLabs Sound Effects (elev
+          en_text_to_sound_v3), prompts in `src/audio/sounds.js` (A2 sect
+          ion) | ElevenLabs terms (Creator plan, commercial use) | 2026-1
+          2-16 | AI-generated. Quiet files levelled with ffmpeg (`scripts
+          /audio/normalize.mjs`) |
+      20  | Music (10 tracks) → `public/assets/audio/music` | ElevenLabs
+          Music (music_v2, instrumental), prompts in `src/audio/sounds.js
+          ` | ElevenLabs terms (Creator plan, commercial use) | 2026-12-1
+          6 | AI-generated; crossfaded and looped in code |
+      21  | echo.glb (Echo creature, 78-joint rig, 7 clips) | Tripo Studi
+          o (image to model, rig, 6 preset retargets + 1 text-to-motion),
+           see `public/assets/models/raw/ASSETS-CREATURES.md` | Tripo com
+          mercial (organiser Pro plan) | 2026-12-16 | Optimised to 9,999
+          tris; clip root-scale fixed at load; dark tint + static/glitch
+          shader overlay, glowing eyes added in code |
+      22 +| listener.glb (Listener boss, 78-joint biped rig, clips Idle, 
+         +Walk, Run, Attack, Hit, Roar) | Tripo AI-generated (Tripo Studi
+         +o: model, rig, retargets) | Tripo commercial (organiser Pro pla
+         +n) | 2026-12-17 | Optimised 29.7k -> 9,998 tris; scaled to 4 m 
+         +for the boss, turned to face +Z; signal-creature shader (rim, b
+         +lue veins), chest core + weak-point crystals mounted on the spi
+         +ne in code |                                                   
+      23 +| brute.glb (Brute, 78-joint biped rig, clips Idle, Walk, Run, 
+         +Attack, Hit) | Tripo AI-generated (Tripo Studio: model, rig, re
+         +targets) | Tripo commercial (organiser Pro plan) | 2026-12-17 |
+         + Optimised 29.8k -> 9,978 tris; scaled to 2.2 m, turned to face
+         + +Z; red-orange veins, eyes and chest core added in code |     
+      24 +| crawler.glb (Crawler, quadruped, 52-joint rig, Walk clip) | T
+         +ripo AI-generated (Tripo Studio: model, quadruped rig, Walk ret
+         +arget) | Tripo commercial (organiser Pro plan) | 2026-12-17 | O
+         +ptimised 29.8k -> 10,000 tris; 1.8 m long. The Walk retarget fo
+         +lds the body, so the gait (idle/walk/run), lunge and flinch are
+         + procedural on its limb bones; green veins and eyes added in co
+         +de |                                                           
+      25  | Facility level: walls/floors/stairs, Lost hologram (figure +
+          shader), Listener fallback body, glass tube, puddles, rubble, c
+          ables, papers, card reader, elevator | Procedural, written in c
+          ode (Claude Code) | Project's own | 2026-12-16 | Facility textu
+          res: concrete, metal_floor, metal_rust sets in `public/assets/t
+          extures` (see the texture rows) |
+      26  | Frequency puzzle + document overlays | HTML/CSS/canvas in cod
+          e (Claude Code) | Project's own | 2026-12-16 | |
+      27  | Asphalt 02 (diff, nor_gl, arm, 1k JPG) → `public/assets/textu
+          res/asphalt/` | Rob Tuytel, [Poly Haven](https://polyhaven.com/
+          a/asphalt_02) (API download) | CC0 | 2026-12-16 | None; shader
+          adds crumbling edges, moss, centre line, puddles |
+
+● Bash(python - <<'EOF'
+      p='CREDITS.md'…)
+  ⎿  warning: in the working copy of 'scripts/look.mjs', LF will be replace
+     d by CRLF the next time Git touches it
+     warning: in the working copy of 'scripts/optimize.mjs', LF will be rep
+     … +14 lines (ctrl+o to expand)
+  ⎿  Updated CREDITS.md +1 -1
+      18  | Footsteps (24) → `public/assets/audio/sfx/footstep_*` | Cut f
+          rom four ElevenLabs Sound Effects walking takes (prompts `foots
+          teps_walk_*` in `src/audio/sounds.js`) by `scripts/audio/footst
+          eps.mjs` | ElevenLabs terms (Creator plan, commercial use) | 20
+          26-12-16 | AI-generated; replaces the single-step clips |
+      19  | A2 sounds (23) → `public/assets/audio/sfx`: footsteps on asph
+          alt, landing, objective chime, Echo hit static, forest / facili
+          ty / reactor one-shots (owl, distant howl, branch snap, leaves,
+           wind gust, tower creak and static, far thunder, drips, vent, m
+          etal bangs, light buzz, far alarm, energy crackle, deep pulse),
+           generator and lamp-buzz loops | ElevenLabs Sound Effects (elev
+          en_text_to_sound_v3), prompts in `src/audio/sounds.js` (A2 sect
+          ion) | ElevenLabs terms (Creator plan, commercial use) | 2026-1
+          2-16 | AI-generated. Quiet files levelled with ffmpeg (`scripts
+          /audio/normalize.mjs`) |
+      20  | Music (10 tracks) → `public/assets/audio/music` | ElevenLabs
+          Music (music_v2, instrumental), prompts in `src/audio/sounds.js
+          ` | ElevenLabs terms (Creator plan, commercial use) | 2026-12-1
+          6 | AI-generated; crossfaded and looped in code |
+      21 -| echo.glb (Echo creature, 78-joint rig, 7 clips) | Tripo Studi
+         -o (image to model, rig, 6 preset retargets + 1 text-to-motion),
+         - see `public/assets/models/raw/ASSETS-CREATURES.md` | Tripo com
+         -mercial (organiser Pro plan) | 2026-12-16 | Optimised to 9,999 
+         -tris; clip root-scale fixed at load; dark tint + static/glitch 
+         -shader overlay, glowing eyes added in code |                   
+      21 +| echo.glb (Echo creature, 78-joint rig, 7 clips) | Tripo Studi
+         +o (image to model, rig, 6 preset retargets + 1 text-to-motion),
+         + see `public/assets/models/raw/ASSETS-CREATURES.md` | Tripo com
+         +mercial (organiser Pro plan) | 2026-12-16 | Optimised to 9,999 
+         +tris; clip root-scale fixed at load; 13C signal-creature shader
+         + (metalness off, wet roughness, cold rim, pulsing veins, static
+         +/glitch), glowing eyes added in code; also the Sleeper (dusty g
+         +rey until it wakes) |                                          
+      22  | listener.glb (Listener boss, 78-joint biped rig, clips Idle,
+          Walk, Run, Attack, Hit, Roar) | Tripo AI-generated (Tripo Studi
+          o: model, rig, retargets) | Tripo commercial (organiser Pro pla
+          n) | 2026-12-17 | Optimised 29.7k -> 9,998 tris; scaled to 4 m
+          for the boss, turned to face +Z; signal-creature shader (rim, b
+          lue veins), chest core + weak-point crystals mounted on the spi
+          ne in code |
+      23  | brute.glb (Brute, 78-joint biped rig, clips Idle, Walk, Run,
+          Attack, Hit) | Tripo AI-generated (Tripo Studio: model, rig, re
+          targets) | Tripo commercial (organiser Pro plan) | 2026-12-17 |
+           Optimised 29.8k -> 9,978 tris; scaled to 2.2 m, turned to face
+           +Z; red-orange veins, eyes and chest core added in code |
+      24  | crawler.glb (Crawler, quadruped, 52-joint rig, Walk clip) | T
+          ripo AI-generated (Tripo Studio: model, quadruped rig, Walk ret
+          arget) | Tripo commercial (organiser Pro plan) | 2026-12-17 | O
+          ptimised 29.8k -> 10,000 tris; 1.8 m long. The Walk retarget fo
+          lds the body, so the gait (idle/walk/run), lunge and flinch are
+           procedural on its limb bones; green veins and eyes added in co
+          de |
+  ⎿  Updated public\assets\models\raw\ASSETS-CREATURES.md +4 -21
+       5  | File | What | Size |
+       6  |---|---|---|
+       7  | echo.glb | Echo: mesh + 78-joint skeleton + 7 clips (Idle, Wa
+          lk, Run, Attack, Hit, Twitch, Shamble), textures 1024, meshopt
+          | 2.4 MB, ~17.3k tris (raw; `npm run optimize` simplifies towar
+          ds the 10k character budget) |
+       8 +| listener.glb | Listener boss: 78-joint biped + 6 clips (Idle,
+         + Walk, Run, Attack, Hit, Roar), textures 1024 | 1.3 MB, 29.7k t
+         +ris raw -> 9,998 (17 Dec) |                                    
+       9 +| brute.glb | Brute: 78-joint biped + 5 clips (Idle, Walk, Run,
+         + Attack, Hit), textures 1024 | 1.4 MB, 29.8k tris raw -> 9,978 
+         +(17 Dec) |                                                     
+      10 +| crawler.glb | Crawler: 52-joint quadruped + Walk (bad retarge
+         +t, unused: gait is procedural), textures 1024 | 0.9 MB, 29.8k t
+         +ris raw -> 10,000 (17 Dec) |                                   
+      11 
+       9 -## Tripo tasks                                                 
+      10 -| Step | Task id | Settings |                                  
+      11 -|---|---|---|                                                  
+      12 -| Image to model | 01a27d94-822f-786f-b81c-b719be0ab32f | Smart
+         - Mesh Nexus-v2.0-20260801, quad, face limit 10000, texture + PB
+         -R. Model 01a27d95-77ad-779e-bf95-b3ffeaed24fc |                
+      13 -| Rig | 01a27da1-2c81-7978-881a-9b461b3c814d | biped, tripo spe
+         -c. Rigged model 01a27da1-891e-71fb-8091-050c00cbfbd3 |         
+      14 -| Retarget Idle | 01a27da3-357a-7058-ab0d-8e5face69efd | preset
+         -:biped:idle |                                                  
+      15 -| Retarget Walk | 01a27da3-37c5-7762-92c6-97b5fa06568f | preset
+         -:biped:walk |                                                  
+      16 -| Retarget Run | 01a27da3-3a99-78e8-8213-ced165c06901 | preset:
+         -biped:run |                                                    
+      17 -| Retarget Attack | 01a27da3-3ed4-7eba-95c2-589da76cb141 | pres
+         -et:biped:slash |                                               
+      18 -| Retarget Hit | 01a27da3-4289-716e-8e46-3602a5905240 | preset:
+         -biped:hit_to_body_01 |                                         
+      19 -| Retarget Twitch | 01a27da3-451f-7748-b0d3-ad976debab59 | pres
+         -et:biped:freaky |                                              
+      20 -| Text to motion | 01a27da3-53c5-71fb-bac9-903abcd58a0a | "slow
+         - shambling creepy walk, head tilted to one side, arms hanging l
+         -oose, uneven dragging steps", 6 s |                            
+      21 -| Retarget Shamble | 01a27da7-6eda-7d31-b5c4-ca470ef8c476 | mot
+         -ion 01a27da3-60d8-7b6d-998d-5f44fab3b2ef |                     
+      22 -| Export GLB | 01a27da8-4bec-7906-b8dc-073d39d4d151 | glb, all 
+         -7 retargets baked in order, texture_size 1024 |                
+      23 -                                                               
+      24 -## Steps                                                       
+      25 -1. Upload image (signed PUT) -> image to model -> rig (biped) -
+         -> 6 preset retargets + 1 text-to-motion retarget.              
+      26 -2. One GLB export with all seven clips. Tripo names them idle.0
+         -01, walk.001 ... so `node scripts/rename-clips.mjs echo.glb Idl
+         -e Walk Run Attack Hit Twitch Shamble` renames them.            
+      27 -3. No zombie/creature presets exist in the biped list (100 pres
+         -ets seen); Shamble was generated from text to cover that.      
+      28 -                                                               
+      29 -Credits: not reported by the Tripo MCP; check the Tripo Studio 
+         -dashboard.                                                     
+      12 +The 17 Dec creatures (listener, brute, crawler) were generated 
+         +in Tripo Studio by the team; their task ids were not recorded i
+         +n the repo.                                                    
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● My edit dropped the rest of that file. Restoring it from git and redoing the
+  edit, keeping the original line endings:
+
+● Bash(git checkout public/assets/models/raw/ASSETS-CREATURES.md && python -
+      <<'EOF'
+      p='public/assets/models/raw/ASSETS-CREATURES.md'…)  ⎿  Updated 1 path from the index
+     warning: in the working copy of 'public/assets/models/raw/ASSETS-CREAT
+     URES.md', LF will be replaced by CRLF the next time Git touches it
+     … +2 lines (ctrl+o to expand)
+  ⎿  Updated public\assets\models\raw\ASSETS-CREATURES.md +26 -4
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+
+● That file is fixed. The other edits all kept the rest of their files (diff
+  stats look right). Waiting on tests now.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Two fixes are underway: the halo sprites are catching the tunnel's interaction
+  raycast, so I'm making them non-raycastable, and the bot died to the reactor
+  boss, which now loads listener.glb for the first time, so I'm checking the
+  boss screenshot. · summary
+
+  Searched for 1 pattern, read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● The footstep system raycasts the whole scene root, which includes the door
+  halo sprite. Making both new sprites non-raycastable:
+
+● Bash(python - <<'EOF'
+      for p,a,b in [('src/scenes/TunnelScene.js',"
+      this.doorHalo.scale.setScalar(0.7);","
+      this.doorHalo.scale.setScalar(0.7);\n    this.doorHal…)
+  ⎿  src/scenes/TunnelScene.js:456:    this.doorHalo.raycast = () => {}; //
+      footstep/interaction rays skip it (Sprite.raycast needs a camera)
+     src/enemies/Echo.js:303:    halo.raycast = () => {}; // never a ray ta
+     rget (Sprite.raycast needs a camera)
+  ⎿  Updated src\scenes\TunnelScene.js +2 -1
+      452      this.doorLamp.position.set(0, 3.05, z + 0.42);
+      453      this.root.add(this.doorLamp);
+      454      this.doorHalo = new THREE.Sprite(new THREE.SpriteMaterial(
+           { map: smokeTex(), color: new THREE.Color(1, 0.1, 0.05), blend
+           ing: THREE.AdditiveBlending, depthWrite: false, transparent: t
+           rue, opacity: 0.6 }));
+      455 -    this.doorHalo.scale.setScalar(0.7);                       
+      455 +    this.doorHalo.scale.setScalar(0.7);                       
+      456 +    this.doorHalo.raycast = () => {}; // footstep/interaction 
+          +rays skip it (Sprite.raycast needs a camera)                  
+      457      this.doorHalo.position.copy(this.doorLamp.position);
+      458      this.root.add(this.doorHalo);
+      459      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0
+           .4, 0.08), steel);
+  ⎿  Updated src\enemies\Echo.js +2 -1
+      299      const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      300        map: glowTexture(), color: col.clone().multiplyScalar(0.
+           35), blending: THREE.AdditiveBlending, depthWrite: false, fog:
+            false,
+      301      }));
+      302 -    halo.scale.setScalar((s * 4) / ws);                       
+      302 +    halo.scale.setScalar((s * 4) / ws);                       
+      303 +    halo.raycast = () => {}; // never a ray target (Sprite.ray
+          +cast needs a camera)                                          
+      304      mount.add(bead, halo);
+      305      this.core = { bead, halo, color: col, mount };
+      306      this.coreMount = mount;
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Background command "Run facility, tunnel, reactor, death and smoke tests"
+  completed (exit code 0)
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● The death test expects objective first-echo, but the game reports
+  first-echo-weapon, which may already fail on clean HEAD. I'm checking that
+  against clean HEAD now. · summary
+
+  Ran 1 shell command · 1 failed (ctrl+o to expand)
+
+● Bash(git checkout -- reports/03-death.png reports/ 2>/dev/null; git stash pop
+      && git status --short)
+  ⎿  On branch main
+     Your branch is up to date with 'origin/main'.
+     … +111 lines (ctrl+o to expand)
+  ⎿  Updated CREDITS.md +4 -1
+  ⎿  Updated public\assets\models\raw\ASSETS-CREATURES.md +5
+  ⎿  Updated scripts\look.mjs +2
+  ⎿  Updated scripts\optimize.mjs +1 -1
+  ⎿  Updated scripts\tunnel.mjs +2
+  ⎿  … +19 files changed
+     reports\03-death.png
+     reports\06-doc.png
+     reports\06-lost.png
+     +16 more
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+
+● The clean HEAD fails the death test identically (first-echo vs
+  first-echo-weapon), so the bug predates this task and sits in the forest story
+  flow, which I'll report rather than touch. Next I'm checking where the
+  crystals sit on the new boss model. · summary
+
+● Bash(rm -f reports/death-fail.png reports/08-fail.png; cat > scripts/_boss.mjs
+      <<'EOF'
+      import { preview } from 'vite';…)
+  ⎿  {
+       "state": "roar",
+       "model": true,
+     … +31 lines (ctrl+o to expand)
+  ⎿  Created scripts\_boss.mjs +36
+       1 +import { preview } from 'vite';                                
+       2 +import { chromium } from 'playwright';                         
+       3 +import { resolve } from 'node:path';                           
+       4 +const root = resolve(import.meta.dirname, '..');               
+       5 +const server = await preview({ root, preview: { port: 4195, str
+         +ictPort: false, open: false }, logLevel: 'warn' });            
+       6 +const browser = await chromium.launch({ args: ['--use-angle=d3d
+         +11', '--enable-gpu', '--ignore-gpu-blocklist'] });             
+       7 +const page = await browser.newPage({ viewport: { width: 1280, h
+         +eight: 720 } });                                               
+       8 +const errors = [];                                             
+       9 +page.on('pageerror', (e) => errors.push(e.message));           
+      10 +await page.addInitScript(() => localStorage.setItem('tlf.qualit
+         +y', 'medium'));                                                
+      11 +await page.goto(server.resolvedUrls.local[0] + '?smoke');      
+      12 +await page.waitForFunction(() => window.__game?.state === 'play
+         +ing');                                                         
+      13 +await page.evaluate(() => window.__game.scenes.load('reactor', 
+         +{ fade: false, state: { stage: 'boss' } }));                   
+      14 +await page.waitForFunction(() => window.__game.scenes.currentKe
+         +y === 'reactor' && !window.__game.transitioning);              
+      15 +await page.waitForFunction(() => window.__game.enemies.list.som
+         +e((e) => e.kind === 'boss' && e.state !== 'rise'), null, { time
+         +out: 30000 });                                                 
+      16 +await page.waitForTimeout(500);                                
+      17 +const info = await page.evaluate(() => {                       
+      18 +  const g = window.__game;                                     
+      19 +  const b = g.enemies.list.find((e) => e.kind === 'boss');     
+      20 +  b.cfg.chaseSpeed = 0; b.heard = false; b.sense = () => false;
+      21 +  const p = g.player;                                          
+      22 +  const f = b.feet;                                            
+      23 +  const dir = { x: -Math.sin(b.yaw), z: -Math.cos(b.yaw) };    
+      24 +  p.currPos.set(f.x - dir.x * -7, 1, f.z - dir.z * -7); p.prevP
+         +os.copy(p.currPos); p.body.setTranslation(p.currPos, true);    
+      25 +  const V = f.constructor;                                     
+      26 +  const cw = b.crystals.map((c) => c.pivot.getWorldPosition(new
+         + V()).toArray().map((v) => +v.toFixed(2)));                    
+      27 +  const look = new V(f.x, f.y + 2.4, f.z);                     
+      28 +  p.yaw = Math.atan2(-(look.x - p.currPos.x), -(look.z - p.curr
+         +Pos.z)); p.pitch = 0.12;                                       
+      29 +  return { state: b.state, model: !!b.model, feet: f.toArray().
+         +map((v) => +v.toFixed(2)), yaw: b.yaw, crystals: cw, core: !!b.
+         +core, hb: b.hitbox.getWorldPosition(new V()).toArray().map((v) 
+         +=> +v.toFixed(2)) };                                           
+      30 +});                                                            
+      31 +console.log(JSON.stringify(info));                             
+      32 +await page.waitForTimeout(700);                                
+      33 +await page.screenshot({ path: resolve(root, 'reports/13C-after-
+         +listener-boss.png') });                                        
+      34 +console.log(errors);                                           
+      35 +await browser.close();                                         
+      36 +await new Promise((r) => server.httpServer.close(r));          
+  ⎿  … +3 files changed
+     reports\13C-after-listener-boss.png
+     reports\08-fail.png (deleted)
+     reports\death-fail.png (deleted)
+  ⎿  (timeout 2m 30s)
+
+● The crystals are about 11 m from the boss, but the chest point is measured
+  before the enemy's world matrix exists. I'll update the hierarchy's world
+  matrices before measuring. · summary
+
+● Bash(python - <<'EOF'
+      p='src/enemies/Echo.js'…)
+  ⎿  Traceback (most recent call last):
+       File "<stdin>", line 4, in <module>
+     AssertionError
+     … +34 lines (ctrl+o to expand)
+  ⎿  1 file changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\13C-after-listener-boss.png
+  ⎿  (timeout 2m 30s)
+
+  Searched for 1 pattern, read 1 file (ctrl+o to expand)
+
+● Update(src\enemies\Echo.js)
+  ⎿  Added 2 lines, removed 1 line
+      233      });
+      234      this.visual = normalizeObject(model, this.constructor.SIZE
+           );
+      235      this.rig.add(this.visual);
+      236 -    this.rig.updateMatrixWorld(true);                         
+      236 +    // world matrices from the root down: the enemy may not ha
+          +ve been rendered yet (stale matrixWorld)                      
+      237 +    this.object.updateWorldMatrix(true, true);                
+      238      if (this.constructor.EYES) this.#addEyes(model);
+      239      if (this.look.core) this.#addCore(model);
+      240      this.visual.rotation.y = this.constructor.MODEL_YAW;
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● Bash(sed -i
+      '98s/this.rig.updateMatrixWorld(true);/this.object.updateWorldMatrix(true,
+      true);/' src/enemies/variants.js && sed -n 98p src/enemies/variants.js &&
+      npx…)
+  ⎿      this.object.updateWorldMatrix(true, true);
+     {
+       "state": "roar",
+     … +32 lines (ctrl+o to expand)
+  ⎿  2 files changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\13C-after-listener-boss.png
+     src\enemies\variants.js
+  ⎿  (timeout 2m 30s)
+
+● Now the crystals land somewhere else entirely, so something else is off too.
+  Checking the screenshot:
+
+  Read 1 file (ctrl+o to expand)
+
+● Bash(python - <<'EOF'
+      p='scripts/_boss.mjs'…)
+  ⎿  {
+       "mw": [
+         41.67,
+     … +62 lines (ctrl+o to expand)
+  ⎿  Updated scripts\_boss.mjs +37 -36
+       1 -import { preview } from 'vite';                                
+       2 -import { chromium } from 'playwright';                         
+       3 -import { resolve } from 'node:path';                           
+       4 -const root = resolve(import.meta.dirname, '..');               
+       5 -const server = await preview({ root, preview: { port: 4195, str
+         -ictPort: false, open: false }, logLevel: 'warn' });            
+       6 -const browser = await chromium.launch({ args: ['--use-angle=d3d
+         -11', '--enable-gpu', '--ignore-gpu-blocklist'] });             
+       7 -const page = await browser.newPage({ viewport: { width: 1280, h
+         -eight: 720 } });                                               
+       8 -const errors = [];                                             
+       9 -page.on('pageerror', (e) => errors.push(e.message));           
+      10 -await page.addInitScript(() => localStorage.setItem('tlf.qualit
+         -y', 'medium'));                                                
+      11 -await page.goto(server.resolvedUrls.local[0] + '?smoke');      
+      12 -await page.waitForFunction(() => window.__game?.state === 'play
+         -ing');                                                         
+      13 -await page.evaluate(() => window.__game.scenes.load('reactor', 
+         -{ fade: false, state: { stage: 'boss' } }));                   
+      14 -await page.waitForFunction(() => window.__game.scenes.currentKe
+         -y === 'reactor' && !window.__game.transitioning);              
+      15 -await page.waitForFunction(() => window.__game.enemies.list.som
+         -e((e) => e.kind === 'boss' && e.state !== 'rise'), null, { time
+         -out: 30000 });                                                 
+      16 -await page.waitForTimeout(500);                                
+      17 -const info = await page.evaluate(() => {                       
+      18 -  const g = window.__game;                                     
+      19 -  const b = g.enemies.list.find((e) => e.kind === 'boss');     
+      20 -  b.cfg.chaseSpeed = 0; b.heard = false; b.sense = () => false;
+      21 -  const p = g.player;                                          
+      22 -  const f = b.feet;                                            
+      23 -  const dir = { x: -Math.sin(b.yaw), z: -Math.cos(b.yaw) };    
+      24 -  p.currPos.set(f.x - dir.x * -7, 1, f.z - dir.z * -7); p.prevP
+         -os.copy(p.currPos); p.body.setTranslation(p.currPos, true);    
+      25 -  const V = f.constructor;                                     
+      26 -  const cw = b.crystals.map((c) => c.pivot.getWorldPosition(new
+         - V()).toArray().map((v) => +v.toFixed(2)));                    
+      27 -  const look = new V(f.x, f.y + 2.4, f.z);                     
+      28 -  p.yaw = Math.atan2(-(look.x - p.currPos.x), -(look.z - p.curr
+         -Pos.z)); p.pitch = 0.12;                                       
+      29 -  return { state: b.state, model: !!b.model, feet: f.toArray().
+         -map((v) => +v.toFixed(2)), yaw: b.yaw, crystals: cw, core: !!b.
+         -core, hb: b.hitbox.getWorldPosition(new V()).toArray().map((v) 
+         -=> +v.toFixed(2)) };                                           
+      30 -});                                                            
+      31 -console.log(JSON.stringify(info));                             
+      32 -await page.waitForTimeout(700);                                
+      33 -await page.screenshot({ path: resolve(root, 'reports/13C-after-
+         -listener-boss.png') });                                        
+      34 -console.log(errors);                                           
+      35 -await browser.close();                                         
+      36 -await new Promise((r) => server.httpServer.close(r));          
+       1 +import { preview } from 'vite';                                
+       2 +import { chromium } from 'playwright';                         
+       3 +import { resolve } from 'node:path';                           
+       4 +const root = resolve(import.meta.dirname, '..');               
+     … +33 lines (ctrl+o to expand)
+  ⎿  … +1 file changed
+     reports\13C-after-listener-boss.png
+  ⎿  (timeout 2m 30s)
+
+● The chest point is measured from skinned vertex positions, which depend on
+  bone matrices that are only refreshed at render time. They're stale at setup.
+  Refreshing the skeleton before measuring:
+
+● Update(src\enemies\Echo.js)
+  ⎿  Added 1 line
+      235      this.rig.add(this.visual);
+      236      // world matrices from the root down: the enemy may not ha
+           ve been rendered yet (stale matrixWorld)
+      237      this.object.updateWorldMatrix(true, true);
+      238 +    for (const m of this.meshes ?? []) m.skeleton?.update(); /
+          +/ bone matrices are only refreshed at render time             
+      239      if (this.constructor.EYES) this.#addEyes(model);
+      240      if (this.look.core) this.#addCore(model);
+      241      this.visual.rotation.y = this.constructor.MODEL_YAW;
+
+● Bash(npx vite build >/dev/null 2>&1; timeout 120 node scripts/_boss.mjs)
+  ⎿  {
+       "mw": [
+         41.96,
+     … +62 lines (ctrl+o to expand)
+  ⎿  1 file changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\13C-after-listener-boss.png
+  ⎿  (timeout 2m 30s)
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● updateWorldMatrix skips SkinnedMesh's bindMatrixInverse refresh; only
+  updateMatrixWorld does it. Switching to that:
+
+● Update(src\enemies\Echo.js)
+  ⎿  Added 2 lines, removed 1 line
+      234      this.visual = normalizeObject(model, this.constructor.SIZE
+           );
+      235      this.rig.add(this.visual);
+      236      // world matrices from the root down: the enemy may not ha
+           ve been rendered yet (stale matrixWorld)
+      237 -    this.object.updateWorldMatrix(true, true);                
+      237 +    this.object.updateWorldMatrix(true, false);               
+      238 +    this.object.updateMatrixWorld(true); // (SkinnedMesh refre
+          +shes bindMatrixInverse only here)                             
+      239      for (const m of this.meshes ?? []) m.skeleton?.update(); /
+           / bone matrices are only refreshed at render time
+      240      if (this.constructor.EYES) this.#addEyes(model);
+      241      if (this.look.core) this.#addCore(model);
+● Bash(npx vite build >/dev/null 2>&1; timeout 120 node scripts/_boss.mjs)
+  ⎿  {
+       "mw": [
+         -0.11,
+     … +62 lines (ctrl+o to expand)
+  ⎿  1 file changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\13C-after-listener-boss.png
+  ⎿  (timeout 2m 30s)
+
+● The crystals now sit on the Listener's chest: two in front of the core, one on
+  the back. Taking a proper boss close-up, then rerunning the tests:
+
+● Bash(python - <<'EOF'
+      p='scripts/_boss.mjs'…)
+  ⎿  []
+  ⎿  Updated scripts\_boss.mjs +2 -2
+      21    const p = g.player;
+      22    const f = b.feet;
+      23    const dir = { x: -Math.sin(b.yaw), z: -Math.cos(b.yaw) };
+      24 -  p.currPos.set(f.x - dir.x * -7, 1, f.z - dir.z * -7); p.prevP
+         -os.copy(p.currPos); p.body.setTranslation(p.currPos, true);    
+      24 +  p.currPos.set(f.x + Math.sin(b.yaw) * 6.5 + 1.2, 1, f.z + Mat
+         +h.cos(b.yaw) * 6.5); p.prevPos.copy(p.currPos); p.body.setTrans
+         +lation(p.currPos, true);                                       
+      25    const V = f.constructor;
+      26    const cw = b.crystals.map((c) => c.pivot.getWorldPosition(new
+           V()).toArray().map((v) => +v.toFixed(2)));
+      27    const look = new V(f.x, f.y + 2.4, f.z);
+      28 -  p.yaw = Math.atan2(-(look.x - p.currPos.x), -(look.z - p.curr
+         -Pos.z)); p.pitch = 0.12;                                       
+      28 +  p.yaw = Math.atan2(-(look.x - p.currPos.x), -(look.z - p.curr
+         +Pos.z)); p.pitch = 0.2; p.updateCamera(1, 0);                  
+      29    const mw = b.coreMount.getWorldPosition(new V()).toArray().ma
+          p((v) => +v.toFixed(2)); const ms = b.coreMount.getWorldScale(n
+          ew V()).toArray().map((v) => +v.toFixed(3)); const cp = b.coreP
+          oint.point.toArray().map((v) => +v.toFixed(2)); const bn = b.co
+          reMount.parent.name; const bw = b.coreMount.parent.getWorldPosi
+          tion(new V()).toArray().map((v) => +v.toFixed(2)); const bs = b
+          .coreMount.parent.getWorldScale(new V()).toArray().map((v) => +
+          v.toFixed(4)); const rig = b.rig.getWorldPosition(new V()).toAr
+          ray().map((v) => +v.toFixed(2));
+      30    return { mw, ms, cp, bn, bw, bs, rig, state: b.state, model:
+          !!b.model, feet: f.toArray().map((v) => +v.toFixed(2)), yaw: b.
+          yaw, crystals: cw, core: !!b.core, hb: b.hitbox.getWorldPositio
+          n(new V()).toArray().map((v) => +v.toFixed(2)) };
+      31  });
+  ⎿  … +1 file changed
+     reports\13C-after-listener-boss.png
+  ⎿  (timeout 2m 30s)
+
+  Read 1 file (ctrl+o to expand)
+
+● The boss reads well: roaring, arms up, crystals glowing on its chest core.
+  Rerunning the creature shots and the tests:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● While those run, I'm writing the DEVLOG entry and the report.
+
+● Bash(cat >> DEVLOG.md <<'EOF'…)
+  ⎿  done
+  ⎿  Updated DEVLOG.md +17
+      543    - `tar -a -cf builds\itch-02.zip -C dist .` (Windows bsdtar)
+            gives a 52.5 MB zip with 318 entries and a valid CRC. Extract
+           ed and served the same way, it passes smoke too, with index.ht
+           ml at the root.
+      544  - **Problem → fix:** in Git Bash, `tar` is GNU tar, which igno
+           res `-a` for .zip and wrote a plain TAR named .zip. The zip wa
+           s re-made with C:\Windows\System32\tar.exe from PowerShell.
+      545  - **Note:** the zip entries start with `./` (e.g. `./index.htm
+           l`). That extracts fine; if itch ever fails to find index.html
+           , re-zip with `Compress-Archive -Path dist\* -DestinationPath
+           builds\itch-02.zip`.
+      546 +                                                              
+      547 +## 2026-12-17 · 13C Tunnel door, new creatures, character grap
+          +hics                                                          
+      548 +- **Goal:** replace the cheap Deep end door and props; wire th
+          +e new Tripo Listener, Brute and Crawler; give every enemy one 
+          +shared "signal creature" look; make the facility start readabl
+          +e on Medium.                                                  
+      549 +- **Built:**                                                  
+      550 +  - Tunnel (`TunnelScene.js`): a blast door made of a rusted s
+          +teel slab (metal_rust) with ribs, rivets and hazard bands, a l
+          +ock wheel and two locking bars. Its frame is bolted to anchor 
+          +plates on the rock. The status lamp goes red → green, and a co
+          +ld seam glows once the door unlocks. To open, the wheel spins,
+          + the bars retract and the slab grinds up into the roof (dust, 
+          +shake, reactor light spills through); the reactor loads at 2.4
+          + s. The timber supports have a canvas grain texture (knots, da
+          +mp stain, two grain directions) with straps and clamps. The pu
+          +ddles were dark discs; they are now soft-edged wet patches.   
+      551 +  - Pickups: the white med canister is now an energy cell (ste
+          +el caps and tie rods, glass sleeve, glowing core). It spins sl
+          +owly and has a soft glow ring on the floor; the ammo cell gets
+          + a ring too.                                                  
+      552 +  - Creatures: `npm run optimize` takes listener/brute/crawler
+          + from about 30k to 10k triangles each (brute/crawler added to 
+          +the character target). Brute is 2.2 m and Crawler 1.8 m long. 
+          +The boss Listener is 4 m, and its weak-point crystals sit roun
+          +d the chest core on the spine bone. `EnemySystem.spawn` preloa
+          +ds a type's GLB.                                              
+      553 +  - Look (`look.js`, `glitchMaterial`): metalness off, cooled 
+          +skin, wet roughness variation, fine normal grain, a cold fresn
+          +el rim on the vertex normal and veins whose pulse speeds up wh
+          +ile the creature hunts. Eyes have a colour per type. Hits flas
+          +h and RGB-split; death is the existing static dissolve. Brute:
+          + red-orange core and veins. Crawler: green. Listener: blue cor
+          +e, crystals and veins. The Sleeper is dusty grey with dark eye
+          +s and ignites when it wakes.                                  
+      554 +  - Facility start: a caged cold work light over the stairs; h
+          +emisphere fill raised from 0.6 to 0.8.                        
+      555 +- **Problems → fixes:**                                       
+      556 +  - The Echo looked near-black. Textures survive optimization 
+          +unchanged (WebP 1024, same channel means), but the shader mult
+          +iplied a dark texture (~0.08 linear) by a forced `0x4a5260`, a
+          +nd the Brute's tint was 0.42 on top. Both were replaced by the
+          + look table.                                                  
+      557 +  - Vein noise covered the whole body because the positions ar
+          +e quantized; object space is now normalised per mesh.         
+      558 +  - Tripo's quadruped Walk retarget folds the Crawler in half,
+          + so the gait (idle 0.15×, run 1.8×), the lunge and the flinch 
+          +are procedural on its limb bones.                             
+      559 +  - The core and crystals landed about 11 m off. At setup the 
+          +skinned vertex positions were stale: `updateWorldMatrix` skips
+          + SkinnedMesh's `bindMatrixInverse` refresh, and bone matrices 
+          +update only at render. Setup now calls `updateMatrixWorld(true
+          +)` and `skeleton.update()` before measuring.                  
+      560 +  - Footstep rays crashed on the new sprites (`Sprite.raycast`
+          + needs a camera); the sprites are now non-raycastable.        
+      561 +- **Tools:** Claude Code; Tripo Studio models (team); `scripts
+          +/creature-look.mjs` takes a close-up of each creature.        
+      562 +- **Tests:** see reports/13C-graphics.md. test:death fails at 
+          +"echo encounter" on clean HEAD too: the forest objective is no
+          +w `first-echo-weapon` and the test expects `first-echo` (fores
+          +t/Sun's area, not changed here).                              
+
+● The DEVLOG entry is written. The tunnel, reactor, facility and smoke tests are
+  rerunning in the background; once they finish I'll write the report, then
+  commit and push.
+
+✻ Churned for 35m 49s · done 3:37 AM
+
+● Background command "Reshoot creatures and rerun tunnel/reactor/facility/smoke
+  tests" completed (exit code 0)
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● The reactor test still fails, but it now reaches phase 3, so two crystals
+  break. It then runs out of cannon cells on the last one. Checking how the bot
+  targets the crystals:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The bot always targets the nearest crystal, so on the bulky model the back one
+  is hidden behind the body's hit volume. I'm moving that crystal up between
+  the shoulder blades, where it can be hit from the front or the sides. 
+  · summary
+
+● Bash(grep -n "const back = at(0, 0.3, -depth - 0.04);" src/enemies/Boss.js &&
+      sed -i "s/    const back = at(0, 0.3, -depth - 0.04);/    \/\/ the third
+      sits high betw…)
+  ⎿  197:    const back = at(0, 0.3, -depth - 0.04);
+     ✓ built in 2.08s
+     [reactor] FAILED with 1 error(s):
+       - reactor script: died fighting the boss
+  ⎿  5 files changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\08-doc.png
+     reports\08-entrance.png
+     reports\08-fail.png
+     +2 more
+  ⎿  (timeout 10m)
+
+● Bash(timeout 600 node scripts/reactor.mjs 2>&1 | grep -E "last state" | grep
+      -o '"m":{[^}]*}\|"w":{[^}]*}')
+  ⎿  10 files changed (binary, mode only, too large, or hidden by a rule or
+     hook)
+     reports\08-choice.png
+     reports\08-credits.png
+     reports\08-doc.png
+     +7 more
+  ⎿  (timeout 10m)
+
+● Bash(timeout 600 node scripts/reactor.mjs > /c/Users/Aryan/AppData/Local/Temp/
+      claude/s/587935105625/scratchpad/reactor.log 2>&1; grep -E
+      "PASSED|FAILED|boss down|  -…)
+  ⎿  [reactor] boss down in 24 s · beams 3 · jumps 0 · hp 100
+     [reactor] PASSED
+  ⎿  10 files changed (binary, mode only, too large, or hidden by a rule or
+     hook)
+     reports\08-entrance.png
+     reports\08-doc.png
+     reports\09-boss.png
+     +7 more
+  ⎿  (timeout 10m)
+
+● The reactor test passed on the last run, but with the raised crystal it passed
+  only 2 of 3 runs, so the bot fight is still a bit flaky. I'm running a final
+  smoke test before the report. · summary
+
+● Bash(timeout 300 npm run test:smoke 2>&1 | grep -E "PASSED|FAILED|error" |
+      head -3)
+  ⎿  [smoke] PASSED (no console errors)
+  ⎿  1 file changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\smoke.png
+  ⎿  (timeout 5m 20s)
+
+● Write(reports\13C-graphics.md)
+  ⎿  Wrote 10 lines to reports\13C-graphics.md
+      1 # 13C tunnel door + new creatures + character graphics (2026-12-1
+        7)
+      2 - Deep door: rusted steel blast slab (ribs, rivets, hazard bands,
+         lock wheel, locking bars) in a frame bolted to the rock. Lamp re
+        d→green, seam glows once unlocked. Opening: wheel spins, bars ret
+        ract, the slab lifts with dust and reactor light. Timber supports
+         are textured; puddles are soft wet patches, no longer dark holes
+        ; the med pickup is a glass energy cell with a floor glow ring. S
+        hots: `13C-before/after-door.png`, `-arrive.png`, `13C-after-door
+        -open.png`.
+     … +8 lines (ctrl+o to expand)
+
+● Committing: pulling first, then staging only my files (not the other session's
+  ai-logs).
+
+● Bash(git add CREDITS.md DEVLOG.md public/assets/models/raw/ASSETS-CREATURES.md
+      public/assets/models/raw/{brute,crawler,listener}.glb
+      public/assets/models/{brute,craw…)
+  ⎿  warning: in the working copy of 'DEVLOG.md', LF will be replaced by CR
+     LF the next time Git touches it
+     warning: in the working copy of 'src/enemies/Boss.js', LF will be repl
+     … +9 lines (ctrl+o to expand)
+  ⎿  Updated DEVLOG.md +33 -17
+  ⎿  Updated TECH.md +2 -1
+  ⎿  Updated package.json +2 -1
+  ⎿  Created reports\12M-menu.md +9
+  ⎿  Updated reports\13C-graphics.md +10 -10
+  ⎿  … +20 files changed
+     reports\12M-menu-after-controls.png
+     reports\12M-menu-after-credits.png
+     reports\12M-menu-after-focus.png
+     +17 more
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The autostash didn't re-apply cleanly. Checking for conflicts:
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● Both sides appended a DEVLOG entry (the menu session's 12M and my 13C), so I
+  keep both. For smoke.png I take my newer screenshot.
+
+● Bash(sed -i -e '547d' DEVLOG.md && sed -i -e 's/^=======$//' -e '/^>>>>>>>
+      Stashed changes$/d' DEVLOG.md && grep -c "^<<<<<<<\|^>>>>>>>\|^======="
+      DEVLOG.md; grep -n…)
+  ⎿  0
+     547:## 2026-12-17 · 12M Cinematic main menu, pause menu, loading scree
+     n
+     … +5 lines (ctrl+o to expand)
+  ⎿  2 files changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     DEVLOG.md
+     reports\smoke.png
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+● Conflict resolved with both entries kept. Since the menu session's 12M came
+  in, I'm rebuilding and retesting before pushing:
+
+● Bash(git diff --cached --stat | tail -3; timeout 300 npm run test:smoke 2>&1 |
+      grep -E "PASSED|FAILED|error" | head -3; timeout 600 node
+      scripts/tunnel.mjs 2>&1 | gr…)
+  ⎿   src/scenes/TunnelScene.js                    | 298 ++++++++++++++++++
+     +++++----
+      src/systems/Pickups.js                       |  70 +++++--
+     … +3 lines (ctrl+o to expand)
+  ⎿  4 files changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\09-armory.png
+     reports\09-door.png
+     reports\13C-after-door-open.png
+     +1 more
+  ⎿  (timeout 10m)
+
+  Pushed to main (ctrl+o to expand)
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● I committed and pushed 6062e80 13C tunnel door + new creatures + character 
+  graphics. Build, test:facility, test:tunnel and test:smoke pass. test:reactor
+  passed 2 of 3 runs, and test:death fails, but that failure was there before
+  this task.
+
+  Part 1: tunnel
+  - Door: it's now a heavy blast door: rusted steel slab, rivets, hazard
+    stripes, a lock wheel with two locking bars, and a steel frame bolted to the
+    rock. The status light goes red → green, and a cold seam glows once the
+    door unlocks. To open, the wheel spins, the bars pull back and the slab
+    grinds up into the roof with dust and the reactor's light coming through.
+    The reactor scene now loads 2.4 s after you use the door, up from 1.6 s, so
+    the opening can be seen.
+  - Props:
+    - The beams have a wood texture with knots and damp stains, plus iron
+      straps.
+    - The dark floor circles are now soft wet patches.
+    - The white canister is a glass energy cell with metal caps and a glowing
+      core. It spins slowly and has a glow ring on the floor.
+  - Screenshots: reports/13C-before/after-door.png, -arrive.png,
+    13C-after-door-open.png.
+
+  Part 2: creatures
+  - Echo check: the textures survive optimization unchanged. The near-black came
+    from the shader, which multiplied a dark texture by a forced dark colour
+    (plus a 0.42 tint on the Brute). I fixed it in code; the optimize step
+    didn't need changing. Comparison: reports/13C-echo-check.png.
+  - New models: all three are about 10k triangles and wired in. None was broken
+    enough to fall back to the old version.
+    - Listener: the 4 m boss. Its crystals sit around the chest core and follow
+      the animation. I moved the third crystal from the back up between the
+      shoulder blades, because the bulky body made it almost impossible to hit.
+    - Brute: 2.2 m with a red-orange core.
+    - Crawler: 1.8 m long and green. Its Walk clip from Tripo is broken (it
+      folds the body in half), so I built the walk, idle (0.15×), run (1.8×),
+      lunge and flinch in code. The mesh itself is fine.
+  - Shared look: wet skin, cold blue rim, veins that pulse faster when hunting,
+    eyes coloured per creature, a hit flash with colour split, and the static
+    dissolve on death. The Sleeper is dusty grey with dark eyes until it wakes.
+    Close-ups:
+    reports/13C-after-{echo,brute,crawler,sleeper,listener,listener-boss}.png.
+
+  Facility start: I added a dim, cold work light over the stairs and raised the
+  ambient fill from 0.6 to 0.8. The first room now reads without the flashlight
+  (13C-before/after-start.png, -stairfoot.png).
+
+  Open issues:
+  - test:reactor: in the failed run, the bot died to a slam during the boss
+    fight, so that test is still somewhat flaky.
+  - test:death: fails the same way on the code before my changes. It waits for
+    objective first-echo, but the forest now uses first-echo-weapon. That's
+    Sun's forest flow, so I left it alone.
+  - Frame rate: draw calls are fine (48–58 in the tunnel, 76 at the facility
+    start, 82–84 with a creature on screen). But headless frame rates jumped
+    between 12 and 56 on the same view this session, so I couldn't confirm ≥40
+    FPS on Medium. Please check it on the Iris Xe laptop.
+  - Merge: when pulling, the DEVLOG clashed with the menu session's 12M entry. I
+    kept both entries, rebuilt, and smoke and tunnel passed again before
+    pushing.
+
+  The three Tripo models are credited in CREDITS.md and the DEVLOG is updated.
+  The report is reports/13C-graphics.md, and scripts/creature-look.mjs takes a
+  close-up of each creature.
+
+✻ Cogitated for 14m 34s · done 3:57 AM
+
+※ recap: The 13C graphics pass (tunnel blast door, new Listener/Brute/Crawler creatures, shared creature look, brighter facility start) is done and pushed. Next, check the frame rate on Medium on the Iris Xe laptop, since headless numbers were unreliable.
+  ⎿  Referenced file ..\..\.claude\projects\C--Users-Aryan-Projects-the-last-fre
+     quency\memory\tripo-glb-quirks.md
+  ⎿  Referenced file src\enemies\Echo.js
+  ⎿  Referenced file reports\13C-graphics.md
+  ⎿  Referenced file src\enemies\look.js
+  ⎿  Referenced file scripts\creature-look.mjs
+
+∷ Compacted while idle, before the prompt cache expired · turn off with 
+  "idleCompaction": false in settings.json

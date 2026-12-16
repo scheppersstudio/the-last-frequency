@@ -1,0 +1,1635 @@
+ ▐▛███▛█   Claude Code v2.1.348
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   ~\Projects\the-last-frequency
+
+▎ [✻] [✻] [✻] · Share Claude Code and earn $10 in usage credits · /passes
+
+❯ /clear                                                                        
+
+❯ <pasted_content id="8c34">                                                    
+  Read CLAUDE.md. git pull --rebase --autostash first. Teammate is on 11A       
+  (dialogue.js, objectives, FrequencyPuzzle.js, docs/STORY.md) — don't edit     
+  those. Pull again right before committing.                                    
+                                                                                
+  The facility and reactor look muddy, dark and cheap. Screenshots from         
+  playtest show: (1) generator room almost black, props look melted/blobby      
+  (low-quality Tripo meshes), sharp white dust dots everywhere look like noise, 
+  a spiky claw-shaped prop in front; (2) security door has a smeared texture,   
+  bent bars, doesn't fit its frame; (3) reactor: the procedural Listener        
+  stand-in reads as a pile of spheres (looks like a cartoon mouse, not horror), 
+  the red spotlight cone renders as a solid red shape, flat white/peach         
+  squares float in the air, claw props again. Goal: clean, readable, realistic  
+  sci-fi horror like C:\Projects\refs\gamepic.png if it exists on this PC.      
+                                                                                
+  First take "before" screenshots (npm run look or Playwright) of: facility     
+  entrance, generator room, security door, tunnel, reactor arena →              
+  reports/13G-before-*.png.                                                     
+                                                                                
+  1. Remove bad props: any Tripo mesh that looks melted or spiky in these       
+  scenes (generator, machinery_hanging, cable_bundle, door_security, blobby     
+  props — check each with a screenshot). Replace with (a) pieces from           
+  ext/scifi_lab.glb, ext/scifi_corridor.glb, ext/reactor_core_ext.glb, or (b)   
+  clean procedural geometry (boxes/cylinders with bevel feel) using our         
+  metal_rust / metal_floor / concrete PBR textures with correct UV scale.       
+  Generator = clean procedural machine: box body, cylinders, pipes, blinking    
+  status lights, vents.                                                         
+  2. Security door: rebuild procedurally — two heavy sliding panels in a thick  
+  steel frame that fits the wall opening exactly, metal texture, yellow/black   
+  hazard stripe at top and bottom, a small red/green status light, panel seam   
+  line. Opening animation slides the panels apart.                              
+  3. Lighting: each room gets a readable light setup — 1–2 practical lights     
+  (ceiling strips with emissive material + a matching                           
+  PointLight/RectAreaLight), cold blue fill, warm emergency red accents, small  
+  emissive screens/status LEDs. Raise ambient/hemisphere a little so            
+  silhouettes read without the flashlight, but keep the corners dark. Keep      
+  bloom subtle. Make light pools on the floor visible.                          
+  4. Dust: fewer particles, smaller, soft round sprite texture (radial          
+  gradient), low opacity, additive, only lit near lights. No hard white dots.   
+  5. Reactor: the red cone must be a soft additive volumetric fake (gradient    
+  alpha fading to 0 at the edges and the far end, depthWrite false) or removed. 
+  Replace floating flat squares with proper meshes: small holographic screens   
+  with a frame and emissive UI texture, or delete them. Fix the orange floor    
+  strips so they look like recessed light strips (thin, emissive, inside a      
+  groove), not painted lines. Break up the repeating wall texture (vary UV      
+  offset, add pipes/panels/cables).                                             
+  6. Listener stand-in (until listener.glb exists): replace the sphere pile     
+  with a tall, thin, unsettling silhouette — elongated body made of dark        
+  segmented plates, long arms, cracked core glowing blue in the chest, faint    
+  flickering signal distortion, emissive cracks. It should read as horror, not  
+  cute. If public/assets/models/raw/listener.glb exists, use it instead and     
+  keep the stand-in as fallback.                                                
+  7. Remove any leftover spiky/claw props anywhere in the facility, tunnel and  
+  reactor.                                                                      
+                                                                                
+  Budgets: ≥40 FPS on Medium, ≤90 draw calls per scene (merge static            
+  geometry/instancing). Take "after" screenshots at the same spots →            
+  reports/13G-after-*.png. Build, run test:facility, test:tunnel, test:reactor, 
+  test:smoke. Update DEVLOG and CREDITS if new assets used. Commit "13G         
+  facility + reactor graphics pass" and push. Write reports/13G-graphics.md     
+  (max 12 lines).                                                               
+  </pasted_content id="8c34">                                                   
+
+  Searched for 1 pattern, listed 2 directories, ran 3 shell commands · 1 failed (ctrl+o to expand)
+
+● Pulled the teammate's 11A changes. Next: take the "before" screenshots, then
+  go through the facility, tunnel and reactor code.
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+❯ /login                                                                        
+  ⎿  Login successful
+
+❯ continue                                                                      
+
+● Bash(git pull --rebase --autostash 2>&1 | tail -1; python - <<'EOF'
+      import re…)
+  ⎿  Already up to date.
+     42:  ['secdoor', [0.3, -29.5], [0, 1.4, -34.5], LIT],
+
+     ✓ built in 1.98s
+  ⎿  Updated scripts\look.mjs +1
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+
+● Bash(ONLY=corridor,generator,secdoor node scripts/look.mjs 13G-before facility
+      2>&1 | grep -v "^$" | tail -5; ONLY=arrive,ambush,door node
+      scripts/look.mjs 13G-befor…)
+  ⎿  [look] corridor draws 64  tris 85.8k  fps 44.5
+     [look] generator draws 62  tris 104.3k  fps 50.3
+     [look] secdoor draws 52  tris 91.3k  fps 52.0
+     … +6 lines (ctrl+o to expand)
+  ⎿  9 files changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\13G-before-ambush.png
+     reports\13G-before-arrive.png
+     reports\13G-before-corridor.png
+     +6 more
+  ⎿  (timeout 6m 40s)
+
+  Read 5 files, ran 1 shell command (ctrl+o to expand)
+
+● Before shots are saved. Now reading the reactor code for the red cones,
+  floating panels and floor strips.
+
+  Searched for 1 pattern, ran 10 shell commands (ctrl+o to expand)
+
+● Mapping the light/door update loop, then I'll write the new procedural kit
+  (generator, door, lights, dust, cones, screens).
+
+  Read 1 file, ran 5 shell commands (ctrl+o to expand)
+
+● Writing the shared procedural kit now (generator, door, hazard/UI textures,
+  soft volumetric cone).
+
+● Write(src\scenes\facility\kit.js)
+  ⎿  Wrote 345 lines to src\scenes\facility\kit.js
+       1 import * as THREE from 'three';
+       2 
+       3 /**
+       4  * Clean procedural sci-fi pieces (13G graphics pass) that repla
+         ce the melted Tripo props:
+       5  * the generator, the security door, framed holo screens, recess
+         ed light strips, ceiling light
+       6  * fixtures and a soft additive light cone. Everything is boxes/
+         cylinders on our PBR metals,
+       7  * built in a local Group so callers can mergeStatic() it (one d
+     … +339 lines (~15 KB) (ctrl+o to expand)
+
+● Now the dust: fewer, smaller, soft, and only visible near lights.
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='src/scenes/facility/models.js'; s=open(p,encoding='utf8').read()…)
+  ⎿  Updated src\scenes\facility\models.js +201 -181
+        1 -import * as THREE from 'three';                               
+        2 -                                                              
+        3 -/**                                                           
+        4 - * Free environment models (Sketchfab, CC BY 4.0 — see CREDITS
+          -.md) prepared for the facility:                               
+        5 - *  - scifi_corridor.glb ("Sci-Fi Corridor - Revisited 2019", 
+          -mesh-masters): a half tube (one wall).                        
+        6 - *    Laid out as instanced segments, the wall/columns mirrore
+          -d for the other side.                                         
+        7 - *  - scifi_lab.glb ("Sci-fi lab", a_wilczek): a bright white 
+          -lab, darkened and dirtied here,                               
+        8 - *    transmission glass swapped for cheap transparent glass. 
+          -lod1 = same layout, fewer triangles.                          
+        9 - * The optimised GLBs are meshopt-quantised (int16 positions +
+          - node scale), so their geometry is                            
+       10 - * never re-baked with big transforms; instances carry the ful
+          -l matrix instead.                                             
+       11 - */                                                           
+       12 -                                                              
+       13 -/** Corridor model units are cm. */                           
+       14 -export const TUBE_CM = 0.01;                                  
+       15 -/** Interior profile at scale 1 (cm), measured with raycasts: 
+          -walkway y, portal, walls. */                                  
+       16 -export const TUBE_PROFILE = { walkY: 9, portalHalfW: 45, porta
+          -lTop: 142, ceil: 172, wallIn: 107, len: 768 };                
+       17 -                                                              
+       18 -const _m = new THREE.Matrix4();                               
+       19 -const MIRROR_X = new THREE.Matrix4().makeScale(-1, 1, 1);     
+       20 -                                                              
+       21 -/** Copy of a geometry with reversed triangle winding (for mir
+          -rored instances). */                                          
+       22 -function flipWinding(geo) {                                   
+       23 -  const g = geo.clone();                                      
+       24 -  if (!g.index) g.setIndex([...Array(g.attributes.position.cou
+          -nt).keys()]);                                                 
+       25 -  const idx = g.index.array.slice();                          
+       26 -  for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i +
+          - 2]] = [idx[i + 2], idx[i + 1]];                              
+       27 -  g.setIndex(new THREE.BufferAttribute(idx, 1));              
+       28 -  return g;                                                   
+       29 -}                                                             
+       30 -                                                              
+       31 -/**                                                           
+       32 - * Instanced corridor tube: one InstancedMesh per GLB mesh (+ 
+          -mirrored wall and columns),                                   
+       33 - * one instance per segment. segments: [Matrix4] (segment orig
+          -in, already scaled to metres).                                
+       34 - * Returns { group, materials: {name: material} }.            
+       35 - */                                                           
+       36 -export function buildTubeCorridor(gltf, segments, { skip = /Do
+          -orway_door/, mirror = /Wall|Column/ } = {}) {                 
+       37 -  const group = new THREE.Group();                            
+       38 -  group.name = 'tube-corridor';                               
+       39 -  const materials = {};                                       
+       40 -  gltf.scene.updateMatrixWorld(true);                         
+     … +342 lines (ctrl+o to expand)
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● Now the facility edits: generator room, security door, fixtures, lights.
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='src/scenes/FacilityScene.js'; s=open(p,encoding='utf8').read()…)
+  ⎿  Updated src\scenes\FacilityScene.js +25 -8
+       8  import { FOREST_MARKINGS } from '../data/signals.js';
+       9  import { rng, buildHologram, puddleGeometry, debrisGeometry, ca
+          bleGeometry, paperGeometry, paperTexture } from './facility/dre
+          ssing.js';
+      10  import { TUBE_CM, TUBE_PROFILE, buildTubeCorridor, prepareLab,
+          shareMaterials, buildDust, meshBox } from './facility/models.js
+          ';
+      11 +import { buildGenerator, buildSecurityDoor, hazardMaterial, lig
+         +htFixture, recessedStrip, cyl, part, boxGeo } from './facility/
+         +kit.js';                                                       
+      12 
+      13  // --- layout (metres; the player walks towards -z) -----------
+          -------------------------
+      14  const T = 0.25; // wall thickness
+     ...
+      43  const SLEEPER_TUBES = [[-4.5, -43.6], [4.5, -48.2], [-4.5, -52.
+          8], [4.5, -39]]; // tubes with an Echo inside
+      44 
+      45  /** GLB props: how each is sized (normalize spec) and turned to
+           face +z. */
+      46 +// 13G: generator, pipes, cable_bundle and door_security (melte
+         +d / spiky Tripo meshes) are gone:                              
+      47 +// the generator, the pipe runs and the security door are proce
+         +dural (facility/kit.js).                                       
+      48  const PROPS = {
+      46 -  generator: { spec: { length: 1 }, yaw: 0 },                  
+      47 -  pipes: { spec: { height: 1 }, yaw: 0 },                      
+      49    freq_console: { spec: { height: 1 }, yaw: 0 },
+      50    server_rack: { spec: { height: 1 }, yaw: 0 },
+      51    containment_tube: { spec: { height: 1 }, yaw: 0 },
+      52    access_card: { spec: { maxDim: 1 }, yaw: 0 },
+      52 -  door_security: { spec: { height: 1 }, yaw: Math.PI / 2 },    
+      53    warning_sign: { spec: { height: 1 }, yaw: Math.PI / 2 },
+      54 -  cable_bundle: { spec: { maxDim: 1 }, yaw: 0, tint: 0.3 }, // 
+         -its texture is near white: darken to rubber                    
+      54  };
+      55  /** Free Sketchfab environment models (CC BY 4.0), loaded as th
+          ey are. */
+      56  const ENV_MODELS = ['scifi_corridor', 'scifi_lab', 'scifi_lab_l
+          od1'];
+     ...
+      78      this.spawn = { position: new THREE.Vector3(0, STAIR.top, 7)
+          , yaw: 0 };
+      79      this.env = {
+      80        fogColor: 0x040508, fogDensity: 0.075, moonIntensity: 0,
+          sky: false,
+      82 -      hemiIntensity: 0.12, hemiSky: 0x3a3438, hemiGround: 0x0a0
+         -808, exposure: 1.1,                                            
+      81 +      hemiIntensity: 0.3, hemiSky: 0x3c4a62, hemiGround: 0x0d0a
+         +0a, exposure: 1.15,                                            
+      82      };
+      83      this.surface = 'concrete';
+      84      this.ambience = 'facility_hum';
+     ...
+      133        paper: new THREE.MeshStandardMaterial({ map: paperTextur
+           e(), roughness: 0.95, color: 0x9a968c, side: THREE.DoubleSide
+           }),
+      134        cable: new THREE.MeshStandardMaterial({ color: 0x0b0b0c,
+            roughness: 0.6 }),
+      135        glass: new THREE.MeshStandardMaterial({ color: 0x9fc8e0,
+            roughness: 0.08, metalness: 0.2, transparent: true, opacity:
+           0.12, depthWrite: false, side: THREE.DoubleSide }),
+      136 +      hazard: hazardMaterial(),                               
+      137 +      // cold practical light (ceiling fixtures): dim battery 
+          +glow before the power, full after                             
+      138 +      strip: new THREE.MeshStandardMaterial({ color: 0x0c0e10,
+          + emissive: 0xcfe2ff, emissiveIntensity: 0.6 }),               
+      139 +      housing: new THREE.MeshStandardMaterial({ color: 0x20232
+          +6, roughness: 0.5, metalness: 0.8 }),                         
+     … +36 lines (ctrl+o to expand)
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='src/scenes/FacilityScene.js'; s=open(p,encoding='utf8').read()…)
+  ⎿  326:        recessedStrip(this.static, { channel: dark, light: red },
+     len - 0.2, [s * NW, 0.28, mid], (-s * Math.PI) / 2, { h: 0.07, depth:
+     0.05, core: 0.014 });
+  ⎿  Updated src\scenes\FacilityScene.js +1 -1
+      323        const mid = (za + zb) / 2;
+      324        for (const s of [-1, 1]) {
+      325          // low red emergency strip recessed in a dark channel;
+            the ceiling one in a housing
+      326 -        recessedStrip(this.static, { channel: dark, light: red
+          - }, len - 0.2, [s * NW, 0.28, mid], s * -Math.PI / 2 + Math.PI
+          - / 2 * 0 + (s < 0 ? Math.PI / 2 : -Math.PI / 2) - (s < 0 ? Mat
+          -h.PI / 2 : -Math.PI / 2) + (s < 0 ? Math.PI / 2 : -Math.PI / 2
+          -), { h: 0.07, depth: 0.05, core: 0.014 });                    
+      326 +        recessedStrip(this.static, { channel: dark, light: red
+          + }, len - 0.2, [s * NW, 0.28, mid], (-s * Math.PI) / 2, { h: 0
+          +.07, depth: 0.05, core: 0.014 });                             
+      327          this.#b([0.09, 0.05, len - 0.2], [s * (NW - 0.05), H -
+            0.04, mid], dark, { collider: false });
+      328          this.#b([0.03, 0.015, len - 0.3], [s * (NW - 0.05), H
+           - 0.07, mid], red, { collider: false });
+      329        }
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='src/scenes/FacilityScene.js'; s=open(p,encoding='utf8').read()…)
+  ⎿      gen.group.position.copy(gp);
+         gen.group.rotation.y = Math.PI / 2; // front (local +z) faces +x,
+     the door
+     … +23 lines (ctrl+o to expand)
+  ⎿  Updated src\scenes\FacilityScene.js +33 -19
+      364    }
+      365 
+      366    #generatorRoom() {
+      367 -    const g = this.glbs;                                      
+      367      const cx = (GEN.x0 + GEN.x1) / 2;
+      368      const cz = (GEN.z0 + GEN.z1) / 2;
+      370 -    this.zones.gen.push(this.#single('generator', { x: cx - 1,
+          - z: cz + 0.2, size: 3.2 }));                                  
+      371 -    this.zones.gen.push(this.#instances('pipes', [            
+      372 -      { x: GEN.x0 + 0.4, z: cz + 1.5, rotY: Math.PI / 2, size:
+          - 2.6 },                                                       
+      373 -      { x: GEN.x0 + 0.4, z: cz - 1.6, rotY: Math.PI / 2, size:
+          - 2.6 },                                                       
+      374 -      { x: cx - 2.5, z: GEN.z0 - 0.45, rotY: Math.PI, size: 2.
+          -4 },                                                          
+      375 -    ]));                                                      
+      376 -    this.#instances('cable_bundle', [                         
+      377 -      { x: cx + 1.4, z: cz - 0.6, rotY: 0.6, size: 1.0 },     
+      378 -      { x: cx - 3.2, z: cz - 2.6, rotY: 2.2, size: 0.8 },     
+      379 -    ], { collide: false });                                   
+      369 +    const { paint, dark, rust, hazard, housing, strip, red } =
+          + this.mats;                                                   
+      370 +    // the generator: procedural machine (facility/kit.js), me
+          +rged, control side facing the door                            
+      371 +    this.genLampMat = new THREE.MeshBasicMaterial({ color: new
+          + THREE.Color(2.5, 0.15, 0.1) });                              
+      372 +    this.genScreenMat = new THREE.MeshBasicMaterial({ color: n
+          +ew THREE.Color(0.25, 0.7, 1.1) });                            
+      373 +    const gen = buildGenerator({ paint, dark, pipe: rust, haza
+          +rd, screen: this.genScreenMat, led: this.genLampMat });       
+      374 +    const gp = new THREE.Vector3(cx - 1.2, 0, cz + 0.2);      
+      375 +    gen.group.position.copy(gp);                              
+      376 +    gen.group.rotation.y = Math.PI / 2; // front (local +z) fa
+          +ces +x, the door                                              
+      377 +    this.root.add(gen.group);                                 
+      378 +    mergeStatic(gen.group);                                   
+      379 +    this.zones.gen.push(gen.group);                           
+      380 +    this.physics.addBox(new THREE.Vector3(gp.x, 0.75, gp.z), n
+          +ew THREE.Vector3(1.5, 1.5, 3.3));                             
+      381 +    // pipe runs on the west and north walls (replaces the Tri
+          +po pipes): flanged, bracketed                                 
+      382 +    const pipes = new THREE.Group();                          
+      383 +    const wx = GEN.x0 + 0.22;                                 
+      384 +    for (const [y, r] of [[2.3, 0.08], [2.55, 0.055]]) {      
+      385 +      part(pipes, cyl(r, GEN.z0 - GEN.z1, 'z', 12), rust, [wx 
+          ++ (r > 0.06 ? 0 : 0.12), y, cz]);                             
+      386 +      for (let z = GEN.z1 + 0.8; z < GEN.z0; z += 1.6) part(pi
+          +pes, cyl(r + 0.025, 0.06, 'z', 12), dark, [wx + (r > 0.06 ? 0 
+          +: 0.12), y, z]);                                              
+      387 +    }                                                         
+      388 +    for (let z = GEN.z1 + 0.8; z < GEN.z0; z += 1.6) part(pipe
+          +s, boxGeo([0.3, 0.05, 0.06], 0.5), dark, [GEN.x0 + 0.15, 2.2, 
+          +z]);                                                          
+      389 +    // a drop into a valve box                                
+      390 +    part(pipes, cyl(0.06, 1.85, 'y', 12), rust, [wx, 1.37, cz 
+          +- 2.2]);                                                      
+      391 +    part(pipes, boxGeo([0.3, 0.4, 0.3], 0.5), paint, [wx + 0.0
+          +2, 0.2 + 0.2, cz - 2.2]);                                     
+      392 +    part(pipes, new THREE.TorusGeometry(0.1, 0.018, 6, 14), re
+          +d, [wx + 0.19, 0.48, cz - 2.2], [0, Math.PI / 2, 0]);         
+     … +31 lines (ctrl+o to expand)
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='src/scenes/FacilityScene.js'; s=open(p,encoding='utf8').read()…)
+  ⎿  Updated src\scenes\FacilityScene.js +23 -6
+      389      // a drop into a valve box
+      390      part(pipes, cyl(0.06, 1.85, 'y', 12), rust, [wx, 1.37, cz
+           - 2.2]);
+      391      part(pipes, boxGeo([0.3, 0.4, 0.3], 0.5), paint, [wx + 0.0
+           2, 0.2 + 0.2, cz - 2.2]);
+      392 -    part(pipes, new THREE.TorusGeometry(0.1, 0.018, 6, 14), re
+          -d, [wx + 0.19, 0.48, cz - 2.2], [0, Math.PI / 2, 0]);         
+      392 +    part(pipes, new THREE.TorusGeometry(0.1, 0.018, 6, 14), da
+          +rk, [wx + 0.19, 0.48, cz - 2.2], [0, Math.PI / 2, 0]);        
+      393      part(pipes, cyl(0.05, GEN.x1 - GEN.x0 - 0.6, 'x', 10), rus
+           t, [cx, 2.62, GEN.z0 - 0.2]);
+      394      this.root.add(pipes);
+      395      mergeStatic(pipes);
+     ...
+      528 
+      529    #securityDoor() {
+      530      const z = CORRIDOR_END;
+      531 -    const door = this.#single('door_security', { x: 0, z: z - 
+          -0.05, size: 2.6, collide: false });                           
+      532 -    this.secDoor = door ?? this.box([SEC_W, 2.6, 0.15], [0, 1.
+          -3, z - 0.05], this.mats.rust, { cast: false, collider: false }
+          -);                                                            
+      531 +    // procedural heavy door: steel frame that fits the openin
+          +g exactly (SEC_W x 2.6), two panels                           
+      532 +    // sliding apart into the wall, hazard bands, status lamp 
+          +(red → green with the card)                                   
+      533 +    const { steel, frame, dark, hazard } = this.mats;         
+      534 +    this.readerMat = new THREE.MeshBasicMaterial({ color: new 
+          +THREE.Color(2.4, 0.2, 0.1) });                                
+      535 +    const door = buildSecurityDoor({ steel, frameMat: frame, d
+          +ark, hazard, lamp: this.readerMat }, SEC_W, 2.6);             
+      536 +    const at = (o) => {                                       
+      537 +      o.position.set(0, 0, z);                                
+      538 +      this.root.add(o);                                       
+      539 +      mergeStatic(o);                                         
+      540 +      return o;                                               
+      541 +    };                                                        
+      542 +    at(door.frame);                                           
+      543 +    this.secPanels = [at(door.left), at(door.right)];         
+      544 +    this.secDoor = new THREE.Group();                         
+      545 +    this.secDoor.add(...this.secPanels.map((g) => g.children).
+          +flat().map((m) => m)); // placeholder, replaced below         
+      546 +    this.secDoor = door.left; // interaction target (either pa
+          +nel opens it)                                                 
+      547      this.secDoorCollider = this.physics.addBox(new THREE.Vecto
+           r3(0, 1.3, z - 0.1), new THREE.Vector3(SEC_W, 2.6, 0.3));
+      534 -    this.secDoorX = this.secDoor.position.x;                  
+      548 +    // light pool in front of the door (see #lights: anteLight
+          +)                                                             
+      549      // card reader on the corridor wall beside the door
+      550      const reader = new THREE.Group();
+      551      const body = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.
+           26, 0.16), this.mats.dark);
+      538 -    this.readerMat = new THREE.MeshBasicMaterial({ color: new 
+          -THREE.Color(2.4, 0.2, 0.1) });                                
+      552      const led = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.0
+           4, 0.1), this.readerMat);
+      553      led.position.set(-0.03, 0.08, 0);
+      554      reader.add(body, led);
+     ...
+      557      const open = { prompt: 'Use the access card', onInteract:
+           () => this.#useDoor() };
+     … +23 lines (ctrl+o to expand)
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='src/scenes/FacilityScene.js'; s=open(p,encoding='utf8').read()…)
+  ⎿  src/scenes/FacilityScene.js:544:    this.secDoor = door.left; // inter
+     action target (either panel opens it)
+     src/scenes/FacilityScene.js:545:    this.secDoorCollider = this.physic
+     … +13 lines (ctrl+o to expand)
+  ⎿  Updated src\scenes\FacilityScene.js -3
+      541      };
+      542      at(door.frame);
+      543      this.secPanels = [at(door.left), at(door.right)];
+      544 -    this.secDoor = new THREE.Group();                         
+      545 -    this.secDoor.add(...this.secPanels.map((g) => g.children).
+          -flat().map((m) => m)); // placeholder, replaced below         
+      544      this.secDoor = door.left; // interaction target (either pa
+           nel opens it)
+      545      this.secDoorCollider = this.physics.addBox(new THREE.Vecto
+           r3(0, 1.3, z - 0.1), new THREE.Vector3(SEC_W, 2.6, 0.3));
+      548 -    // light pool in front of the door (see #lights: anteLight
+          -)                                                             
+      546      // card reader on the corridor wall beside the door
+      547      const reader = new THREE.Group();
+      548      const body = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.
+           26, 0.16), this.mats.dark);
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Generator and security door are rebuilt. Next: wire up the facility lights and
+  dust, then the reactor.
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='src/scenes/FacilityScene.js'; s=open(p,encoding='utf8').read()…)
+  ⎿  46:// 13G: generator, pipes, cable_bundle and door_security (melted /
+     spiky Tripo meshes) are gone:
+     525:    this.labDust = buildDust([LAB.x0 + 0.1, LAB.x1 - 0.1, 0.2, 3.6
+     … +7 lines (ctrl+o to expand)
+  ⎿  Updated src\scenes\FacilityScene.js +25 -8
+      522      }
+      523      this.#sign(LAB.x0 + 0.03, 1.9, LAB.door - 1.6, Math.PI / 2
+           , 0.5);
+      524      // dust in the stale air
+      525 -    this.labDust = buildDust([LAB.x0 + 0.1, LAB.x1 - 0.1, 0.2,
+          - 3.6, LAB.z1 + 0.1, LAB.z0 - 0.1], 260, r);                   
+      525 +    this.labDust = buildDust([LAB.x0 + 0.1, LAB.x1 - 0.1, 0.2,
+          + 3.6, LAB.z1 + 0.1, LAB.z0 - 0.1], 110, r, [], 3.5);          
+      526      this.root.add(this.labDust);
+      527    }
+      528 
+     ...
+      637        [LAB.x0 + 1.5, ly, LAB.z1 + 1.5, LAB.x0 + 2.5, ly, LAB.d
+           oor + 2, 2.4], [LAB.x1 - 2, ly, LAB.z0 - 1, LAB.x1 - 1.2, ly,
+           LAB.z1 + 4, 1.2],
+      638        [-3, 5.6, -41, 2.6, 5.6, -47, 2.2], [3.5, 5.6, -50, -2.0
+           , 5.6, -55, 2.8], [GEN.x1 - 3, y, GEN.z0 - 1, GEN.x1 - 0.6, y,
+            GEN.z0 - 4, 0.8],
+      639      ]), cable);
+      640 -    this.#instances('cable_bundle', [                         
+      641 -      { x: -0.75, z: TUBES[1] + 1.5, rotY: 1.2, size: 0.6 }, {
+          - x: LAB.x0 + 4.5, z: LAB.z1 + 1.0, rotY: 2.6, size: 0.8 },    
+      642 -      { x: 6.6, z: -64.5, rotY: 0.4, size: 0.9 }, { x: -6.5, z
+          -: -47.5, rotY: 2.0, size: 1.0 },                              
+      643 -    ], { collide: false });                                   
+      640      this.#sign(-NW + 0.03, 1.7, ante, Math.PI / 2, 0.5);
+      645 -    this.corridorDust = buildDust([-0.9, 0.9, 0.15, 2.3, CORRI
+          -DOR_END + 0.2, STAIR.zBottom], 300, r);                       
+      641 +    this.corridorDust = buildDust([-1.6, 1.6, 0.15, 2.8, CORRI
+          +DOR_END + 0.2, STAIR.zBottom], 160, r);                       
+      642      this.root.add(this.corridorDust);
+      643    }
+      644 
+     ...
+      659      ];
+      660      // the room light lives in the generator room, or in the l
+           ab while the player is near it
+      661      this.roomLight = { gen: this.lights[2].position.clone(), l
+           ab: new THREE.Vector3((LAB.x0 + LAB.x1) / 2 - 0.5, LAB.h - 0.9
+           , (LAB.z0 + LAB.z1) / 2) };
+      662 +    // 13G practicals: the generator room's ceiling fixture (c
+          +old fill, dim on battery before the                           
+      663 +    // power) and the antechamber light in front of the securi
+          +ty door (red before, cold after)                              
+      664 +    const gcx = (GEN.x0 + GEN.x1) / 2;                        
+      665 +    this.genFill = mk(gcx + 0.6, H - 0.35, (GEN.z0 + GEN.z1) /
+          + 2, 0x86a8ff, 2.6, 9);                                        
+      666 +    this.anteLight = mk(0, H - 0.3, (ANTE + CORRIDOR_END) / 2,
+          + 0xff3a22, 1.8, 7);                                           
+      667 +    this.corridorDust.setLights([this.lights[0].position, this
+          +.lights[1].position, this.anteLight.position], 3.4);          
+      668 +    this.labDust.setLights([this.roomLight.lab], 4);          
+      669    }
+      670 
+      671    // --- prop helpers ----------------------------------------
+           --------------------------
+     ...
+      1071      let on = 0;
+      1072      let flick = 1;
+      1073      let labFlick = 0;
+      1074 +    const blink = Math.sin(t * 5.5) > 0 ? 1 : 0.15;          
+      1075      if (!this.power) {
+      1072 -      this.mats.red.emissiveIntensity = 1.6 * red;           
+     … +25 lines (ctrl+o to expand)
+
+● Bash(npm run build 2>&1 | grep -i "error\|built" | head;
+      ONLY=corridor,generator,secdoor node scripts/look.mjs 13G-wip facility
+      2>&1 | tail -5)
+  ⎿  ✓ built in 1.46s
+     [look] corridor draws 73  tris 67.6k  fps 43.7
+     [look] generator draws 78  tris 73.0k  fps 55.2
+     [look] secdoor draws 64  tris 78.3k  fps 50.7
+  ⎿  3 files changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\13G-wip-corridor.png
+     reports\13G-wip-generator.png
+     reports\13G-wip-secdoor.png
+  ⎿  (timeout 5m)
+
+  Read 2 files (ctrl+o to expand)
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='src/scenes/FacilityScene.js'; s=open(p,encoding='utf8').read()…)
+  ⎿  400:    // a red emergency beacon over the console (lights[2]), status
+      LEDs on the machine
+     663:    this.roomLight = { gen: this.lights[2].position.clone(), lab:
+     … +8 lines (ctrl+o to expand)
+  ⎿  Updated src\scenes\FacilityScene.js +19 -17
+      78      this.spawn = { position: new THREE.Vector3(0, STAIR.top, 7)
+          , yaw: 0 };
+      79      this.env = {
+      80        fogColor: 0x040508, fogDensity: 0.075, moonIntensity: 0,
+          sky: false,
+      81 -      hemiIntensity: 0.3, hemiSky: 0x3c4a62, hemiGround: 0x0d0a
+         -0a, exposure: 1.15,                                            
+      81 +      hemiIntensity: 0.42, hemiSky: 0x3c4a62, hemiGround: 0x0d0
+         +a0a, exposure: 1.15,                                           
+      82      };
+      83      this.surface = 'concrete';
+      84      this.ambience = 'facility_hum';
+     ...
+      142      const paint = rust.clone();
+      143      paint.color.setHex(0x7d8a80);
+      144      paint.userData.tileM = 1.2;
+      145 -    const steel = rust.clone();                               
+      146 -    steel.color.setHex(0x9aa4ad);                             
+      147 -    steel.roughness = 0.85;                                   
+      148 -    steel.userData.tileM = 1.0;                               
+      149 -    const frame = rust.clone();                               
+      150 -    frame.color.setHex(0x5b6168);                             
+      151 -    frame.userData.tileM = 0.9;                               
+      145 +    // door steel: clean grey paint, the rust set only lends i
+          +ts normal map (wear, dents)                                   
+      146 +    const steelOf = (hex, rough) => {                         
+      147 +      const m = new THREE.MeshStandardMaterial({ color: hex, r
+          +oughness: rough, metalness: 0.7, normalMap: rust.normalMap, ao
+          +Map: rust.aoMap });                                           
+      148 +      if (m.normalMap) m.normalScale.set(0.7, 0.7);           
+      149 +      m.userData.tileM = 1.0;                                 
+      150 +      return m;                                               
+      151 +    };                                                        
+      152 +    const steel = steelOf(0x5d656e, 0.55);                    
+      153 +    const frame = steelOf(0x34393f, 0.6);                     
+      154      Object.assign(this.mats, { paint, steel, frame });
+      155 
+      156      this.#shell();
+     ...
+      533      // procedural heavy door: steel frame that fits the openin
+           g exactly (SEC_W x 2.6), two panels
+      534      // sliding apart into the wall, hazard bands, status lamp 
+           (red → green with the card)
+      535      const { steel, frame, dark, hazard } = this.mats;
+      534 -    this.readerMat = new THREE.MeshBasicMaterial({ color: new 
+          -THREE.Color(2.4, 0.2, 0.1) });                                
+      536 +    this.readerMat = new THREE.MeshBasicMaterial({ color: new 
+          +THREE.Color(1.3, 0.06, 0.03) });                              
+      537      const door = buildSecurityDoor({ steel, frameMat: frame, d
+           ark, hazard, lamp: this.readerMat }, SEC_W, 2.6);
+      538      const at = (o) => {
+      539        o.position.set(0, 0, z);
+     ...
+      657      this.lights = [
+      658        mk(0, TUBE_CEIL - 0.35, TUBES[0], 0xff2a18, 2.6, 10),
+     … +49 lines (ctrl+o to expand)
+  ⎿  … +1 file changed
+     src\scenes\facility\kit.js
+
+● Facility tuned. Now the reactor: procedural hanging machinery, soft beacon
+  cones, framed holo screens, recessed strips, wall variety.
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='src/scenes/ReactorScene.js'; s=open(p,encoding='utf8').read()…)
+  ⎿  Updated src\scenes\ReactorScene.js +31 -8
+      11  import { fitGLB, instancedFromGLB, mergeStatic, buildRechargeCe
+          ll } from './forest/props.js';
+      12  import { rng, buildHologram, hologramMaterial, cableGeometry, d
+          ebrisGeometry, paperTexture } from './facility/dressing.js';
+      13  import { coreMaterial, beamMaterial, barrierMaterial, buildFrag
+          ments } from './reactor/fx.js';
+      14 +import { lightConeMaterial, uiAtlasTexture, framedScreen, reces
+         +sedStrip, floorGroove, offsetUV, cyl, part, boxGeo } from './fa
+         +cility/kit.js';                                                
+      15 
+      16  // --- layout (metres): a round chamber, the core hangs over a 
+          pit, a bridge leads to it -----
+      17  const R = 15; // wall radius
+     ...
+      79    async load() {
+      80      const l = this.game.loader;
+      81      const maraPath = assets.has('assets/models/mara.glb') ? 'as
+          sets/models/mara.glb' : null;
+      81 -    const [core, panel, machinery, cables, sign, mara, wall, fl
+         -oor] = await Promise.all([                                     
+      82 +    // 13G: machinery_hanging + cable_bundle (melted / claw-lik
+         +e Tripo meshes) replaced by procedural units                   
+      83 +    const [core, panel, sign, mara, wall, floor] = await Promis
+         +e.all([                                                        
+      84        l.tryGLB('assets/models/reactor_core_ext.glb'),
+      85        l.tryGLB('assets/models/control_panel.glb'),
+      84 -      l.tryGLB('assets/models/machinery_hanging.glb'),         
+      85 -      l.tryGLB('assets/models/cable_bundle.glb'),              
+      86        l.tryGLB('assets/models/warning_sign.glb'),
+      87        maraPath ? l.tryGLB(maraPath) : null,
+      88        l.pbrMaterial('reactor_wall', { color: 0x3a3f44, roughnes
+          s: 0.6, metalness: 0.6 }, [1, 1]),
+     ...
+      90        Echo.preload(l),
+      91        Boss.preload(l),
+      92      ]);
+      93 -    this.glbs = { core, panel, machinery, cables, sign, mara };
+      93 +    this.glbs = { core, panel, sign, mara };                   
+      94      wall.userData.tileM = 2.5;
+      95      wall.color.multiplyScalar(0.55);
+      96      floor.userData.tileM = 1.5;
+     ...
+      102        cyan: new THREE.MeshStandardMaterial({ color: 0x02080a,
+           emissive: 0x4fd8ff, emissiveIntensity: 1.6 }),
+      103        screen: new THREE.MeshStandardMaterial({ color: 0x03070a
+           , emissive: 0x58c8ff, emissiveIntensity: 1.1 }),
+      104        cable: new THREE.MeshStandardMaterial({ color: 0x0b0b0c,
+            roughness: 0.6 }),
+      105 -      hazard: new THREE.MeshStandardMaterial({ color: 0x8a6a10
+          -, roughness: 0.8, metalness: 0.2 }),                          
+      105 +      hazard: new THREE.MeshStandardMaterial({ color: 0x5a4610
+          +, roughness: 0.8, metalness: 0.2 }),                          
+      106 +      // recessed light strips: thin emissive cores in dark ch
+          +annels                                                        
+      107 +      stripRed: new THREE.MeshStandardMaterial({ color: 0x1403
+          +03, emissive: 0xff3018, emissiveIntensity: 1.3 }),            
+      108 +      channel: new THREE.MeshStandardMaterial({ color: 0x0d0f1
+          +1, roughness: 0.5, metalness: 0.8 }),                         
+      109 +      bezel: new THREE.MeshStandardMaterial({ color: 0x1b1f24,
+          + roughness: 0.45, metalness: 0.85 }),                         
+      110 +      holo: new THREE.MeshBasicMaterial({ map: uiAtlasTexture(
+          +7), color: new THREE.Color(0.9, 1.0, 1.1) }),                 
+      111 +      led: new THREE.MeshBasicMaterial({ color: new THREE.Colo
+          +r(0.2, 1.2, 0.5) }),                                          
+      112      };
+     … +38 lines (ctrl+o to expand)
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='src/scenes/ReactorScene.js'; s=open(p,encoding='utf8').read()…)
+  ⎿  11:import { fitGLB, instancedFromGLB, mergeStatic, buildRechargeCell }
+      from './forest/props.js';
+     103:      screen: new THREE.MeshStandardMaterial({ color: 0x03070a, em
+     … +8 lines (ctrl+o to expand)
+  ⎿  Updated src\scenes\ReactorScene.js +29 -26
+      129    // --- build -----------------------------------------------
+           --------------------------
+      130 
+      131    #shell() {
+      132 -    const { wall, floor, dark, red, steel, hazard } = this.mat
+          -s;                                                            
+      132 +    const { wall, floor, dark, steel, hazard } = this.mats;   
+      133      // walkway floor (ring) + one big floor collider (the pit 
+           is fenced off)
+      134      const ringGeo = new THREE.RingGeometry(PIT, R + 0.3, 72, 1
+           ).rotateX(-Math.PI / 2);
+      135      const uv = ringGeo.attributes.uv;
+     ...
+      351        const py = polar(n.angle, NODE_R - 1.25);
+      352        this.#b([0.35, 3.0, 0.35], [py.x, 1.5, py.z], dark, { ro
+           tY: yaw });
+      353        for (const y of [0.6, 1.4, 2.2]) this.#b([0.5, 0.08, 0.5
+           ], [py.x, y, py.z], steel, { rotY: yaw, collider: false });
+      354 -      const lampMat = new THREE.MeshBasicMaterial({ color: new
+          - THREE.Color(3, 0.25, 0.15) });                               
+      354 +      const lampMat = new THREE.MeshBasicMaterial({ color: new
+          + THREE.Color(1.5, 0.08, 0.04) });                             
+      355        const tip = new THREE.Mesh(new THREE.OctahedronGeometry(
+           0.24, 0), lampMat);
+      356        tip.position.set(py.x, 3.25, py.z);
+      357        this.root.add(tip);
+     ...
+      373        const entry = this.interactable(proxy, { prompt: `Tune n
+           ode ${n.id}`, distance: 2.8, onInteract: () => this.#openNode(
+           i) });
+      374        // a red light strip on the plate edge
+      375        const strip = polar(n.angle, NODE_R + 1.78);
+      376 -      const sm = this.#b([3.0, 0.04, 0.06], [strip.x, 0.05, st
+          -rip.z], red, { rotY: yaw, collider: false });                 
+      377 -      void sm;                                                
+      376 +      floorGroove(this.static, { channel: this.mats.channel, l
+          +ight: this.mats.stripRed }, 3.0, [strip.x, 0.06, strip.z], yaw
+          +);                                                            
+      377        void cyan;
+      378        return { ...n, pos: p, stand: polar(n.angle, NODE_R + 1.
+           05), tip, lampMat, beam, beamMat, beamLen: len, beamT: 0, entr
+           y, obj };
+      379      });
+      380    }
+      381 
+      383 -  /** Suspended machinery (Tripo machinery_hanging), heavy cab
+          -les into the core, cable bundles. */                          
+      382 +  /** Suspended machinery (procedural capacitor pods), heavy c
+          +ables into the core. */                                       
+      383    #machinery() {
+      385 -    const gl = this.glbs.machinery;                           
+      384      const hang = [30, 120, 150, 240, 290, 330].map((a, i) => (
+           { a, r: i % 2 ? 11.5 : 10.5, top: 13.2 - (i % 3) * 0.8, size:
+           2.6 + (i % 3) * 0.4 }));
+      387 -    if (gl) {                                                 
+      388 -      const group = instancedFromGLB(gl, hang.map((h) => ({ po
+          -sition: polar(h.a, h.r, h.top - h.size), rotY: THREE.MathUtils
+          -.degToRad(h.a + 90), scale: h.size })), { height: 1 }, 1);    
+      389 -      group.traverse((o) => o.isMesh && (o.castShadow = o.rece
+          -iveShadow = false));                                          
+      390 -      this.root.add(group);                                   
+      391 -      this.hanging = group;                                   
+      385 +    const { steel, dark, cyan } = this.mats;                  
+      386 +    for (const h of hang) {                                   
+      387 +      // a ribbed drum on a yoke: clean silhouette, a cold sta
+          +tus band, a hazard collar                                     
+     … +61 lines (ctrl+o to expand)
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='src/scenes/ReactorScene.js'; s=open(p,encoding='utf8').read()…)
+  ⎿  6:    // rotating red warning beacons on the wall
+       }
+     … +11 lines (ctrl+o to expand)
+  ⎿  Updated src\scenes\ReactorScene.js +3 -2
+      421    /** Warning lights, wall screens, signs, debris, doc_05, rec
+           harge cells, memory fragments. */
+      422    #dressing() {
+      423      const r = rng(23);
+      424 -    const { red, screen, dark } = this.mats;                  
+      424 +    const { dark } = this.mats;                               
+      425      // rotating red warning beacons on the wall
+      426      this.beacons = [];
+      427      for (const a of [90, 180, 270, 0]) {
+     ...
+      439        this.beacons.push(cone);
+      440      }
+      441      // wall screens: bezel + lip + UI glass (holo atlas) + sta
+           tus LED, merged into the static group
+      442 -    void screen;                                              
+      442      for (let i = 0; i < 10; i++) {
+      443        const a = i * 36 + 18;
+      444        if (Math.abs(((a + 180) % 360) - 180) < 20) continue;
+     ...
+      954      }
+      955      this.fragments.update(t, g.camera, this.ending?.id === 'B'
+            ? this.ending.t : 0);
+      956      this.mats.screen.emissiveIntensity = Math.sin(t * 19) * Ma
+           th.sin(t * 5.3) > 0.9 ? 0.2 : 1.1;
+      957 +    const hf = Math.sin(t * 19) * Math.sin(t * 5.3) > 0.92 ? 0
+          +.35 : 0.95 + Math.sin(t * 40) * 0.05;                         
+      958 +    this.mats.holo.color.setRGB(0.9 * hf, 1.0 * hf, 1.1 * hf);
+      959      this.pitGlow.material.color.setRGB(0.08, 0.3 + k * 0.15 +
+           Math.sin(t * 1.3) * 0.04, 0.7 + k * 0.3);
+      960      if (this.ending) this.#updateEnding(dt);
+      961    }
+
+● Bash(sed -i 's/    const { steel, dark, red, cyan } = this.mats;\n    const
+      panel/X/' src/scenes/ReactorScene.js && PYTHONUTF8=1 python - <<'EOF'
+      p='src/scenes/React…)
+  ⎿  src/enemies/Listener.js:141:    p.hips.position.y = 1.0 + Math.abs(c)
+     * 0.06 * moveK - run * 0.08;
+     src/enemies/Listener.js:145:    p.chest.scale.set(1 + breath * 0.025,
+     … +14 lines (ctrl+o to expand)
+  ⎿  Updated src\scenes\ReactorScene.js +1 -1
+      326 
+      327    /** Node consoles (control_panel.glb), emitter pylons with c
+           rystal tips, beams into the core. */
+      328    #nodes() {
+      329 -    const { steel, dark, red, cyan } = this.mats;             
+      329 +    const { steel, dark, cyan } = this.mats;                  
+      330      const panel = this.glbs.panel;
+      331      this.nodes = NODES.map((n, i) => {
+      332        const yaw = THREE.MathUtils.degToRad(n.angle);
+
+● Reactor scene done. Now the Listener stand-in: rebuilding it as a tall, thin,
+  plated figure with a cracked glowing core.
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='src/enemies/Listener.js'; s=open(p,encoding='utf8').read()…)
+  ⎿    const smoke = smokeWisps();
+       smoke.points.scale.setScalar(1.1);
+       root.add(smoke.points);
+     … +28 lines (ctrl+o to expand)
+  ⎿  Updated src\enemies\Listener.js +91 -53
+      138      p.thighR.rotation.x = -s * (0.45 + run * 0.3) * moveK;
+      139      p.shinL.rotation.x = Math.max(0, -c) * 0.8 * moveK;
+      140      p.shinR.rotation.x = Math.max(0, c) * 0.8 * moveK;
+      141 -    p.hips.position.y = 1.0 + Math.abs(c) * 0.06 * moveK - run
+          - * 0.08;                                                      
+      141 +    p.hips.position.y = HIP + Math.abs(c) * 0.05 * moveK - run
+          + * 0.08;                                                      
+      142      p.hips.rotation.z = s * 0.05 * moveK; // weight shift
+      143 
+      144      const breath = Math.sin(t * 1.6);
+      145      p.chest.scale.set(1 + breath * 0.025, 1 + breath * 0.015,
+           1 + breath * 0.03);
+      146 -    let lean = 0.55 + run * 0.35 + breath * 0.02;             
+      146 +    let lean = 0.3 + run * 0.4 + breath * 0.02;               
+      147      let armX = -s * 0.4 * moveK + 0.25 + run * 0.4;
+      148      let armXR = s * 0.4 * moveK + 0.25 + run * 0.4;
+      149      let armZ = 0.18;
+     ...
+      161      }
+      162      if (this.state === 'detect') {
+      163        const k = Math.min(1, this.stateTime / 0.3);
+      164 -      lean = 0.55 - 0.75 * k; // rears up                     
+      164 +      lean = 0.3 - 0.55 * k; // rears up                      
+      165        armX = armXR = -0.9 * k;
+      166        armZ = 0.9 * k;
+      167        foreX = -0.8 * k;
+     ...
+      173        armX = armXR = -2.9 * k + 0.25;
+      174        armZ = 0.25;
+      175        foreX = -0.3 - 0.6 * k;
+      176 -      lean = 0.55 - 0.35 * k + (this.stateTime > w ? 0.5 * Mat
+          -h.max(0, 1 - (this.stateTime - w) * 3) : 0);                  
+      176 +      lean = 0.3 - 0.3 * k + (this.stateTime > w ? 0.6 * Math.
+          +max(0, 1 - (this.stateTime - w) * 3) : 0);                    
+      177      }
+      178      if (this.state === 'stunned') {
+      179        lean = 0.1 + (Math.random() - 0.5) * 0.25;
+     ...
+      186      p.foreR.rotation.x = foreX;
+      187      p.head.rotation.set(headX, headY, headZ);
+      188      for (const f of p.fans) f.rotation.y = f.userData.base + M
+           ath.sin(t * 7 + f.userData.base) * 0.08 * (this.heardNow ? 2 :
+            1);
+      189 +    // signal distortion: the figure skips sideways for a fram
+          +e now and then; the cracked core                              
+      190 +    // flickers like a bad carrier, and fades with the dissolv
+          +e                                                             
+      191 +    const skip = Math.random() < (this.state === 'detect' || t
+          +his.state === 'stunned' ? 0.12 : 0.025);                      
+      192 +    p.torso.position.x = skip ? (Math.random() - 0.5) * 0.12 :
+          + 0;                                                           
+      193 +    if (p.glow) {                                             
+      194 +      const fl = (0.8 + Math.sin(t * 13) * Math.sin(t * 3.1) *
+          + 0.2) * (Math.random() < 0.04 ? 0.3 : 1) * (this.heardNow ? 1.
+          +4 : 1);                                                       
+      195 +      p.glow.color.setRGB(0.35 * fl, 1.1 * fl, 2.4 * fl);     
+     … +187 lines (ctrl+o to expand)
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='src/enemies/Listener.js'; s=open(p,encoding='utf8').read()…)
+  ⎿    // --- body --------------------------------------------------------
+     ------------------
+     … +15 lines (ctrl+o to expand)
+  ⎿  Updated src\enemies\Boss.js +8 -7
+      25  /** Damage per hit: [weapon][part] (part: crystal | body). Only
+           charged cannon beams really crack crystals. */
+      26  const DMG = { cannon: { crystal: 13, body: 3 }, emitter: { crys
+          tal: 2.4, body: 0.5 } };
+      27  /** Crystal mounts on the procedural body's torso (local, befor
+          e the 1.6x body scale). Two chest, one back. */
+      28 -const MOUNTS = [[-0.24, 0.78, 0.43, 0.25], [0.25, 0.6, 0.45, -0
+         -.2], [0, 0.98, -0.56, 3.14]];                                  
+      28 +const MOUNTS = [[-0.15, 0.8, 0.14, 0.25], [0.15, 0.6, 0.14, -0.
+         +2], [0, 0.9, -0.15, 3.14]];                                    
+      29  const BODY_SCALE = 1.6; // the procedural Listener body is 2.5 
+          m; the boss is 4 m
+      30 
+      31  const _to = new THREE.Vector3();
+     ...
+      46      let owner = o.parent;
+      47      while (owner && !keep.has(owner)) owner = owner.parent;
+      48      if (!owner) return;
+      49 -    if (!byOwner.has(owner)) byOwner.set(owner, []);           
+      50 -    byOwner.get(owner).push(o);                                
+      49 +    const key = owner.uuid + o.material.uuid;                  
+      50 +    if (!byOwner.has(key)) byOwner.set(key, { owner, meshes: []
+         + });                                                           
+      51 +    byOwner.get(key).meshes.push(o);                           
+      52    });
+      52 -  for (const [owner, meshes] of byOwner) {                     
+      53 +  for (const { owner, meshes } of byOwner.values()) {          
+      54      if (meshes.length < 2) continue;
+      55      const inv = new THREE.Matrix4().copy(owner.matrixWorld).inv
+          ert();
+      56      const geos = meshes.map((m) => {
+     ...
+      62      const merged = mergeGeometries(geos);
+      63      if (!merged) continue;
+      64      const mesh = new THREE.Mesh(merged, meshes[0].material);
+      64 -    mesh.castShadow = true;                                    
+      65 +    mesh.castShadow = meshes[0].castShadow;                    
+      66      for (const m of meshes) {
+      67        m.removeFromParent();
+      68        m.geometry.dispose();
+     ...
+      529      if (real === 'charge') p.torso.rotation.x = 1.05; // head 
+           down, shoulders first
+      530      if (real === 'dissolve') {
+      531        const k = Math.min(1, realT / 1.4);
+      531 -      p.torso.rotation.x = 0.55 + k * 0.9; // folds forward   
+      532 -      p.hips.position.y = 1.0 - k * 0.55; // knees give       
+      532 +      p.torso.rotation.x = 0.3 + k * 1.1; // folds forward    
+      533 +      p.hips.position.y = 1.2 - k * 0.65; // knees give       
+      534        p.armL.rotation.x = p.armR.rotation.x = -0.4 * k;
+      535      }
+      536    }
+  ⎿  Updated src\enemies\Listener.js +3 -2
+      221        m.geometry.dispose();
+      222        return geo;
+      223      });
+      224 -    const merged = new THREE.Mesh(mergeGeometries(geos), meshe
+          -s[0].material);                                               
+      225 -    merged.castShadow = true;                                 
+      224 +    const mixed = geos.some((x) => !x.index);                 
+      225 +    const merged = new THREE.Mesh(mergeGeometries(mixed ? geos
+          +.map((x) => (x.index ? x.toNonIndexed() : x)) : geos), meshes[
+          +0].material);                                                 
+      226 +    merged.castShadow = meshes[0].castShadow;                 
+      227      geos.forEach((x) => x.dispose());
+      228      meshes.forEach((m) => m.removeFromParent());
+      229      g.add(merged);
+
+● Bash(npm run build 2>&1 | grep -i "error\|built" | head;
+      ONLY=boss,entrance,nodes,heart node scripts/look.mjs 13G-wip reactor 2>&1
+      | tail -6)
+  ⎿  ✓ built in 1.46s
+     [look] boss   draws 60  tris 69.9k  fps 59.6
+     [look] entrance draws 68  tris 73.5k  fps 60.2
+     … +4 lines (ctrl+o to expand)
+  ⎿  4 files changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\13G-wip-boss.png
+     reports\13G-wip-entrance.png
+     reports\13G-wip-heart.png
+     +1 more
+  ⎿  (timeout 5m)
+
+● Bash(sed -i 's/translate(0, 0.14, 0), null, \[0.35, 0, 0\]);/translate(0,
+      0.14, 0), [0, 0, 0], [0.35, 0, 0]);/' src/enemies/Listener.js && grep -n
+      "0.14, 0), \[0, 0,…)
+  ⎿  300:  add(neck, new THREE.CylinderGeometry(0.025, 0.035, 0.28, 6).tran
+     slate(0, 0.14, 0), [0, 0, 0], [0.35, 0, 0]);
+     ✓ built in 1.44s
+     … +3 lines (ctrl+o to expand)
+  ⎿  4 files changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\13G-wip-boss.png
+     reports\13G-wip-entrance.png
+     reports\13G-wip-nodes.png
+     +1 more
+  ⎿  (timeout 5m)
+
+  Read 2 files (ctrl+o to expand)
+
+● Bash(grep -n "n.tip\|\.tip\b" src/scenes/ReactorScene.js | head; PYTHONUTF8=1
+      python - <<'EOF'
+      p='src/scenes/ReactorScene.js'; s=open(p,encoding='utf8').read()…)
+  ⎿  920:      n.tip.rotation.y = t * 1.5;
+     ✓ built in 1.41s
+
+     Node.js v24.14.1
+  ⎿  Updated scripts\look.mjs +1
+      84    if (name === 'boss') await page.evaluate(() => { // face the 
+          risen boss
+      85      const g = window.__game, p = g.player, b = g.enemies.list.f
+          ind((e) => e.kind === 'boss');
+      86      if (!b) return;
+      87 +    if (process.env.BOSSNEAR) { const dir = p.currPos.clone().s
+         +ub(b.feet).setY(0).normalize(); p.currPos.copy(b.feet).addScale
+         +dVector(dir, Number(process.env.BOSSNEAR)).setY(1.0); p.prevPos
+         +.copy(p.currPos); p.body.setTranslation(p.currPos, true); }    
+      88      const d = b.feet.clone().sub(p.currPos); p.yaw = Math.atan2
+          (-d.x, -d.z); p.pitch = Math.atan2(2.2 - 1.6, Math.hypot(d.x, d
+          .z));
+      89    });
+      90    const s = await page.evaluate(() => new Promise((res) => {
+  ⎿  Updated src\scenes\ReactorScene.js +7 -4
+      104        cable: new THREE.MeshStandardMaterial({ color: 0x0b0b0c,
+            roughness: 0.6 }),
+      105        hazard: new THREE.MeshStandardMaterial({ color: 0x5a4610
+           , roughness: 0.8, metalness: 0.2 }),
+      106        // recessed light strips: thin emissive cores in dark ch
+           annels
+      107 -      stripRed: new THREE.MeshStandardMaterial({ color: 0x1403
+          -03, emissive: 0xff3018, emissiveIntensity: 1.3 }),            
+      107 +      stripRed: new THREE.MeshStandardMaterial({ color: 0x1403
+          +03, emissive: 0xff2010, emissiveIntensity: 0.75 }),           
+      108        channel: new THREE.MeshStandardMaterial({ color: 0x0d0f1
+           1, roughness: 0.5, metalness: 0.8 }),
+      109        bezel: new THREE.MeshStandardMaterial({ color: 0x1b1f24,
+            roughness: 0.45, metalness: 0.85 }),
+      110        holo: new THREE.MeshBasicMaterial({ map: uiAtlasTexture(
+           7), color: new THREE.Color(0.9, 1.0, 1.1) }),
+     ...
+      351        const py = polar(n.angle, NODE_R - 1.25);
+      352        this.#b([0.35, 3.0, 0.35], [py.x, 1.5, py.z], dark, { ro
+           tY: yaw });
+      353        for (const y of [0.6, 1.4, 2.2]) this.#b([0.5, 0.08, 0.5
+           ], [py.x, y, py.z], steel, { rotY: yaw, collider: false });
+      354 -      const lampMat = new THREE.MeshBasicMaterial({ color: new
+          - THREE.Color(1.5, 0.08, 0.04) });                             
+      355 -      const tip = new THREE.Mesh(new THREE.OctahedronGeometry(
+          -0.24, 0), lampMat);                                           
+      356 -      tip.position.set(py.x, 3.25, py.z);                     
+      354 +      // emitter head: a dark collar with a small glowing lens
+          + (not a floating diamond)                                     
+      355 +      const lampMat = new THREE.MeshBasicMaterial({ color: new
+          + THREE.Color(0.9, 0.04, 0.02) });                             
+      356 +      part(this.static, cyl(0.2, 0.16, 'y', 16), dark, [py.x, 
+          +3.08, py.z]);                                                 
+      357 +      part(this.static, cyl(0.13, 0.08, 'y', 16), steel, [py.x
+          +, 3.2, py.z]);                                                
+      358 +      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.1,
+          + 14, 10), lampMat);                                           
+      359 +      tip.position.set(py.x, 3.3, py.z);                      
+      360        this.root.add(tip);
+      361        const from = tip.position.clone();
+      362        const to = new THREE.Vector3(0, CORE_Y, 0);
+  ⎿  (timeout 5m)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='scripts/look.mjs'; s=open(p,encoding='utf8').read()…)
+  ⎿  [look] boss   draws 47  tris 39.1k  fps 58.5
+  ⎿  Updated scripts\look.mjs +3 -3
+      81      }, [pos, look]);
+      82    }
+      83    await page.waitForTimeout(name === 'ambush' ? 2600 : name ===
+           'boss' ? 4500 : 1200);
+      84 -  if (name === 'boss') await page.evaluate(() => { // face the 
+         -risen boss                                                     
+      84 +  if (name === 'boss') await page.evaluate((near) => { // face 
+         +the risen boss (BOSSNEAR=m: stand m metres from it)            
+      85      const g = window.__game, p = g.player, b = g.enemies.list.f
+          ind((e) => e.kind === 'boss');
+      86      if (!b) return;
+      87 -    if (process.env.BOSSNEAR) { const dir = p.currPos.clone().s
+         -ub(b.feet).setY(0).normalize(); p.currPos.copy(b.feet).addScale
+         -dVector(dir, Number(process.env.BOSSNEAR)).setY(1.0); p.prevPos
+         -.copy(p.currPos); p.body.setTranslation(p.currPos, true); }    
+      87 +    if (near) { const dir = p.currPos.clone().sub(b.feet).setY(
+         +0).normalize(); p.currPos.copy(b.feet).addScaledVector(dir, nea
+         +r).setY(1.0); p.prevPos.copy(p.currPos); p.body.setTranslation(
+         +p.currPos, true); }                                            
+      88      const d = b.feet.clone().sub(p.currPos); p.yaw = Math.atan2
+          (-d.x, -d.z); p.pitch = Math.atan2(2.2 - 1.6, Math.hypot(d.x, d
+          .z));
+      89 -  });                                                          
+      89 +  }, Number(process.env.BOSSNEAR || 0));                       
+      90    const s = await page.evaluate(() => new Promise((res) => {
+      91      const g = window.__game; let n = 0; const t0 = performance.
+          now();
+      92      const tick = () => { n++; if (performance.now() - t0 < 3000
+          ) requestAnimationFrame(tick); else {
+  ⎿  … +1 file changed
+     reports\13G-wip-near-boss.png
+  ⎿  (timeout 3m 20s)
+
+  Read 1 file (ctrl+o to expand)
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='scripts/look.mjs'; s=open(p,encoding='utf8').read()…)
+  ⎿  [look] boss   draws 57  tris 39.8k  fps 59.8
+  ⎿  Updated scripts\look.mjs +1 -1
+      84    if (name === 'boss') await page.evaluate((near) => { // face 
+          the risen boss (BOSSNEAR=m: stand m metres from it)
+      85      const g = window.__game, p = g.player, b = g.enemies.list.f
+          ind((e) => e.kind === 'boss');
+      86      if (!b) return;
+      87 -    if (near) { const dir = p.currPos.clone().sub(b.feet).setY(
+         -0).normalize(); p.currPos.copy(b.feet).addScaledVector(dir, nea
+         -r).setY(1.0); p.prevPos.copy(p.currPos); p.body.setTranslation(
+         -p.currPos, true); }                                            
+      87 +    if (near) { b.state = 'stalk'; b.update = (dt) => { b.speed
+         + = 0; b.animateFallback?.(dt); }; const dir = p.currPos.clone()
+         +.sub(b.feet).setY(0).normalize(); p.currPos.copy(b.feet).addSca
+         +ledVector(dir, near).setY(1.0); p.prevPos.copy(p.currPos); p.bo
+         +dy.setTranslation(p.currPos, true); }                          
+      88      const d = b.feet.clone().sub(p.currPos); p.yaw = Math.atan2
+          (-d.x, -d.z); p.pitch = Math.atan2(2.2 - 1.6, Math.hypot(d.x, d
+          .z));
+      89    }, Number(process.env.BOSSNEAR || 0));
+      90    const s = await page.evaluate(() => new Promise((res) => {
+  ⎿  … +1 file changed
+     reports\13G-wip-near-boss.png
+  ⎿  (timeout 3m 20s)
+
+  Read 1 file (ctrl+o to expand)
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='src/enemies/Boss.js'; s=open(p,encoding='utf8').read()…)
+  ⎿  ✓ built in 1.43s
+     [look] corridor draws 73  tris 67.6k  fps 43.5
+     [look] generator draws 78  tris 73.0k  fps 58.0
+     [look] secdoor draws 64  tris 78.3k  fps 52.3
+  ⎿  Updated src\enemies\Boss.js +3 -3
+      144      body.root.scale.setScalar(BODY_SCALE);
+      145      body.smoke.points.scale.setScalar(1.35 * 1.2);
+      146      this.crystalParent = p.torso;
+      147 -    body.root.traverse((o) => o.material?.uniforms?.uEdge && (
+          -o.material.uniforms.uEdge.value = 1));                        
+      147 +    body.root.traverse((o) => o.material?.uniforms?.uEdge && (
+          +o.material.uniforms.uEdge.value = 0.55));                     
+      148      return body;
+      149    }
+      150 
+     ...
+      152    async #buildCrystals() {
+      153      await this.ready;
+      154      if (this.dead) return;
+      155 -    const geo = new THREE.OctahedronGeometry(0.21, 0).scale(0.
+          -8, 1.5, 0.8);                                                 
+      155 +    const geo = new THREE.OctahedronGeometry(0.16, 0).scale(0.
+          +8, 1.5, 0.8); // 13G: smaller, sits on the thin body          
+      156      const hitGeo = new THREE.SphereGeometry(0.3, 8, 6);
+      157      const hitMat = new THREE.MeshBasicMaterial({ visible: fals
+           e });
+      158      // GLB body: no torso bone we can trust → mount on the rig
+            at chest height
+     ...
+      496        const flick = dmg > 0.45 && Math.random() < dmg * 0.25 ?
+            0.3 : 1;
+      497        const wind = this.state === 'chargeWind' || this.state =
+           == 'windup' ? 1.6 : 1;
+      498        const k = (0.9 + Math.sin(t * 5 + c.i) * 0.15) * flick *
+            wind + c.flash * 2;
+      499 -      im.setColorAt(c.i, c.color.setRGB((1.2 + dmg * 2.5) * k,
+          - (3.2 - dmg * 1.4) * k, (5.5 - dmg * 3) * k));                
+      499 +      im.setColorAt(c.i, c.color.setRGB((0.9 + dmg * 1.9) * k,
+          + (2.4 - dmg * 1.05) * k, (4.1 - dmg * 2.2) * k));             
+      500        c.spin += dt * 1.2;
+      501        _e.set(c.pivot.rotation.x, c.pivot.rotation.y + c.spin,
+           0);
+      502        im.setMatrixAt(c.i, _m4.compose(c.pivot.position, _q4.se
+           tFromEuler(_e), _one));
+  ⎿  … +3 files changed
+     reports\13G-wip-corridor.png
+     reports\13G-wip-generator.png
+     reports\13G-wip-secdoor.png
+  ⎿  (timeout 5m)
+
+  Read 2 files (ctrl+o to expand)
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='src/scenes/FacilityScene.js'; s=open(p,encoding='utf8').read()…)  ⎿  670:    this.anteLight = mk(0, H - 0.3, (ANTE + CORRIDOR_END) / 2, 0xf
+     f3a22, 1.8, 7);
+  ⎿  Updated src\scenes\FacilityScene.js +8 -6
+      78      this.spawn = { position: new THREE.Vector3(0, STAIR.top, 7)
+          , yaw: 0 };
+      79      this.env = {
+      80        fogColor: 0x040508, fogDensity: 0.075, moonIntensity: 0,
+          sky: false,
+      81 -      hemiIntensity: 0.42, hemiSky: 0x3c4a62, hemiGround: 0x0d0
+         -a0a, exposure: 1.15,                                           
+      81 +      hemiIntensity: 0.6, hemiSky: 0x3c4a62, hemiGround: 0x0d0a
+         +0a, exposure: 1.15,                                            
+      82      };
+      83      this.surface = 'concrete';
+      84      this.ambience = 'facility_hum';
+     ...
+      144      paint.userData.tileM = 1.2;
+      145      // door steel: clean grey paint, the rust set only lends i
+           ts normal map (wear, dents)
+      146      const steelOf = (hex, rough) => {
+      147 -      const m = new THREE.MeshStandardMaterial({ color: hex, r
+          -oughness: rough, metalness: 0.7, normalMap: rust.normalMap, ao
+          -Map: rust.aoMap });                                           
+      148 -      if (m.normalMap) m.normalScale.set(0.7, 0.7);           
+      147 +      const m = new THREE.MeshStandardMaterial({ color: hex, r
+          +oughness: rough, metalness: 0.45, normalMap: rust.normalMap, a
+          +oMap: rust.aoMap, roughnessMap: rust.roughnessMap });         
+      148 +      if (m.normalMap) m.normalScale.set(1, 1);               
+      149        m.userData.tileM = 1.0;
+      150        return m;
+      151      };
+      152 -    const steel = steelOf(0x5d656e, 0.55);                    
+      153 -    const frame = steelOf(0x34393f, 0.6);                     
+      152 +    const steel = steelOf(0x363c42, 1);                       
+      153 +    const frame = steelOf(0x24282c, 1);                       
+      154      Object.assign(this.mats, { paint, steel, frame });
+      155 
+      156      this.#shell();
+     ...
+      664      // 13G practicals: the generator room's ceiling fixture (c
+           old fill, dim on battery before the
+      665      // power) and the antechamber light in front of the securi
+           ty door (red before, cold after)
+      666      const gcx = (GEN.x0 + GEN.x1) / 2;
+      667 -    this.genFill = mk(gcx + 0.6, H - 0.35, (GEN.z0 + GEN.z1) /
+          - 2, 0x86a8ff, 6, 10);                                         
+      667 +    this.genFill = mk(gcx + 0.6, H - 0.6, (GEN.z0 + GEN.z1) / 
+          +2, 0x86a8ff, 6, 10);                                          
+      668 +    this.genFill.decay = 1.4;                                 
+      669 +    this.anteLight.decay = 1.5;                               
+      670      this.anteLight = mk(0, H - 0.3, (ANTE + CORRIDOR_END) / 2,
+            0xff3a22, 1.8, 7);
+      671      this.corridorDust.setLights([this.lights[0].position, this
+           .lights[1].position, this.anteLight.position], 3.4);
+      672      this.labDust.setLights([this.roomLight.lab], 4);
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='src/scenes/FacilityScene.js'; s=open(p,encoding='utf8').read()…)
+  ⎿  ✓ built in 1.49s
+     [look] generator draws 78  tris 73.0k  fps 56.1
+     [look] secdoor draws 64  tris 78.3k  fps 49.3
+     … +2 lines (ctrl+o to expand)
+  ⎿  Updated src\scenes\FacilityScene.js +1 -1
+      666      const gcx = (GEN.x0 + GEN.x1) / 2;
+      667      this.genFill = mk(gcx + 0.6, H - 0.6, (GEN.z0 + GEN.z1) /
+           2, 0x86a8ff, 6, 10);
+      668      this.genFill.decay = 1.4;
+      669 -    this.anteLight.decay = 1.5;                               
+      669      this.anteLight = mk(0, H - 0.3, (ANTE + CORRIDOR_END) / 2,
+            0xff3a22, 1.8, 7);
+      670 +    this.anteLight.decay = 1.5;                               
+      671      this.corridorDust.setLights([this.lights[0].position, this
+           .lights[1].position, this.anteLight.position], 3.4);
+      672      this.labDust.setLights([this.roomLight.lab], 4);
+      673    }
+  ⎿  … +4 files changed
+     reports\13G-wip-generator.png
+     reports\13G-wip-hall.png
+     reports\13G-wip-secdoor.png
+     +1 more
+  ⎿  (timeout 5m)
+
+  Read 2 files (ctrl+o to expand)
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='src/scenes/FacilityScene.js'; s=open(p,encoding='utf8').read()…)
+  ⎿  566:    const { red, cyan, dark } = this.mats;
+  ⎿  Updated src\scenes\FacilityScene.js +4 -2
+      574        this.static.add(ring);
+      575      }
+      576      for (const s of [-1, 1]) {
+      577 -      this.#b([0.04, 0.04, HALL.z0 - HALL.z1 - 1], [s * (HALL.
+          -x - 0.03), 0.25, (HALL.z0 + HALL.z1) / 2], red, { collider: fa
+          -lse });                                                       
+      577 +      recessedStrip(this.static, { channel: dark, light: red }
+          +, HALL.z0 - HALL.z1 - 1, [s * HALL.x, 0.25, (HALL.z0 + HALL.z1
+          +) / 2], (-s * Math.PI) / 2, { h: 0.07, depth: 0.05, core: 0.01
+          +4 });                                                         
+      578      }
+      579      // gantry beams across the ceiling
+      580      for (let z = -37; z > HALL.z1; z -= 6) this.#b([2 * HALL.x
+           , 0.35, 0.3], [0, HALL.h - 0.35, z], dark, { collider: false }
+           );
+      581      // a few surviving ceiling lights, very dim
+      582 -    for (const z of [-44, -58]) this.#b([0.4, 0.05, 1.4], [0, 
+          -HALL.h - 0.55, z], this.mats.panel, { collider: false });     
+      582 +    for (const z of [-44, -58]) lightFixture(this.static, { ho
+          +using: this.mats.housing, diffuser: this.mats.panel }, 1.4, [0
+          +, HALL.h - 0.55, z], Math.PI / 2);                            
+      583      this.#sign(-HALL.x + 0.03, 2.2, -45, Math.PI / 2, 0.7);
+      584      this.#sign(HALL.x - 0.03, 2.2, -52, -Math.PI / 2, 0.7);
+      585    }
+     ...
+      1152      this.holo.mesh.visible = inLab || atDoor;
+      1153      this.lightInLab = this.power && (p.z < J1 - JN || p.x > 0
+            .5);
+      1154      this.lights[2].position.copy(this.lightInLab ? this.roomL
+            ight.lab : this.roomLight.gen);
+      1155 +    this.anteLight.position.set(0, p.z < CORRIDOR_END - 2 ? H
+           +ALL.h - 0.9 : H - 0.3, p.z < CORRIDOR_END - 2 ? THREE.MathUti
+           +ls.clamp(p.z - 3, HALL.z1 + 3, HALL.z0 - 4) : (ANTE + CORRIDO
+           +R_END) / 2);                                                 
+      1156 +    this.anteLight.distance = p.z < CORRIDOR_END - 2 ? 12 : 7
+           +;                                                            
+      1157      const shown = inLab || atDoor;
+      1158      this.labDust.visible = inLab;
+      1159      if (!shown) return;
+
+● Bash(npm run test:facility 2>&1 | grep -v "^\s*$" | tail -15)
+  ⎿    facility_corridor_clear: 41.81,
+       read_doc_01: 52.26,
+       card: 55.06,
+     … +12 lines (ctrl+o to expand)
+  ⎿  4 files changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\06-doc.png
+     reports\06-lost.png
+     reports\06-puzzle.png
+     +1 more
+  ⎿  (timeout 10m)
+
+● Bash((npm run test:tunnel 2>&1 | tail -3) && (npm run test:reactor 2>&1 | tail
+      -4) && (npm run test:smoke 2>&1 | tail -4))
+  ⎿    reactor_start: 60.73
+     }
+     [tunnel] PASSED
+     … +13 lines (ctrl+o to expand)
+  ⎿  15 files changed (binary, mode only, too large, or hidden by a rule or
+     hook)
+     reports\08-choice.png
+     reports\08-credits.png
+     reports\08-doc.png
+     +12 more
+  ⎿  (timeout 10m)
+
+● All four tests pass. Taking the "after" screenshots at the same spots.
+
+● Bash(ONLY=corridor,generator,secdoor,hall node scripts/look.mjs 13G-after
+      facility 2>&1 | tail -4; ONLY=arrive,ambush,door node scripts/look.mjs
+      13G-after tunnel 2>&…)
+  ⎿  [look] corridor draws 73  tris 67.7k  fps 43.0
+     [look] generator draws 78  tris 73.1k  fps 55.8
+     [look] secdoor draws 64  tris 78.4k  fps 50.9
+     … +38 lines (ctrl+o to expand)
+  ⎿  11 files changed (binary, mode only, too large, or hidden by a rule or
+     hook)
+     reports\13G-after-ambush.png
+     reports\13G-after-arrive.png
+     reports\13G-after-corridor.png
+     +8 more
+  ⎿  (timeout 10m)
+
+  Read 2 files (ctrl+o to expand)
+
+● Bash(rm reports/13G-wip-*; grep -rn "machinery_hanging\|cable_bundle\|door_sec
+      urity\|'generator'\|pipes.glb\|'pipes'" src scripts --include=*.js
+      --include=*.mjs | gr…)
+  ⎿  src/scenes/facility/kit.js:234:  g.name = 'generator';
+     src/scenes/FacilityScene.js:838:      id: 'generator', title: 'FREQUEN
+     CY CALIBRATION', subtitle: 'GENERATOR B-2 · RELAY SYNC',
+     … +81 lines (ctrl+o to expand)
+  ⎿  10 files changed (binary, mode only, too large, or hidden by a rule or
+     hook)
+     reports\13G-wip-boss.png (deleted)
+     reports\13G-wip-corridor.png (deleted)
+     reports\13G-wip-entrance.png (deleted)
+     +7 more
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● Bash(PYTHONUTF8=1 python - <<'EOF'
+      p='CREDITS.md'; s=open(p,encoding='utf8').read()…)
+  ⎿  10 reports/13G-graphics.md
+  ⎿  Updated CREDITS.md +1
+      25  | Forest Leaves 04 (diff, nor_gl, arm, 1k JPG) → `public/assets
+          /textures/forest_floor/` | Rob Tuytel, [Poly Haven](https://pol
+          yhaven.com/a/forest_leaves_04) (API download) | CC0 | 2026-12-1
+          6 | None; shader darkens, adds wet patches and puddles |
+      26  | Old Military Crate (glTF 1k) → `public/assets/models/military
+          _crate.glb` (source in `models/ext/`) | Jack Mava, [Poly Haven]
+          (https://polyhaven.com/a/old_military_crate) (API download) | C
+          C0 | 2026-12-16 | Closed crate "a" only, re-centred; 10.5k → 4k
+           tris, WebP textures; holds the signal emitter on its lid, soft
+           highlight in code |
+      27  | Relay Station 7 dressing: roof mast + dish, generator, cables
+          , door lamp, chain-link fence, warning sign, station plate | Pr
+          ocedural, written in code (Claude Code) | Project's own | 2026-
+          12-16 | |
+      28 +| 13G facility + reactor pieces: generator, pipe runs, security
+         + door (frame, sliding panels, hazard stripes), ceiling fixtures
+         +, recessed light strips, framed holo screens + UI atlas, capaci
+         +tor pods, soft beacon cones, Listener stand-in body (`src/scene
+         +s/facility/kit.js`, `src/enemies/Listener.js`) | Procedural, wr
+         +itten in code (Claude Code); textures reuse metal_rust / metal_
+         +floor / concrete | Project's own | 2026-12-17 | Replace the Tri
+         +po generator, pipes, door_security, machinery_hanging and cable
+         +_bundle in the scenes (GLBs kept in the repo, unused) |        
+      29  | Rock Face 03 (diff, nor_gl, arm, 1k JPG) → `public/assets/tex
+          tures/tunnel_rock/` | Photography Dario Barresi, processing Ric
+          o Cilliers, [Poly Haven](https://polyhaven.com/a/rock_face_03)
+          | CC0 | 2026-12-16 | None; THE DEEP mine tunnel walls (noise-di
+          splaced in code) |
+      30  | THE DEEP mine tunnel (rock sweep, timber supports, rails, min
+          e cart, lamps, puddles, armory racks, blast door), Resonance Ca
+          nnon (held + bench prop), Boss Listener body + weak-point cryst
+          als, ground-spawn crack decals / dirt / shockwave rings, stasis
+           fields, health + cannon-cell pickups | Procedural, written in
+          code (Claude Code) | Project's own | 2026-12-16 | No `gun_canno
+          n.glb` in models/ext and no `listener.glb` in models/raw, so bo
+          th use the procedural builds |
+      31  | Forest trees (6 variants) + `pine_color.png` needle card | Da
+          niel Greenheck, [ez-tree](https://github.com/dgreenheck/ez-tree
+          ) 1.1.0 | MIT | 2026-12-16 | Grown procedurally at load; needle
+          s tinted/desaturated; impostor atlas baked at runtime |
+  ⎿  Updated DEVLOG.md +31
+      436    - `story:sleepers` is not needed: the HER VOICE text follows
+            `mark door_open`.
+      437    - `f_mara_lock` is kept as a spare line.
+      438  - **Tests:** build passes. test:smoke, test:opening, test:faci
+           lity, test:tunnel and test:reactor all pass, run one at a time
+           .
+      439 +                                                              
+      440 +## 2026-12-17: 13G facility + reactor graphics pass           
+      441 +- **Goal:** the facility and the reactor looked muddy, dark an
+          +d cheap. Make them clean and readable sci-fi horror: no melted
+          + or claw-shaped props, readable lighting, a door that fits its
+          + frame, a Listener that reads as horror.                      
+      442 +- **Built:**                                                  
+      443 +  - `src/scenes/facility/kit.js`: procedural pieces.          
+      444 +    - Generator: skid, block, grille, radiator fins, ribbed al
+          +ternator, control box with a screen and blinking LEDs, exhaust
+          +, coolant lines.                                              
+      445 +    - Security door: thick frame that fits the 2.4 × 2.6 m ope
+          +ning, two panels that slide into the wall, hazard bands at top
+          + and bottom, seam, status lamp.                               
+      446 +    - Ceiling fixtures, recessed wall/floor light grooves, fra
+          +med holo screens on a canvas UI atlas, soft additive light-con
+          +e shader.                                                     
+      447 +  - Facility:                                                 
+      448 +    - Tripo generator, pipes, cable_bundle and door_security a
+          +re no longer loaded.                                          
+      449 +    - Generator room: procedural pipe runs, a ceiling fixture 
+          +with a cold fill light (dim on battery before the power, full 
+          +after) and a red emergency beacon.                            
+      450 +    - Antechamber light: red before the power, cold after. It 
+          +follows the player into the hall.                             
+      451 +    - Hemisphere fill raised to 0.6 (cold). Corridor and hall 
+          +panels have housings, red strips sit in channels, and panel bl
+          +oom is capped.                                                
+      452 +  - Dust (`buildDust`): fewer motes (300 → 160, 260 → 110), sm
+          +aller, Gaussian soft sprite, low opacity, additive. Only visib
+          +le inside the light pools: per-light falloff in the shader, `s
+          +etLights`.                                                    
+      453 +  - Reactor:                                                  
+      454 +    - machinery_hanging and cable_bundle replaced by procedura
+          +l capacitor pods.                                             
+      455 +    - Beacon cones use the soft cone shader (fresnel rim + len
+          +gth fade, no depth write).                                    
+      456 +    - Flat wall screens replaced by framed holo screens. The n
+          +ode "diamonds" are now lenses in collars.                     
+      457 +    - Red floor/wall strips are recessed grooves.             
+      458 +    - Wall segments get UV offsets, pipe pairs, inset panels a
+          +nd conduits.                                                  
+      459 +  - Listener stand-in: tall thin body built from dark segmente
+          +d plates on the Echo static shader. Long hex-plated limbs, lon
+          +g fingers, a blank faceplate with a glowing seam, receiver bla
+          +des, a cracked blue core showing through split chest plates, e
+          +missive cracks, flicker and sideways signal skips. Boss crysta
+          +ls were resized and remounted on the thin chest. listener.glb 
+          +is still used first if it exists.                             
+      460 +- **Tools/models:** no new assets. Everything is procedural. `
+          +npm run look` has a `secdoor` view and `BOSSNEAR=m` for a clos
+          +e boss shot.                                                  
+      461 +- **Problems → fixes:**                                       
+      462 +  - Boss `consolidate` and Listener `mergeRigidParts` merged e
+          +verything into the first mesh's material, which would have swa
+          +llowed the glow core. Both now group by material.             
+      463 +  - Painted rust steel made the door look rusty brown, then fl
+          +at white. The fix was a dark painted steel material that uses 
+          +only the rust normal and roughness maps.                      
+      464 +- **Numbers (Medium, 1080p, look views):**                    
+      465 +  - Generator room 62 → 78 draws, 104k → 73k tris.            
+      466 +  - Security door 52 → 64 draws.                              
+      467 +  - Reactor 69 → 69 draws, 105k → 75k tris.                   
+      468 +  - All views are under 90 draws and run at 43–60 FPS. The cor
+          +ridor is 43 FPS, the same as before.                          
+      469 +- **Tests:** build, test:facility, test:tunnel, test:reactor a
+          +nd test:smoke pass. Before/after shots are in `reports/13G-*`.
+  ⎿  Created reports\13G-graphics.md +10
+       1 +# 13G facility + reactor graphics pass (2026-12-17)            
+       2 +- Removed the melted/claw Tripo props from these scenes: genera
+         +tor, pipes, cable_bundle, door_security, machinery_hanging. Rep
+         +lacements are procedural (`src/scenes/facility/kit.js`) on the 
+         +metal_rust, metal_floor and concrete textures.                 
+       3 +- Generator: clean procedural machine with grille, radiator, al
+         +ternator, exhaust, a screen and blinking status LEDs. The gener
+         +ator room has a ceiling fixture with a cold fill light and a re
+         +d beacon.                                                      
+       4 +- Security door: steel frame that fits the opening exactly, two
+         + panels that slide apart into the wall, hazard bands, seam, red
+         +/green lamp.                                                   
+       5 +- Lighting: cold hemisphere fill (0.6). Practical lights in the
+         + generator room and the antechamber, which follows into the hal
+         +l. Fixtures have housings, red strips sit in channels, and bloo
+         +m is capped.                                                   
+       6 +- Dust: about half the count, small soft sprites, only visible 
+         +near lights.                                                   
+       7 +- Reactor: soft additive beacon cones, framed holo screens inst
+         +ead of flat squares, recessed strip grooves, wall UV variation 
+         +plus pipes and panels, procedural capacitor pods.              
+       8 +- Listener stand-in: tall thin figure of segmented plates, long
+         + arms and fingers, cracked glowing core, signal skips. listener
+         +.glb is used if present.                                       
+       9 +- Budgets (Medium, 1080p): every view is at most 78 draws and r
+         +uns at 43–60 FPS. Before/after: `reports/13G-before-*.png` and 
+         +`13G-after-*.png`.                                             
+      10 +- Tests: build, test:facility, test:tunnel, test:reactor and te
+         +st:smoke pass.                                                 
+
+● Bash(git add -A && git stash && git pull --rebase 2>&1 | tail -1 && git stash
+      pop 2>&1 | tail -2 && git status --short | grep -v "^M  reports\|^A
+      reports\|^ M repor…)
+  ⎿  warning: in the working copy of 'src/enemies/Listener.js', LF will be
+     replaced by CRLF the next time Git touches it
+     warning: in the working copy of 'reports/13G-graphics.md', LF will be
+     … +15 lines (ctrl+o to expand)
+  ⎿  Updated reports\13G-graphics.md +10 -10
+  ⎿  … +2 files changed
+     ai-logs\claude-personal-1216-03.txt
+     src\enemies\Listener.js
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+
+● The pull only brought in an AI log, with no code conflicts. Doing a final
+  build and smoke check, then committing and pushing.
+
+● Bash(npm run test:smoke 2>&1 | tail -1 && git add -A && git commit -q -m "13G
+      facility + reactor graphics pass…)
+  ⎿  [smoke] PASSED (no console errors)
+        fcaca4d..8dfe28a  main -> main
+     8dfe28a 13G facility + reactor graphics pass
+  ⎿  1 file changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\smoke.png
+  ⎿  (timeout 5m)
+
+● I've finished the graphics pass on the facility and reactor and pushed it as
+  8dfe28a 13G facility + reactor graphics pass. Build, test:facility,
+  test:tunnel, test:reactor and test:smoke all pass with no console errors. I
+  didn't touch the teammate's 11A files, and I pulled again right before
+  committing.
+
+  Facility
+  - Bad props removed: the melted/spiky Tripo props are no longer loaded:
+    generator, pipes, cable_bundle and door_security. The "claw" in front of the
+    console was cable_bundle.
+  - Generator: now a clean machine built from boxes and cylinders on the
+    metal_rust texture. It has a grille, radiator fins, a ribbed drum, an
+    exhaust stack, a small screen and three status lights that blink red before
+    power and turn green after.
+  - Security door: rebuilt as a thick steel frame that fits the 2.4 × 2.6 m
+    opening exactly. Two panels slide apart into the wall, with hazard stripes
+    top and bottom, a seam, and a red/green status light.
+  - Lighting:
+    - The generator room has a ceiling light with a cold blue fill (dim on
+      battery before power) and a red emergency light. You can read the room
+      without the flashlight, and the corners stay dark.
+    - The security-door area has its own light: red before power, cold white
+      after.
+    - Ceiling panels now sit in housings, so the overblown white squares are
+      gone. The red strips are thin grooves instead of glowing lines.
+  - Dust: about half the particles, smaller and soft, and only visible inside
+    light pools. No more hard white dots.
+
+  Reactor
+  - The red cones are now soft and fade at the edges and far end.
+  - The floating flat squares are now framed screens with a UI display.
+  - The peach "diamonds" on the node pylons are now small red lenses in metal
+    collars.
+  - The orange strips are recessed grooves.
+  - The wall texture is offset per segment and broken up with pipes and panels.
+  - The hanging machinery is now clean procedural cylinders.
+
+  Listener stand-in: now a tall, thin figure made of dark segmented plates. It
+  has long arms and fingers, a blank face with a glowing seam, and a cracked
+  blue core showing through the chest. It flickers and glitches sideways.
+  There's no listener.glb on this PC yet; the code uses it automatically if one
+  is added. I also shrank and repositioned the boss's three weak-point crystals
+  in Boss.js to fit the thinner chest.
+
+  Tunnel: I found no spiky or claw props there, so I left it unchanged.
+
+  Budgets (Medium, 1080p):
+
+  ┌────────────────┬───────────────────────────┬─────────────┐
+  │      View      │ Draw calls before → after │  FPS after  │
+  ├────────────────┼───────────────────────────┼─────────────┤
+  │ Generator room │ 62 → 78                   │ 56          │
+  ├────────────────┼───────────────────────────┼─────────────┤
+  │ Security door  │ 52 → 64                   │ 51          │
+  ├────────────────┼───────────────────────────┼─────────────┤
+  │ Corridor       │ 64 → 73                   │ 43 (was 44) │
+  ├────────────────┼───────────────────────────┼─────────────┤
+  │ Reactor        │ 69 → 69                   │ 60          │
+  └────────────────┴───────────────────────────┴─────────────┘
+
+  Every view stays under 90 draw calls and above 40 FPS.
+
+  Worth knowing
+  - C:\Projects\refs\gamepic.png doesn't exist on this PC, so I worked from your
+    written description.
+  - The containment hall past the door is still quite dark. It wasn't in the
+    list, so I only gave it light housings, grooved strips and the follow-along
+    door light.
+  - The unused Tripo GLB files are still in the repo; nothing loads them now.
+  - npm run look has a new security-door view and a BOSSNEAR=4.5 option for a
+    close-up of the Listener.
+
+  Files are in reports/:
+  - 13G-graphics.md
+  - 13G-before-*.png
+  - 13G-after-*.png
+  - 13G-after-listener-boss.png
+
+✻ Baked for 30m 21s · done 1:00 AM
