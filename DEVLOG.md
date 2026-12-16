@@ -407,4 +407,4 @@
   | boss | 77 | 108k | 54 |
   | sleepers hall | 45 | 107k | 60 |
   | forest smoke | 85 | — | — |
-- **Merge:** rebased onto the teammate's session 10 (new ViewModel: radio in the left hand, gun stays out). ViewModel is untouched. WeaponSystem shows/hides the cannon slot itself and no longer swaps to the radio while scanning. Their `military_crate` cap moved into the unified optimize.mjs. All six tests were re-run after the merge and pass.
+- **Merge:** rebased onto the teammate's session 10 (new ViewModel: radio in the left hand, gun stays out). ViewModel is untouched. WeaponSystem shows/hides the cannon slot itself and no longer swaps to the radio while scanning. Their `military_crate` cap moved into the unified optimize.mjs. All six tests were re-run after the merge and pass. Then rebased onto A2 audio: `scripts/audio-coverage.mjs` now tunes the hatch lock and goes through the tunnel. `test:audio` passes; its only misses are the new lines without VO.

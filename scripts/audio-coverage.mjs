@@ -135,7 +135,13 @@ if (run) try {
   await sweep(14);
 
   step('hatch -> facility');
+  // session 09: the hatch is a signal lock guarded by Echo waves. Tune it (same shortcut as the
+  // facility console below), stop the waves, then open the hatch.
   await use('Open the cellar hatch');
+  await until(() => !!window.__game.modal, 'hatch lock', 5000);
+  await page.evaluate(() => { const g = window.__game; g.waves.stop('forest_hatch'); const m = g.modal; m.freq = m.o.target; m.gain = m.o.targetGain; });
+  await until(() => window.__game.metrics.hatch_lock_tuned !== undefined, 'hatch lock tuned', 12_000);
+  await page.evaluate(() => { const g = window.__game; if (g.modal) g.closeModal(); g.scenes.current.hatchLock.cleared = true; g.scenes.current.hatchLock.onOpen(); });
   await until(() => window.__game.scenes.currentKey === 'facility' && !window.__game.transitioning, 'facility', 30_000);
   await wait(2500);
   await walk(2000);
@@ -172,6 +178,11 @@ if (run) try {
   await wait(800);
   await sweep(10);
   await use('Take the elevator down');
+  // session 09: the elevator leads to THE DEEP (mine tunnel) first
+  await until(() => window.__game.scenes.currentKey === 'tunnel' && !window.__game.transitioning, 'tunnel', 30_000);
+  step('tunnel');
+  await wait(4000);
+  await page.evaluate(() => window.__game.scenes.load('reactor'));
   await until(() => window.__game.scenes.currentKey === 'reactor' && !window.__game.transitioning, 'reactor', 30_000);
 
   step('reactor');
