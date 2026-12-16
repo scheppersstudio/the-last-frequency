@@ -510,3 +510,15 @@
 - **Results (test:audio):** silence gaps are 0.0 s in forest, facility, tunnel and reactor. Under voice: music ×0.38 and ambience ×0.50 over 209 samples. The limiter is on. 91 sounds played, 0 failed requests, 0 silent events.
 - **Problems:** MP3 re-encoding overshoots the limiter, so level.mjs limits 1 dB under the target to stay idempotent.
 - **Tests:** build, test:smoke, test:opening and test:audio pass.
+
+## 2026-12-17 · 14S-D Full-game length check
+- **Goal:** a Playwright run from the menu to an ending that logs time per section, an estimate of a real first-time player's time, and a check of whether the game lands in 12–15 minutes.
+- **Built:** `scripts/fullrun.mjs` (`npm run test:fullrun`), one session:
+  - It reaches the main menu through SIGNAL LOST → Main Menu (?smoke skips the title), then clicks New Game.
+  - It plays forest → facility → tunnel → reactor → ending A → credits → menu.
+  - Debug helpers: interactables are used directly after a teleport next to them (the distance is added to the section path), open frequency puzzles are set to their target, enemies are defeated through `Enemy.hit` (the boss through its crystals with the cannon), and the sleepers are left alone. Dialogue, transitions, waves, the elevator and the ending run in real time.
+  - Logged per section: play seconds, path metres, seconds of voice and subtitles on screen, documents, puzzles and enemies by kind.
+  - First-time model with two profiles, brisk and thorough. The constants are in the file header.
+- **Result:** bot play time 4:09. First-time estimate 11:31–18:06, midpoint 14:49, which is IN RANGE. Forest 2:29–3:48, facility 3:09–5:12, tunnel 1:36–2:30, reactor 3:52–6:11, ending 0:25. The shortest sections are the tunnel and the ending sequence; suggestions are in reports/14S-for-dilshan.md (his scenes).
+- **Problems:** the bot first killed the dormant sleepers, so they are now skipped. Play time stops during the ending, so wall time is used there. Voice time is now measured on screen instead of guessed from word counts.
+- **Tests:** test:fullrun passes (ending phases sequence → epilogue → title → credits → menu, no console errors).

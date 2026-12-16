@@ -1,0 +1,150 @@
+{
+ "fromMenu": true,
+ "phases": [
+  "sequence",
+  "epilogue",
+  "title",
+  "credits",
+  "menu"
+ ],
+ "endingT": 223.4576000000371,
+ "rows": [
+  {
+   "name": "forest",
+   "t0": 0,
+   "wall0": 1797446419169,
+   "path": 92,
+   "docs": 0,
+   "puzzles": 1,
+   "enemies": {
+    "echo": 6,
+    "brute": 1
+   },
+   "voice": 60.4,
+   "lines": 14,
+   "play": 68.2,
+   "wall": 71.7,
+   "est": {
+    "walk": 56,
+    "listen": 30,
+    "docs": 0,
+    "puzzles": 45,
+    "fights": 62,
+    "scripted": 14,
+    "total": 228
+   },
+   "brisk": 149
+  },
+  {
+   "name": "facility",
+   "t0": 68.19730000000226,
+   "wall0": 1797446490916,
+   "path": 177,
+   "docs": 4,
+   "puzzles": 1,
+   "enemies": {
+    "crawler": 2,
+    "echo": 4
+   },
+   "voice": 33.3,
+   "lines": 7,
+   "play": 40,
+   "wall": 41.4,
+   "est": {
+    "walk": 108,
+    "listen": 17,
+    "docs": 72,
+    "puzzles": 45,
+    "fights": 42,
+    "scripted": 0,
+    "total": 312
+   },
+   "brisk": 189
+  },
+  {
+   "name": "tunnel",
+   "t0": 108.162300000011,
+   "wall0": 1797446532296,
+   "path": 75,
+   "docs": 1,
+   "puzzles": 0,
+   "enemies": {
+    "echo": 2,
+    "crawler": 2,
+    "brute": 1
+   },
+   "voice": 34,
+   "lines": 7,
+   "play": 44.9,
+   "wall": 46.6,
+   "est": {
+    "walk": 46,
+    "listen": 17,
+    "docs": 18,
+    "puzzles": 0,
+    "fights": 48,
+    "scripted": 8,
+    "total": 150
+   },
+   "brisk": 96
+  },
+  {
+   "name": "reactor",
+   "t0": 153.04380000002106,
+   "wall0": 1797446578860,
+   "path": 54,
+   "docs": 1,
+   "puzzles": 3,
+   "enemies": {
+    "boss": 1,
+    "echo": 2,
+    "crawler": 1
+   },
+   "voice": 62.9,
+   "lines": 13,
+   "play": 70.4,
+   "wall": 70.4,
+   "est": {
+    "walk": 33,
+    "listen": 31,
+    "docs": 18,
+    "puzzles": 105,
+    "fights": 131,
+    "scripted": 19,
+    "total": 371
+   },
+   "brisk": 232
+  },
+  {
+   "name": "ending",
+   "t0": 223.4576000000371,
+   "wall0": 1797446649276,
+   "path": 0,
+   "docs": 0,
+   "puzzles": 0,
+   "enemies": {},
+   "voice": 4.3,
+   "lines": 1,
+   "play": 25.1,
+   "wall": 29.7,
+   "est": {
+    "walk": 0,
+    "listen": 0,
+    "docs": 0,
+    "puzzles": 0,
+    "fights": 0,
+    "scripted": 25,
+    "total": 25
+   },
+   "brisk": 25
+  }
+ ],
+ "total": 889,
+ "low": 691,
+ "high": 1086,
+ "bot": 248.6,
+ "verdict": "IN RANGE",
+ "audio": {
+  "played": 114
+ }
+}
