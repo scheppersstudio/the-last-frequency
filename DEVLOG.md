@@ -533,3 +533,13 @@
 - **Credits check:** every model in public/assets/models and every texture set was already credited. Missing were night.hdr (now a Poly Haven CC0 row; the exact asset name was not recorded, so the team must confirm it) and stale audio counts (voice lines 35 → 61). Root TECH.md: AI tools row now names the account switch; a 14S row was added under changes.
 - **Checks:** a secret scan of ai-logs found only the pattern name "ABSK" inside earlier scan commands, no token.
 - **Tests:** build and test:smoke pass.
+
+## 2026-12-17 · 14S-F itch build check
+- **Goal:** confirm the build is ready for itch.io: dist size, relative paths, smoke against the served build, and builds\itch-02.zip. Nothing is uploaded.
+- **Result:**
+  - `npm run build`: dist is 61 MB in 299 files. Assets are 53 MB (textures 18, models 18, audio 11, HDRI 6.6) and the JS bundle 8.4 MB (index 5.5 MB, 2.0 MB gzip).
+  - test:smoke passes on `vite preview`.
+  - test:smoke also passes with `SMOKE_URL` against a small static server that serves dist only under `/html/123456/`, like html.itch.zone. There were no requests outside that prefix and no 404s, so the relative paths work.
+  - `tar -a -cf builds\itch-02.zip -C dist .` (Windows bsdtar) gives a 52.5 MB zip with 318 entries and a valid CRC. Extracted and served the same way, it passes smoke too, with index.html at the root.
+- **Problem → fix:** in Git Bash, `tar` is GNU tar, which ignores `-a` for .zip and wrote a plain TAR named .zip. The zip was re-made with C:\Windows\System32\tar.exe from PowerShell.
+- **Note:** the zip entries start with `./` (e.g. `./index.html`). That extracts fine; if itch ever fails to find index.html, re-zip with `Compress-Archive -Path dist\* -DestinationPath builds\itch-02.zip`.

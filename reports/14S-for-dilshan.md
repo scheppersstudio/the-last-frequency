@@ -13,3 +13,9 @@ Whole game, first-time estimate: 11:31–18:06, midpoint 14:49. That is inside 1
 ## Audio hooks (src/audio is mine; the scene files are yours)
 - `TunnelScene.ambience` is `facility_hum`. AudioManager now switches to `tunnel_ambience` on `scene:loaded`, so no change is needed. If you prefer, set `this.ambience = 'tunnel_ambience'` and I will drop the override.
 - AmbientLife has a `tunnel` set now (drips, timber creaks, a far rockfall). It keys off `scenes.currentKey === 'tunnel'`.
+
+## Visual
+- The facility spawn view (stairwell, Medium) is almost black in `npm run held` (`reports/14S-held-after-facility.png`). If that is not intended, a faint fill or an emergency lamp near the spawn would help. The first frame after the hatch should read.
+
+## Menu work (MainMenu.js / UI.js / Game.js)
+- `test:audio` and `test:fullrun` reach the menu through SIGNAL LOST → `.screen button[data-a="menu"]` and start with `button[data-a="new"]`. test:fullrun also falls back to button text ("Main Menu" / "New Game"). Please keep those `data-a` attributes, or tell me the new selectors.
