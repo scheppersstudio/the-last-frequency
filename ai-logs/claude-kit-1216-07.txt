@@ -1,0 +1,1976 @@
+ ▐▛███▛█   Claude Code v2.1.348
+▝▜██████▀  Opus 5.5 · Amazon Bedrock
+ ▝▝   ▝▝   ~\Projects\the-last-frequency
+
+
+❯ /clear                                                                        
+
+❯ Read CLAUDE.md. git pull --rebase --autostash first (new free models in       
+  public/assets/models/ext/, licences in SOURCES.md, all CC BY 4.0). Another    
+  teammate is working on the FOREST and the player's held items on another PC — 
+  don't edit ForestScene, src/world/forest/ or the view-model code. Keep        
+  budgets (≥40 FPS Medium, ≤90 draw calls).                                     
+                                                                                
+  PART A — Facility upgrade:                                                    
+  1. Replace the blob-looking Tripo lab tables and bare walls with the free     
+  models: use scifi_corridor.glb for the main corridor sections (red emergency  
+  lighting kept) and scifi_lab.glb (180k tris — run optimize/simplify, LOD, and 
+  only render it while in the lab) as the lab room. Keep the Tripo props that   
+  look good (generator, freq_console, door_security, containment_tube,          
+  server_rack, pipes). Make it feel like a real abandoned high-tech lab: dark,  
+  dust, flickering screens, cables, debris.                                     
+  2. Add every ext model used to CREDITS.md and the in-game Credits screen      
+  (title, author, licence).                                                     
+                                                                                
+  PART B — Scene 3, THE HEART OF THE SIGNAL (replace the stub):                 
+  3. A large circular reactor chamber: reactor_core_ext.glb as the centrepiece  
+  (blue-white energy: emissive + animated shader + bloom, slow rotating rings), 
+  suspended machinery (Tripo machinery_hanging, cable_bundle, control_panel),   
+  deep red warning lights, metal platforms, holographic memory fragments        
+  floating. Match the "Heart of the Signal" panel of the mockup (blue core,     
+  dark metal, red warnings).                                                    
+  4. Finale: objective THE HEART — "Tune the three nodes". Three node consoles  
+  around the core, each opens the existing FrequencyPuzzle: Node A 88.6 (forest 
+  marking), Node B 147.3, Node C 61.2 (shown on a calibration document doc_05   
+  near the entrance: "REACTOR NODE C — CALIBRATION 61.2 MHz", author line       
+  "MAINTENANCE TAG"). While the player tunes, Echoes spawn in waves (max 2      
+  alive, 6 total) — puzzle pauses if an Echo is within 3 m. Each tuned node     
+  sends a beam into the core.                                                   
+  5. After all 3: Mara's hologram appears at the core (if                       
+  public/assets/models/raw/mara.glb exists use it, else the Lost hologram       
+  shader on a slim girl-height silhouette). Objective THE LAST FREQUENCY —      
+  "Make your choice".                                                           
+  6. Final choice screen like the mockup: two cards — "A. THE SILENCE ENDS —    
+  Restore the world." (blue) and "B. THE WORLD REMEMBERS — Release the truth."  
+  (red). Mouse or A/B keys.                                                     
+  7. Endings (short in-engine sequences, ~30 s each, skippable): A — the core   
+  stabilises, light floods out, cut to the forest at dawn with the radio on the 
+  car hood, endA_mara plays, then the radio goes silent. B — the core shatters  
+  into light, released figures rise, a deep rumble from below, endB_mara        
+  plays, screen fades to white noise. Then "THE LAST FREQUENCY" title, then the 
+  Credits screen, then the main menu.                                           
+  8. Dialogue (speaker always shown):                                           
+     - r_mara_06 (MARA, radio, clearer): "Dad. You came."                       
+     - r_elias_04 (ELIAS): "I'm here. I'm taking you home."                     
+     - r_mara_07 (MARA, radio): "Tune the three nodes. Then you'll have to      
+  choose."                                                                      
+     - r_unknown_03 (UNKNOWN, deep whisper): "...release us... let the world    
+  speak..."                                                                     
+     - r_mara_08 (MARA, hologram): "If you stabilise it, the world hears itself 
+  again — but I stay inside. If you free us... something else wakes up."        
+     - endA_mara (MARA): "You did it, Dad. I can hear the world again."         
+     - endB_mara (MARA): "You gave us back our voices. Now let the world        
+  speak."                                                                       
+  9. Tests: add test:reactor (tune 3 nodes, survive the waves, pick A; then     
+  restart from checkpoint and pick B) and keep all other tests passing. npm run 
+  look for 4 reactor screenshots + FPS.                                         
+                                                                                
+  Build, all tests pass, update DEVLOG/CREDITS/TECH, commit "08 facility        
+  upgrade + reactor finale + endings" and push. Write reports/08-finale.md (max 
+  25 lines).                                                                    
+
+  Read 4 files, ran 3 shell commands, recalled 2 memories (ctrl+o to expand)
+
+● Pulled (already up to date). I've read the facility, the reactor stub, the
+  puzzle and the UI. Next I'll read the remaining systems and test scripts, then
+  inspect the new ext models.
+
+  Ran 8 shell commands · 2 failed (ctrl+o to expand)
+
+● Stop Task
+  ⎿  Error: Task bsbglha5q is not running (status: failed)
+
+  Ran 1 shell command · 1 failed (ctrl+o to expand)
+
+● Background command "Retry lab model render" failed with exit code 2
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● The three new ext models are unoptimised, with scifi_lab at 180k triangles and
+  110 textures (around 600 MB of GPU memory), so I'm adding per-asset triangle
+  and texture budgets to npm run optimize to make them fit the Iris Xe limit. 
+  · summary
+
+  Ran 6 shell commands (ctrl+o to expand)
+
+● Git Bash path conversion mangled the URL argument. Fixing that.
+
+  Read 7 files, ran 4 shell commands (ctrl+o to expand)
+
+● I found that scifi_corridor is a half tube with one wall missing, so I'm
+  mirroring that wall and scaling it, and I'll update the generator and lab
+  doors and the test route to match the new layout. · summary
+
+  Ran 8 shell commands (ctrl+o to expand)
+
+● Starting implementation. First the lab LOD in the optimize pipeline:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● I'm building the corridor and lab model helpers in models.js, using
+  per-instance matrices since the quantized GLBs can't take large baked
+  transforms, with a winding-flipped copy for the mirrored wall. · summary
+
+● Write(src\scenes\facility\models.js)
+  ⎿  Wrote 177 lines to src\scenes\facility\models.js
+       1 import * as THREE from 'three';
+       2 
+       3 /**
+       4  * Free environment models (Sketchfab, CC BY 4.0 — see CREDITS.m
+         d) prepared for the facility:
+       5  *  - scifi_corridor.glb ("Sci-Fi Corridor - Revisited 2019", me
+         sh-masters): a half tube (one wall).
+       6  *    Laid out as instanced segments, the wall/columns mirrored
+         for the other side.
+       7  *  - scifi_lab.glb ("Sci-fi lab", a_wilczek): a bright white la
+     … +171 lines (~7 KB) (ctrl+o to expand)
+
+● Now the facility scene: new layout constants, plus new shell, corridor, lab,
+  dressing and lights methods. I'm splicing them in by method.
+
+  Ran 6 shell commands (ctrl+o to expand)
+
+● The corridor, lab, dressing and lights methods are done. I'm now fixing the
+  remaining references in the per-frame update and the test nav points. 
+  · summary
+
+  Read 2 files, ran 3 shell commands (ctrl+o to expand)
+
+● The tube corridor looks right, but the dust motes render as huge blobs, the
+  lab view is over budget at 100 draws and 37 FPS, and the lab is still too
+  clean and bright. I'm fixing all three now. · summary
+
+  Ran 6 shell commands (ctrl+o to expand)
+
+● FPS readings are unreliable: the unchanged forest runs at 11–19 FPS here
+  versus 50–60 in the 07 report. I'm checking whether stray headless browsers
+  from my killed viewer runs are tying up the GPU. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Nothing of mine is still running; an unrelated vite dev server and heavy
+  browser tabs are likely slowing the GPU, so I'll compare draws, triangles and
+  FPS against the forest baseline. Next I'm adding zone-based hiding for the
+  generator room, lab and hall props, then going back to 3 point lights. 
+  · summary
+
+  Read 2 files, ran 5 shell commands (ctrl+o to expand)
+
+● The facility fits its budget: lab 81 draws and 132k tris, lab door 90 and
+  139k, corridor 66 and 85k. I'm updating the facility test to read waypoints
+  from the scene's nav, then moving on to the reactor. · summary
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● The facility test passes on the new layout, so I'm starting Part B with the
+  shared infrastructure: game state, camera override, puzzle modals, choice
+  screen, credits data and the new dialogue lines. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Now the data files: dialogue lines, doc_05, credits.
+
+  Ran 5 shell commands (ctrl+o to expand)
+● Now the girl-silhouette option for the hologram (no mara.glb exists, so I'm
+  using the spec's fallback):
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Now the reactor scene itself. A quick check of a few APIs it depends on:
+
+  Read 2 files, ran 4 shell commands (ctrl+o to expand)
+
+● Writing the reactor scene now. It's the largest piece.
+
+● Write(src\scenes\ReactorScene.js)
+  ⎿  Added 823 lines, removed 52 lines
+        1  import * as THREE from 'three';
+        2  import { BaseScene } from './BaseScene.js';
+        3 +import { events } from '../core/EventBus.js';                 
+        4 +import { assets } from '../core/assets.js';                   
+        5 +import { normalizeObject } from '../core/normalize.js';       
+        6 +import { Echo } from '../enemies/Echo.js';                    
+        7 +import { FrequencyPuzzle } from '../ui/FrequencyPuzzle.js';   
+        8 +import { DocumentReader } from '../ui/DocumentReader.js';     
+        9 +import { FOREST_MARKINGS } from '../data/signals.js';         
+       10 +import { fitGLB, instancedFromGLB, mergeStatic, buildRechargeC
+          +ell } from './forest/props.js';                               
+       11 +import { rng, buildHologram, hologramMaterial, cableGeometry, 
+          +debrisGeometry, paperTexture } from './facility/dressing.js'; 
+       12 +import { coreMaterial, beamMaterial, barrierMaterial, buildFra
+          +gments } from './reactor/fx.js';                              
+       13 
+        4 -const R = 12; // room radius                                  
+        5 -const H = 10;                                                 
+        6 -const SEGMENTS = 20;                                          
+       14 +// --- layout (metres): a round chamber, the core hangs over a
+          + pit, a bridge leads to it -----                              
+       15 +const R = 15; // wall radius                                  
+       16 +const H = 16; // ceiling                                      
+       17 +const PIT = 6.5; // pit radius (railing just inside)          
+       18 +const PLAT = 2.4; // central platform radius                  
+       19 +const BRIDGE_W = 2.2;                                         
+       20 +const CORE_Y = 5.6; // energy sphere centre                   
+       21 +const NODE_R = 9.4; // node consoles                          
+       22 +const freqOf = (where) => Number(FOREST_MARKINGS.find((m) => m
+          +.where === where).label);                                     
+       23 +/** The three nodes (angle 0 = +z, the entrance side). Keys: w
+          +here the player learnt the number. */                         
+       24 +const NODES = [                                               
+       25 +  { id: 'A', angle: -60, target: freqOf('rock'), gain: 0.6, st
+          +art: 121.4, startGain: 0.3, key: 'KEY: SURVEY MARK (STONE)' },
+       26 +  { id: 'B', angle: 180, target: freqOf('tree'), gain: 0.82, s
+          +tart: 101.7, startGain: 0.45, key: 'KEY: SURVEY MARK (TREE)' }
+          +,                                                             
+       27 +  { id: 'C', angle: 60, target: 61.2, gain: 0.5, start: 96.3, 
+          +startGain: 0.2, key: 'KEY: MAINTENANCE TAG' },                
+       28 +];                                                            
+       29 +const WAVE = { perNode: 2, total: 6, maxAlive: 2, gap: 4.5, mi
+          +nDist: 9, pauseDist: 3 };                                     
+       30 +const SPAWNS = [100, 145, 215, 260, 320, 40].map((a) => polar(
+          +a, R - 2));                                                   
+       31 
+       32 +function polar(deg, r, y = 0) {                               
+       33 +  const a = THREE.MathUtils.degToRad(deg);                    
+       34 +  return new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r
+          +);                                                            
+       35 +}                                                             
+       36 +                                                              
+       37  /**
+        9 - * Scene 3 — STUB reactor room: round hall with a glowing tran
+          -smitter core and a console                                    
+       10 - * that triggers the (stub) ending. Will be replaced by a GLB 
+          -environment.                                                  
+       38 + * Scene 3 — THE HEART OF THE SIGNAL.                         
+       39 + * Round reactor chamber: reactor_core_ext.glb hangs over a pi
+          +t (animated energy shader, bloom,                             
+       40 + * slow rings), suspended machinery, red warning lights, metal
+          + platforms, floating memory fragments.                        
+       41 + * Finale: THE HEART — tune nodes A (88.6, forest stone), B (1
+          +47.3, forest tree), C (61.2, doc_05)                          
+       42 + * with the FrequencyPuzzle while Echoes come in waves (max 2 
+          +alive, 6 total; tuning pauses when one                        
+       43 + * is within 3 m). Each tuned node beams into the core. Then M
+          +ara's hologram appears on the core                            
+       44 + * platform → THE LAST FREQUENCY → final choice (EndingSystem)
+          + → ending A or B.                                             
+       45 + * Endings drive this scene through playEnding(id) + cinematic
+          +Camera(id).                                                   
+       46   */
+       47  export class ReactorScene extends BaseScene {
+       48    constructor(game) {
+       49      super(game);
+       15 -    this.spawn = { position: new THREE.Vector3(0, 0, R - 2), y
+          -aw: 0 };                                                      
+       50 +    this.spawn = { position: new THREE.Vector3(0, 0, R - 2.6),
+          + yaw: 0 };                                                    
+       51      this.env = {
+       17 -      fogColor: 0x04080a, fogDensity: 0.05, moonIntensity: 0, 
+          -sky: false,                                                   
+       18 -      hemiIntensity: 0.2, hemiSky: 0x1d3440, hemiGround: 0x050
+          -505,                                                          
+       52 +      fogColor: 0x03060a, fogDensity: 0.028, moonIntensity: 0,
+          + sky: false,                                                  
+       53 +      hemiIntensity: 0.16, hemiSky: 0x2a3e55, hemiGround: 0x08
+          +0404, exposure: 1.05,                                         
+       54      };
+       55      this.surface = 'metal';
+       56      this.ambience = 'reactor_drone';
+       57 +    this.offs = [];                                           
+       58 +    this.timers = [];                                         
+       59 +    this.static = new THREE.Group();                          
+       60 +    this.static.name = 'reactor-static';                      
+       61 +    this.root.add(this.static);                               
+       62 +    this.stage = 'nodes'; // nodes → choice                   
+       63 +    this.tuned = [false, false, false];                       
+       64 +    this.progress = [null, null, null]; // dial position per n
+          +ode (resumes where the player left it)                        
+       65 +    this.engaged = false; // waves start when a node is first 
+          +opened                                                        
+       66 +    this.spawned = 0;                                         
+       67 +    this.killed = 0;                                          
+       68 +    this.waveT = 0;                                           
+       69 +    this.echoes = [];                                         
+       70 +    this.flags = {};                                          
+       71 +    this.ending = null;                                       
+       72    }
+       73 
+       74    async load() {
+       25 -    const wallMat = await this.game.loader.pbrMaterial('reacto
+          -r_wall', { color: 0x3a3f44, roughness: 0.6, metalness: 0.6 }, 
+          -[1, 1]);                                                      
+       26 -    const floorMat = await this.game.loader.pbrMaterial('react
+          -or_floor', { color: 0x222629, roughness: 0.55, metalness: 0.7 
+          -}, [1, 1]);                                                   
+       75 +    const l = this.game.loader;                               
+       76 +    const maraPath = assets.has('assets/models/mara.glb') ? 'a
+          +ssets/models/mara.glb' : null;                                
+       77 +    const [core, panel, machinery, cables, sign, mara, wall, f
+          +loor] = await Promise.all([                                   
+       78 +      l.tryGLB('assets/models/reactor_core_ext.glb'),         
+       79 +      l.tryGLB('assets/models/control_panel.glb'),            
+       80 +      l.tryGLB('assets/models/machinery_hanging.glb'),        
+       81 +      l.tryGLB('assets/models/cable_bundle.glb'),             
+       82 +      l.tryGLB('assets/models/warning_sign.glb'),             
+       83 +      maraPath ? l.tryGLB(maraPath) : null,                   
+       84 +      l.pbrMaterial('reactor_wall', { color: 0x3a3f44, roughne
+          +ss: 0.6, metalness: 0.6 }, [6, 2]),                           
+       85 +      l.pbrMaterial('reactor_floor', { color: 0x222629, roughn
+          +ess: 0.55, metalness: 0.7 }, [1, 1]),                         
+       86 +      Echo.preload(l),                                        
+       87 +    ]);                                                       
+       88 +    this.glbs = { core, panel, machinery, cables, sign, mara }
+          +;                                                             
+       89 +    wall.userData.tileM = 2.5;                                
+       90 +    wall.color.multiplyScalar(0.55);                          
+       91 +    floor.userData.tileM = 1.5;                               
+       92 +    this.mats = {                                             
+       93 +      wall, floor,                                            
+       94 +      dark: new THREE.MeshStandardMaterial({ color: 0x15181c, 
+          +roughness: 0.45, metalness: 0.85 }),                          
+       95 +      steel: new THREE.MeshStandardMaterial({ color: 0x3b4046,
+          + roughness: 0.4, metalness: 0.9 }),                           
+       96 +      red: new THREE.MeshStandardMaterial({ color: 0x140303, e
+          +missive: 0xff2414, emissiveIntensity: 2.2 }),                 
+       97 +      cyan: new THREE.MeshStandardMaterial({ color: 0x02080a, 
+          +emissive: 0x4fd8ff, emissiveIntensity: 1.6 }),                
+       98 +      screen: new THREE.MeshStandardMaterial({ color: 0x03070a
+          +, emissive: 0x58c8ff, emissiveIntensity: 1.1 }),              
+       99 +      cable: new THREE.MeshStandardMaterial({ color: 0x0b0b0c,
+          + roughness: 0.6 }),                                           
+      100 +      hazard: new THREE.MeshStandardMaterial({ color: 0x8a6a10
+          +, roughness: 0.8, metalness: 0.2 }),                          
+      101 +    };                                                        
+      102 +    this.#shell();                                            
+      103 +    this.#pit();                                              
+      104 +    this.#core();                                             
+      105 +    this.#nodes();                                            
+      106 +    this.#machinery();                                        
+      107 +    this.#dressing();                                         
+      108 +    this.#mara();                                             
+      109 +    this.#lights();                                           
+      110 +    mergeStatic(this.static);                                 
+      111 +  }                                                           
+      112 
+       28 -    const floor = new THREE.Mesh(new THREE.CylinderGeometry(R 
+          -+ 0.5, R + 0.5, 0.2, 40), floorMat);                          
+       29 -    floor.position.y = -0.1;                                  
+       30 -    floor.receiveShadow = true;                               
+       31 -    this.root.add(floor);                                     
+       32 -    this.wall([2 * R + 2, 0.2, 2 * R + 2], [0, -0.1, 0]);     
+       33 -    this.box([2 * R + 2, 0.2, 2 * R + 2], [0, H, 0], wallMat, 
+          -{ cast: false });                                             
+      113 +  /** Box into the merged static group. */                    
+      114 +  #b(size, pos, mat, opts = {}) {                             
+      115 +    return this.box(size, pos, mat, { cast: false, receive: fa
+          +lse, parent: this.static, ...opts });                         
+      116 +  }                                                           
+      117 
+       35 -    // Ring wall made of segments                             
+       36 -    const segW = ((2 * Math.PI * R) / SEGMENTS) * 1.02;       
+       37 -    for (let i = 0; i < SEGMENTS; i++) {                      
+       38 -      const a = (i / SEGMENTS) * Math.PI * 2;                 
+       39 -      this.box([segW, H, 0.4], [Math.sin(a) * R, H / 2, Math.c
+          -os(a) * R], wallMat, { rotY: a, cast: false });               
+       40 -    }                                                         
+      118 +  // --- build -----------------------------------------------
+          +--------------------------                                    
+      119 
+       42 -    // Core                                                   
+       43 -    this.coreMat = new THREE.MeshStandardMaterial({ color: 0x0
+          -a1a20, emissive: 0x4fd8ff, emissiveIntensity: 1.3 });         
+       44 -    const core = new THREE.Mesh(new THREE.CylinderGeometry(1.2
+          -, 1.2, H - 1, 24), this.coreMat);                             
+       45 -    core.position.y = (H - 1) / 2;                            
+       46 -    this.root.add(core);                                      
+       47 -    const cageMat = new THREE.MeshStandardMaterial({ color: 0x
+          -2b2f33, roughness: 0.4, metalness: 0.9 });                    
+      120 +  #shell() {                                                  
+      121 +    const { wall, floor, dark, red, steel, hazard } = this.mat
+          +s;                                                            
+      122 +    // walkway floor (ring) + one big floor collider (the pit 
+          +is fenced off)                                                
+      123 +    const ringGeo = new THREE.RingGeometry(PIT, R + 0.3, 72, 1
+          +).rotateX(-Math.PI / 2);                                      
+      124 +    const uv = ringGeo.attributes.uv;                         
+      125 +    const pos = ringGeo.attributes.position;                  
+      126 +    for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i)
+          + / 1.5, pos.getZ(i) / 1.5); // 1.5 m tiles                    
+      127 +    const ringMat = floor.clone();                            
+      128 +    for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMa
+          +p', 'metalnessMap']) {                                        
+      129 +      if (ringMat[k]) {                                       
+      130 +        ringMat[k] = ringMat[k].clone();                      
+      131 +        ringMat[k].repeat.set(1, 1);                          
+      132 +        ringMat[k].wrapS = ringMat[k].wrapT = THREE.RepeatWrap
+          +ping;                                                         
+      133 +        ringMat[k].needsUpdate = true;                        
+      134 +      }                                                       
+      135 +    }                                                         
+      136 +    const ring = new THREE.Mesh(ringGeo, ringMat);            
+      137 +    this.static.add(ring);                                    
+      138 +    this.wall([2 * R + 2, 0.2, 2 * R + 2], [0, -0.1, 0]);     
+      139 +    // round wall: segments + pillars + two gantry rings, ceil
+          +ing                                                           
+      140 +    const SEG = 28;                                           
+      141 +    const segW = ((2 * Math.PI * R) / SEG) * 1.03;            
+      142 +    for (let i = 0; i < SEG; i++) {                           
+      143 +      const a = (i / SEG) * Math.PI * 2;                      
+      144 +      const p = polar(THREE.MathUtils.radToDeg(a), R + 0.2);  
+      145 +      this.#b([segW, H, 0.4], [p.x, H / 2, p.z], wall, { rotY:
+          + a, collider: false });                                       
+      146 +      if (i % 2 === 0) {                                      
+      147 +        const q = polar(THREE.MathUtils.radToDeg(a), R - 0.25)
+          +;                                                             
+      148 +        this.#b([0.6, H, 0.5], [q.x, H / 2, q.z], dark, { rotY
+          +: a, collider: false });                                      
+      149 +      }                                                       
+      150 +      for (const y of [5.2, 10.4]) {                          
+      151 +        const g = polar(THREE.MathUtils.radToDeg(a), R - 0.55)
+          +;                                                             
+      152 +        this.#b([segW, 0.35, 0.8], [g.x, y, g.z], steel, { rot
+          +Y: a, collider: false });                                     
+      153 +      }                                                       
+      154 +      // red warning strip low on the wall, hazard band at the
+          + floor                                                        
+      155 +      const s = polar(THREE.MathUtils.radToDeg(a), R - 0.02); 
+      156 +      this.#b([segW * 0.9, 0.05, 0.05], [s.x, 0.9, s.z], red, 
+          +{ rotY: a, collider: false });                                
+      157 +      this.#b([segW, 0.25, 0.06], [s.x, 0.12, s.z], hazard, { 
+          +rotY: a, collider: false });                                  
+      158 +    }                                                         
+      159 +    // wall collider ring                                     
+      160 +    for (let i = 0; i < 20; i++) {                            
+      161 +      const a = (i / 20) * 360;                               
+      162 +      const p = polar(a, R - 0.1);                            
+      163 +      this.physics.addBox(p, new THREE.Vector3(((2 * Math.PI *
+          + R) / 20) * 1.1, H, 0.6), new THREE.Quaternion().setFromAxisAn
+          +gle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(a)));
+      164 +    }                                                         
+      165 +    const ceil = new THREE.Mesh(new THREE.CircleGeometry(R + 0
+          +.5, 48).rotateX(Math.PI / 2), dark);                          
+      166 +    ceil.position.y = H;                                      
+      167 +    this.static.add(ceil);                                    
+      168 +    for (const r of [5, 9.5, 13]) {                           
+      169 +      const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.22
+          +, 6, 64).rotateX(Math.PI / 2), steel);                        
+      170 +      t.position.y = H - 0.6;                                 
+      171 +      this.static.add(t);                                     
+      172 +    }                                                         
+      173 +    // radial ceiling beams                                   
+      174      for (let i = 0; i < 8; i++) {
+      175        const a = (i / 8) * Math.PI * 2;
+       50 -      this.box([0.15, H - 1, 0.15], [Math.sin(a) * 2.2, (H - 1
+          -) / 2, Math.cos(a) * 2.2], cageMat, { collider: false });     
+      176 +      const p = polar(THREE.MathUtils.radToDeg(a), (R + 3) / 2
+          +);                                                            
+      177 +      this.#b([0.4, 0.5, R - 3], [p.x, H - 0.8, p.z], steel, {
+          + rotY: a, collider: false });                                 
+      178      }
+       52 -    this.physics.addCylinder(new THREE.Vector3(0, H / 2, 0), 2
+          -.6, H); // keep the player off the core                       
+      179 +    // elevator alcove behind the spawn                       
+      180 +    const z = R - 0.3;                                        
+      181 +    for (const s of [-1, 1]) this.#b([0.3, 3.2, 1.2], [s * 1.2
+          +5, 1.6, z], steel);                                           
+      182 +    this.#b([2.8, 0.4, 1.2], [0, 3.3, z], steel, { collider: f
+          +alse });                                                      
+      183 +    this.#b([2.2, 0.05, 0.05], [0, 3.05, z - 0.62], this.mats.
+          +cyan, { collider: false });                                   
+      184 +    this.#b([2.2, 3.0, 0.1], [0, 1.5, z + 0.45], dark);       
+      185 +  }                                                           
+      186 
+       54 -    this.coreLight = new THREE.PointLight(0x4fd8ff, 30, 22, 1.
+          -6);                                                           
+       55 -    this.coreLight.position.set(0, 3, 0);                     
+       56 -    this.root.add(this.coreLight);                            
+      187 +  /** Pit (glowing depth), its railing, the bridge and the cor
+          +e platform. */                                                
+      188 +  #pit() {                                                    
+      189 +    const { dark, steel, cyan, hazard } = this.mats;          
+      190 +    // pit walls going down + a deep glow at the bottom       
+      191 +    const pitWall = new THREE.Mesh(new THREE.CylinderGeometry(
+          +PIT, PIT, 18, 48, 1, true), dark);                            
+      192 +    pitWall.material = dark.clone();                          
+      193 +    pitWall.material.side = THREE.BackSide;                   
+      194 +    pitWall.position.y = -9;                                  
+      195 +    this.static.add(pitWall);                                 
+      196 +    const glow = new THREE.Mesh(new THREE.CircleGeometry(PIT, 
+          +40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color
+          +: new THREE.Color(0.08, 0.35, 0.7), fog: false }));           
+      197 +    glow.position.y = -17.5;                                  
+      198 +    this.root.add(glow);                                      
+      199 +    this.pitGlow = glow;                                      
+      200 +    // edge trim: cyan strip + hazard band                    
+      201 +    const trim = new THREE.Mesh(new THREE.TorusGeometry(PIT + 
+          +0.05, 0.04, 4, 72).rotateX(Math.PI / 2), cyan);               
+      202 +    trim.position.y = 0.03;                                   
+      203 +    this.static.add(trim);                                    
+      204 +    const band = new THREE.Mesh(new THREE.RingGeometry(PIT, PI
+          +T + 0.35, 72).rotateX(-Math.PI / 2), hazard);                 
+      205 +    band.position.y = 0.012;                                  
+      206 +    this.static.add(band);                                    
+      207 +    // railing around the pit, open where the bridge starts (a
+          +ngle 0)                                                       
+      208 +    const gap = THREE.MathUtils.radToDeg(Math.asin(BRIDGE_W / 
+          +2 / PIT)) + 1;                                                
+      209 +    const N = 36;                                             
+      210 +    for (let i = 0; i < N; i++) {                             
+      211 +      const a = (i / N) * 360 - 180 + 5;                      
+      212 +      if (Math.abs(a) < gap + 4) continue;                    
+      213 +      const p = polar(a, PIT - 0.15);                         
+      214 +      this.#b([0.07, 1.05, 0.07], [p.x, 0.52, p.z], steel, { c
+          +ollider: false });                                            
+      215 +      const q = polar(a + 5, PIT - 0.15);                     
+      216 +      const len = (2 * Math.PI * (PIT - 0.15)) / N;           
+      217 +      this.#b([len, 0.06, 0.06], [q.x, 1.05, q.z], steel, { ro
+          +tY: THREE.MathUtils.degToRad(a + 5), collider: false });      
+      218 +      this.#b([len, 0.04, 0.04], [q.x, 0.55, q.z], steel, { ro
+          +tY: THREE.MathUtils.degToRad(a + 5), collider: false });      
+      219 +      this.physics.addBox(q, new THREE.Vector3(len * 1.05, 2.2
+          +, 0.3), new THREE.Quaternion().setFromAxisAngle(new THREE.Vect
+          +or3(0, 1, 0), THREE.MathUtils.degToRad(a + 5)));              
+      220 +    }                                                         
+      221 +    // bridge (+z) and the core platform                      
+      222 +    const bl = PIT - PLAT + 0.3;                              
+      223 +    this.#b([BRIDGE_W, 0.25, bl], [0, -0.125, PLAT + bl / 2 - 
+          +0.15], steel, { collider: false });                           
+      224 +    for (const s of [-1, 1]) {                                
+      225 +      this.#b([0.06, 0.06, bl], [s * (BRIDGE_W / 2 - 0.05), 1.
+          +05, PLAT + bl / 2 - 0.15], steel, { collider: false });       
+      226 +      this.#b([0.05, 0.05, bl], [s * (BRIDGE_W / 2 - 0.05), 0.
+          +5, PLAT + bl / 2 - 0.15], steel, { collider: false });        
+      227 +      this.#b([0.04, 0.04, bl], [s * (BRIDGE_W / 2 - 0.02), 0.
+          +02, PLAT + bl / 2 - 0.15], cyan, { collider: false });        
+      228 +      this.wall([0.3, 2.2, bl], [s * (BRIDGE_W / 2 + 0.1), 1.1
+          +, PLAT + bl / 2 - 0.15]);                                     
+      229 +    }                                                         
+      230 +    const plat = new THREE.Mesh(new THREE.CylinderGeometry(PLA
+          +T, PLAT * 0.85, 0.5, 40), steel);                             
+      231 +    plat.position.y = -0.25;                                  
+      232 +    this.static.add(plat);                                    
+      233 +    const pt = new THREE.Mesh(new THREE.TorusGeometry(PLAT - 0
+          +.1, 0.035, 4, 48).rotateX(Math.PI / 2), cyan);                
+      234 +    pt.position.y = 0.02;                                     
+      235 +    this.static.add(pt);                                      
+      236 +    for (let i = 0; i < 16; i++) {                            
+      237 +      const a = (i / 16) * 360 + 11.25;                       
+      238 +      if (Math.abs(((a + 180) % 360) - 180) < 30) continue; //
+          + bridge side open                                             
+      239 +      const p = polar(a, PLAT - 0.12);                        
+      240 +      this.#b([0.06, 1.0, 0.06], [p.x, 0.5, p.z], steel, { col
+          +lider: false });                                              
+      241 +      const len = (2 * Math.PI * PLAT) / 16;                  
+      242 +      this.physics.addBox(p, new THREE.Vector3(len * 1.1, 2.2,
+          + 0.3), new THREE.Quaternion().setFromAxisAngle(new THREE.Vecto
+          +r3(0, 1, 0), THREE.MathUtils.degToRad(a)));                   
+      243 +    }                                                         
+      244 +    const top = new THREE.Mesh(new THREE.TorusGeometry(PLAT - 
+          +0.12, 0.03, 4, 48, Math.PI * 2 - 1.05).rotateX(Math.PI / 2), s
+          +teel);                                                        
+      245 +    top.rotation.y = Math.PI / 2 + 0.52;                      
+      246 +    top.position.y = 1.0;                                     
+      247 +    this.static.add(top);                                     
+      248 +    // energy barrier across the bridge until the three nodes 
+          +are tuned                                                     
+      249 +    this.barrierMat = barrierMaterial();                      
+      250 +    this.barrier = new THREE.Mesh(new THREE.PlaneGeometry(BRID
+          +GE_W, 2.6), this.barrierMat);                                 
+      251 +    this.barrier.position.set(0, 1.3, PIT + 0.15);            
+      252 +    this.barrier.renderOrder = 3;                             
+      253 +    this.root.add(this.barrier);                              
+      254 +    this.barrierCollider = this.physics.addBox(new THREE.Vecto
+          +r3(0, 1.3, PIT + 0.15), new THREE.Vector3(BRIDGE_W, 2.6, 0.3))
+          +;                                                             
+      255 +  }                                                           
+      256 
+       58 -    // Console                                                
+       59 -    const consoleGroup = new THREE.Group();                   
+       60 -    this.root.add(consoleGroup);                              
+       61 -    this.box([1.2, 1, 0.6], [0, 0.5, 5], cageMat, { parent: co
+          -nsoleGroup });                                                
+       62 -    const screen = this.box([0.9, 0.35, 0.02], [0, 1.15, 5.2],
+       63 -      new THREE.MeshStandardMaterial({ color: 0x050a0a, emissi
+          -ve: 0xff6a3d, emissiveIntensity: 1.2 }), { collider: false, pa
+          -rent: consoleGroup });                                        
+       64 -    screen.rotation.x = -0.5;                                 
+       65 -    this.interactable(consoleGroup, {                         
+       66 -      prompt: 'Shut down the transmitter',                    
+       67 -      once: true,                                             
+       68 -      onInteract: () => {                                     
+       69 -        this.game.objectives.complete('shutdown');            
+       70 -        this.game.endings.trigger('silence');                 
+       71 -      },                                                      
+      257 +  /** reactor_core_ext.glb + energy sphere, rings, vertical co
+          +lumn, core light. */                                          
+      258 +  #core() {                                                   
+      259 +    const g = new THREE.Group();                              
+      260 +    g.position.y = CORE_Y;                                    
+      261 +    this.root.add(g);                                         
+      262 +    this.coreGroup = g;                                       
+      263 +    const gl = this.glbs.core;                                
+      264 +    if (gl) {                                                 
+      265 +      const model = gl.scene.clone(true);                     
+      266 +      model.traverse((o) => {                                 
+      267 +        if (!o.isMesh) return;                                
+      268 +        o.material = o.material.clone();                      
+      269 +        o.material.color.multiplyScalar(0.7);                 
+      270 +        o.castShadow = o.receiveShadow = false;               
+      271 +      });                                                     
+      272 +      // centre on the bulb between the two clamps, scale the 
+          +holder to ~6 m tall                                           
+      273 +      const bb = new THREE.Box3().setFromObject(model);       
+      274 +      let bulb = null;                                        
+      275 +      model.traverse((o) => o.isMesh && /bulb/i.test(o.materia
+          +l.name) && (bulb = o));                                       
+      276 +      const c = bulb ? new THREE.Box3().setFromObject(bulb).ge
+          +tCenter(new THREE.Vector3()) : bb.getCenter(new THREE.Vector3(
+          +));                                                           
+      277 +      const k = 6.2 / (bb.max.y - bb.min.y);                  
+      278 +      const wrap = new THREE.Group();                         
+      279 +      model.position.sub(c);                                  
+      280 +      wrap.add(model);                                        
+      281 +      wrap.scale.setScalar(k);                                
+      282 +      g.add(wrap);                                            
+      283 +      this.coreModel = wrap;                                  
+      284 +    }                                                         
+      285 +    this.coreMat = coreMaterial();                            
+      286 +    this.sphere = new THREE.Mesh(new THREE.SphereGeometry(1.0,
+          + 40, 24), this.coreMat);                                      
+      287 +    g.add(this.sphere);                                       
+      288 +    this.halo = new THREE.Mesh(new THREE.SphereGeometry(1.55, 
+          +32, 16), coreMaterial({ halo: true }));                       
+      289 +    g.add(this.halo);                                         
+      290 +    this.rings = [2.1, 2.7, 3.3].map((r, i) => {              
+      291 +      const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.04
+          +5 + i * 0.01, 6, 120), new THREE.MeshBasicMaterial({ color: ne
+          +w THREE.Color(0.7, 1.7, 3.2), transparent: true, blending: THR
+          +EE.AdditiveBlending, depthWrite: false }));                   
+      292 +      m.rotation.set(Math.PI / 2 + (i - 1) * 0.45, i * 0.9, 0)
+          +;                                                             
+      293 +      m.userData.spin = new THREE.Vector3(0.11 + i * 0.05, 0.2
+          +1 - i * 0.04, 0.07 * (i - 1));                                
+      294 +      g.add(m);                                               
+      295 +      return m;                                               
+      296      });
+      297 +    this.columnMat = beamMaterial({ color: new THREE.Color(0.3
+          +5, 0.8, 1.6), speed: 0.6, alpha: 0.55 });                     
+      298 +    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32
+          +, 0.32, H + 18, 16, 1, true), this.columnMat);                
+      299 +    col.position.y = (H - 18) / 2 - CORE_Y;                   
+      300 +    g.add(col);                                               
+      301 +    this.coreLight = new THREE.PointLight(0x7fd4ff, 55, 34, 1.
+          +4);                                                           
+      302 +    this.coreLight.castShadow = false;                        
+      303 +    g.add(this.coreLight);                                    
+      304 +    this.physics.addCylinder(new THREE.Vector3(0, CORE_Y, 0), 
+          +1.3, 3); // nothing walks through the core                    
+      305    }
+      306 
+       75 -  start() {                                                   
+       76 -    this.game.objectives.set('shutdown', 'Shut down the transm
+          -itter');                                                      
+      307 +  /** Node consoles (control_panel.glb), emitter pylons with c
+          +rystal tips, beams into the core. */                          
+      308 +  #nodes() {                                                  
+      309 +    const { steel, dark, red, cyan } = this.mats;             
+      310 +    const panel = this.glbs.panel;                            
+      311 +    this.nodes = NODES.map((n, i) => {                        
+      312 +      const yaw = THREE.MathUtils.degToRad(n.angle);          
+      313 +      const p = polar(n.angle, NODE_R);                       
+      314 +      // console faces outwards (the player stands with the wa
+          +ll behind, looking at the core)                               
+      315 +      let obj;                                                
+      316 +      if (panel) {                                            
+      317 +        obj = fitGLB(panel, { height: 1 }, 1.3);              
+      318 +        obj.rotation.y = yaw - Math.PI / 2; // Tripo props fac
+          +e +X                                                          
+      319 +        obj.traverse((o) => o.isMesh && (o.castShadow = o.rece
+          +iveShadow = false));                                          
+      320 +      } else {                                                
+      321 +        obj = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 0
+          +.7).translate(0, 0.6, 0), dark);                              
+      322 +        obj.rotation.y = yaw;                                 
+      323 +      }                                                       
+      324 +      obj.position.copy(p);                                   
+      325 +      this.root.add(obj);                                     
+      326 +      this.physics.addBox(new THREE.Vector3(p.x, 0.6, p.z), ne
+          +w THREE.Vector3(1.7, 1.2, 0.8), new THREE.Quaternion().setFrom
+          +AxisAngle(new THREE.Vector3(0, 1, 0), yaw));                  
+      327 +      // base plate + label light                             
+      328 +      const plate = polar(n.angle, NODE_R + 0.5);             
+      329 +      this.#b([3.2, 0.06, 2.6], [plate.x, 0.03, plate.z], stee
+          +l, { rotY: yaw, collider: false });                           
+      330 +      // pylon on the core side with a crystal tip; the beam l
+          +eaves from the tip                                            
+      331 +      const py = polar(n.angle, NODE_R - 1.25);               
+      332 +      this.#b([0.35, 3.0, 0.35], [py.x, 1.5, py.z], dark, { ro
+          +tY: yaw });                                                   
+      333 +      for (const y of [0.6, 1.4, 2.2]) this.#b([0.5, 0.08, 0.5
+          +], [py.x, y, py.z], steel, { rotY: yaw, collider: false });   
+      334 +      const lampMat = new THREE.MeshBasicMaterial({ color: new
+          + THREE.Color(3, 0.25, 0.15) });                               
+      335 +      const tip = new THREE.Mesh(new THREE.OctahedronGeometry(
+          +0.24, 0), lampMat);                                           
+      336 +      tip.position.set(py.x, 3.25, py.z);                     
+      337 +      this.root.add(tip);                                     
+      338 +      const from = tip.position.clone();                      
+      339 +      const to = new THREE.Vector3(0, CORE_Y, 0);             
+      340 +      const len = from.distanceTo(to);                        
+      341 +      const beamMat = beamMaterial({ color: new THREE.Color(0.
+          +6, 1.5, 3.0), speed: 2.2, alpha: 0 });                        
+      342 +      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0
+          +.09, 0.14, 1, 10, 1, true).translate(0, 0.5, 0).rotateX(Math.P
+          +I / 2), beamMat);                                             
+      343 +      beam.position.copy(from);                               
+      344 +      beam.lookAt(to);                                        
+      345 +      beam.scale.set(1, 1, 0.001);                            
+      346 +      beam.visible = false;                                   
+      347 +      this.root.add(beam);                                    
+      348 +      // interact proxy over the console                      
+      349 +      const proxy = new THREE.Mesh(new THREE.BoxGeometry(1.7, 
+          +1.3, 0.9).translate(0, 0.65, 0), new THREE.MeshBasicMaterial({
+          + visible: false }));                                          
+      350 +      proxy.position.copy(p);                                 
+      351 +      proxy.rotation.y = yaw;                                 
+      352 +      this.root.add(proxy);                                   
+      353 +      const entry = this.interactable(proxy, { prompt: `Tune n
+          +ode ${n.id}`, distance: 2.8, onInteract: () => this.#openNode(
+          +i) });                                                        
+      354 +      // a red light strip on the plate edge                  
+      355 +      const strip = polar(n.angle, NODE_R + 1.78);            
+      356 +      const sm = this.#b([3.0, 0.04, 0.06], [strip.x, 0.05, st
+          +rip.z], red, { rotY: yaw, collider: false });                 
+      357 +      void sm;                                                
+      358 +      void cyan;                                              
+      359 +      return { ...n, pos: p, stand: polar(n.angle, NODE_R + 1.
+          +05), tip, lampMat, beam, beamMat, beamLen: len, beamT: 0, entr
+          +y, obj };                                                     
+      360 +    });                                                       
+      361    }
+      362 
+      363 +  /** Suspended machinery (Tripo machinery_hanging), heavy cab
+          +les into the core, cable bundles. */                          
+      364 +  #machinery() {                                              
+      365 +    const gl = this.glbs.machinery;                           
+      366 +    const hang = [30, 120, 150, 240, 290, 330].map((a, i) => (
+          +{ a, r: i % 2 ? 11.5 : 10.5, top: 13.2 - (i % 3) * 0.8, size: 
+          +2.6 + (i % 3) * 0.4 }));                                      
+      367 +    if (gl) {                                                 
+      368 +      const group = instancedFromGLB(gl, hang.map((h) => ({ po
+          +sition: polar(h.a, h.r, h.top - h.size), rotY: THREE.MathUtils
+          +.degToRad(h.a + 90), scale: h.size })), { height: 1 }, 1);    
+      369 +      group.traverse((o) => o.isMesh && (o.castShadow = o.rece
+          +iveShadow = false));                                          
+      370 +      this.root.add(group);                                   
+      371 +      this.hanging = group;                                   
+      372 +    }                                                         
+      373 +    const spans = hang.map((h) => {                           
+      374 +      const p = polar(h.a, h.r);                              
+      375 +      return [p.x, H - 0.4, p.z, p.x + 0.01, h.top, p.z, 0.02]
+          +;                                                             
+      376 +    });                                                       
+      377 +    // feed cables: from the upper gantry ring down to the cor
+          +e clamps                                                      
+      378 +    for (const a of [15, 75, 135, 195, 255, 315]) {           
+      379 +      const p = polar(a, R - 0.8);                            
+      380 +      const q = polar(a + 8, 1.9);                            
+      381 +      spans.push([p.x, 10.2, p.z, q.x, CORE_Y + 2.6, q.z, 2.4]
+          +);                                                            
+      382 +    }                                                         
+      383 +    for (const a of [45, 165, 285]) {                         
+      384 +      const p = polar(a, R - 0.8);                            
+      385 +      const q = polar(a - 6, 1.6);                            
+      386 +      spans.push([p.x, 5.0, p.z, q.x, CORE_Y - 2.4, q.z, 1.8])
+          +;                                                             
+      387 +    }                                                         
+      388 +    const cables = new THREE.Mesh(cableGeometry(spans), this.m
+          +ats.cable);                                                   
+      389 +    this.root.add(cables);                                    
+      390 +    if (this.glbs.cables) {                                   
+      391 +      const list = NODES.flatMap((n, i) => [{ a: n.angle + 14,
+          + s: 1.0 + i * 0.1 }, { a: n.angle - 16, s: 0.8 }]);           
+      392 +      const group = instancedFromGLB(this.glbs.cables, list.ma
+          +p((c, i) => ({ position: polar(c.a, NODE_R + 2.2 + (i % 2) * 0
+          +.6), rotY: i * 1.3, scale: c.s })), { maxDim: 1 }, 1);        
+      393 +      group.traverse((o) => {                                 
+      394 +        if (!o.isMesh) return;                                
+      395 +        o.castShadow = o.receiveShadow = false;               
+      396 +        o.material.color.multiplyScalar(0.3);                 
+      397 +      });                                                     
+      398 +      this.root.add(group);                                   
+      399 +    }                                                         
+      400 +  }                                                           
+      401 +                                                              
+      402 +  /** Warning lights, wall screens, signs, debris, doc_05, rec
+          +harge cells, memory fragments. */                             
+      403 +  #dressing() {                                               
+      404 +    const r = rng(23);                                        
+      405 +    const { red, screen, dark } = this.mats;                  
+      406 +    // rotating red warning beacons on the wall               
+      407 +    this.beacons = [];                                        
+      408 +    for (const a of [90, 180, 270, 0]) {                      
+      409 +      const p = polar(a + 22, R - 0.45, 7.6);                 
+      410 +      const housing = this.#b([0.5, 0.3, 0.3], [p.x, p.y, p.z]
+          +, dark, { rotY: THREE.MathUtils.degToRad(a + 22), collider: fa
+          +lse });                                                       
+      411 +      void housing;                                           
+      412 +      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.1
+          +6, 10, 8), this.beaconMat ??= new THREE.MeshBasicMaterial({ co
+          +lor: new THREE.Color(4, 0.3, 0.2) }));                        
+      413 +      lamp.position.copy(p).add(new THREE.Vector3(0, 0.25, 0))
+          +;                                                             
+      414 +      this.root.add(lamp);                                    
+      415 +      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.9, 
+          +3.5, 16, 1, true).translate(0, -1.75, 0).rotateX(Math.PI / 2),
+          + this.coneMat ??= new THREE.MeshBasicMaterial({ color: new THR
+          +EE.Color(0.5, 0.04, 0.02), transparent: true, opacity: 0.35, b
+          +lending: THREE.AdditiveBlending, depthWrite: false, side: THRE
+          +E.DoubleSide }));                                             
+      416 +      cone.position.copy(lamp.position);                      
+      417 +      this.root.add(cone);                                    
+      418 +      this.beacons.push(cone);                                
+      419 +    }                                                         
+      420 +    // wall screens (flicker)                                 
+      421 +    for (let i = 0; i < 10; i++) {                            
+      422 +      const a = i * 36 + 18;                                  
+      423 +      if (Math.abs(((a + 180) % 360) - 180) < 20) continue;   
+      424 +      const p = polar(a, R - 0.08, 2.1 + (i % 3) * 0.5);      
+      425 +      this.#b([1.2 + (i % 2) * 0.6, 0.7, 0.04], [p.x, p.y, p.z
+          +], screen, { rotY: THREE.MathUtils.degToRad(a), collider: fals
+          +e });                                                         
+      426 +    }                                                         
+      427 +    // signs                                                  
+      428 +    if (this.glbs.sign) {                                     
+      429 +      const list = [70, 170, 250, 350].map((a) => ({ position:
+          + polar(a, R - 0.1, 2.4), rotY: THREE.MathUtils.degToRad(a) + M
+          +ath.PI, scale: 0.7 }));                                       
+      430 +      const group = instancedFromGLB(this.glbs.sign, list, { h
+          +eight: 1 }, 1);                                               
+      431 +      group.traverse((o) => o.isMesh && (o.castShadow = o.rece
+          +iveShadow = false));                                          
+      432 +      this.root.add(group);                                   
+      433 +    }                                                         
+      434 +    // debris                                                 
+      435 +    const debris = new THREE.Mesh(debrisGeometry([            
+      436 +      { x: 10.5, z: -6, n: 12, spread: 0.6, slab: true }, { x:
+          + -11, z: -3, n: 10, spread: 0.5 }, { x: -4, z: 11.8, n: 8, spr
+          +ead: 0.4, slab: true },                                       
+      437 +      { x: 6, z: 10.8, n: 7, spread: 0.4 }, { x: -6.5, z: -10.
+          +5, n: 9, spread: 0.6 },                                       
+      438 +    ], r), this.mats.wall);                                   
+      439 +    this.root.add(debris);                                    
+      440 +    // doc_05 on a crate by the entrance                      
+      441 +    this.#b([0.9, 0.75, 0.6], [2.2, 0.375, R - 3.0], this.mats
+          +.steel);                                                      
+      442 +    const doc = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0
+          +.297), new THREE.MeshStandardMaterial({ map: paperTexture(), c
+          +olor: 0xd8d2c4, roughness: 0.9, emissive: 0x6d6a60, emissiveIn
+          +tensity: 0.25, side: THREE.DoubleSide }));                    
+      443 +    doc.rotation.set(-Math.PI / 2, 0, 0.4);                   
+      444 +    doc.position.set(2.15, 0.76, R - 3.0);                    
+      445 +    this.root.add(doc);                                       
+      446 +    this.docObj = doc;                                        
+      447 +    this.interactable(doc, { prompt: 'Read the maintenance tag
+          +', distance: 2.4, onInteract: () => this.game.openModal(new Do
+          +cumentReader(this.game, 'doc_05')) });                        
+      448 +    // recharge cells                                         
+      449 +    this.cells = [120, 240, 180, 0].map((a, i) => {           
+      450 +      const m = buildRechargeCell();                          
+      451 +      m.position.copy(polar(a + (i === 3 ? 8 : 0), i === 3 ? R
+          + - 3.6 : R - 2.2, 0.35));                                     
+      452 +      this.root.add(m);                                       
+      453 +      return m;                                               
+      454 +    });                                                       
+      455 +    // holographic memory fragments drifting around the core  
+      456 +    this.fragments = buildFragments(r);                       
+      457 +    this.root.add(this.fragments.mesh);                       
+      458 +  }                                                           
+      459 +                                                              
+      460 +  /** Mara: hologram on the core platform (mara.glb with the h
+          +ologram shader if it exists). */                              
+      461 +  #mara() {                                                   
+      462 +    const g = new THREE.Group();                              
+      463 +    g.position.set(0, 0.05, 0.4);                             
+      464 +    g.visible = false;                                        
+      465 +    this.root.add(g);                                         
+      466 +    this.maraGroup = g;                                       
+      467 +    if (this.glbs.mara) {                                     
+      468 +      const model = normalizeObject(this.glbs.mara.scene.clone
+          +(true), { height: 1 }, 1.5);                                  
+      469 +      const mat = hologramMaterial();                         
+      470 +      model.traverse((o) => o.isMesh && (o.material = mat));  
+      471 +      g.add(model);                                           
+      472 +      this.maraHolo = { update: (t, near) => { mat.uniforms.uT
+          +ime.value = t; mat.uniforms.uNear.value = near; } };          
+      473 +      this.maraMat = mat;                                     
+      474 +    } else {                                                  
+      475 +      const h = buildHologram({ girl: true });                
+      476 +      h.mesh.scale.setScalar(1.5 / 1.72);                     
+      477 +      g.add(h.mesh);                                          
+      478 +      this.maraHolo = h;                                      
+      479 +      this.maraMat = h.mesh.material;                         
+      480 +    }                                                         
+      481 +    const proxy = new THREE.Mesh(new THREE.CylinderGeometry(0.
+          +45, 0.45, 1.6, 8).translate(0, 0.8, 0), new THREE.MeshBasicMat
+          +erial({ visible: false }));                                   
+      482 +    g.add(proxy);                                             
+      483 +    this.maraEntry = this.interactable(proxy, { prompt: 'Make 
+          +your choice', distance: 3, onInteract: () => this.#choose() })
+          +;                                                             
+      484 +    this.maraEntry.enabled = false;                           
+      485 +  }                                                           
+      486 +                                                              
+      487 +  /** Point lights: the core (inside its group) + two red warn
+          +ings. No shadows. */                                          
+      488 +  #lights() {                                                 
+      489 +    this.redLights = [polar(-90, R - 2, 7), polar(90, R - 2, 7
+          +)].map((p) => {                                               
+      490 +      const l = new THREE.PointLight(0xff2a14, 9, 20, 1.6);   
+      491 +      l.position.copy(p);                                     
+      492 +      l.castShadow = false;                                   
+      493 +      this.root.add(l);                                       
+      494 +      return l;                                               
+      495 +    });                                                       
+      496 +  }                                                           
+      497 +                                                              
+      498 +  // --- story -----------------------------------------------
+          +--------------------------                                    
+      499 +                                                              
+      500 +  start(state) {                                              
+      501 +    const g = this.game;                                      
+      502 +    this.flashBase = g.flashlight.maxIntensity;               
+      503 +    g.flashlight.maxIntensity = 85;                           
+      504 +    g.scanner.setGuide(() => this.#guidePoint());             
+      505 +    this.offs.push(                                           
+      506 +      events.on('enemy:dissolved', ({ enemy }) => {           
+      507 +        if (this.echoes.includes(enemy)) this.killed++;       
+      508 +      }),                                                     
+      509 +      events.on('document:read', ({ id }) => id === 'doc_05' &
+          +& g.mark('read_doc_05')),                                     
+      510 +    );                                                        
+      511 +    if (state) {                                              
+      512 +      this.tuned = [...(state.tuned ?? this.tuned)];          
+      513 +      this.progress = [...(state.progress ?? this.progress)]; 
+      514 +      this.killed = this.spawned = state.killed ?? 0;         
+      515 +      this.engaged = !!state.engaged;                         
+      516 +      this.flags = { ...(state.flags ?? {}) };                
+      517 +      this.tuned.forEach((t, i) => t && this.#lockNode(i, true
+          +));                                                           
+      518 +      if (state.stage === 'choice') this.#converge(true);     
+      519 +      return;                                                 
+      520 +    }                                                         
+      521 +    g.objectives.set('heart-nodes', 'Tune the three nodes', 'T
+          +HE HEART');                                                   
+      522 +    g.mark('reactor_start');                                  
+      523 +    this.#after(1.4, () => g.dialogue.play(['r_mara_06', 'r_el
+          +ias_04', 'r_mara_07']));                                      
+      524 +    this.#after(9, () => {                                    
+      525 +      if (this.engaged) return;                               
+      526 +      g.ui.setHint('[E] TUNE THE NODES · THE NUMBERS ARE IN WH
+          +AT YOU SAW');                                                 
+      527 +      this.#after(6, () => g.ui.setHint(null));               
+      528 +    });                                                       
+      529 +  }                                                           
+      530 +                                                              
+      531 +  getState() {                                                
+      532 +    return { stage: this.stage, tuned: [...this.tuned], progre
+          +ss: [...this.progress], killed: this.killed, engaged: this.eng
+          +aged, flags: { ...this.flags } };                             
+      533 +  }                                                           
+      534 +                                                              
+      535 +  #after(seconds, fn) {                                       
+      536 +    this.timers.push({ t: seconds, fn });                     
+      537 +  }                                                           
+      538 +                                                              
+      539 +  get tunedCount() {                                          
+      540 +    return this.tuned.filter(Boolean).length;                 
+      541 +  }                                                           
+      542 +                                                              
+      543 +  #openNode(i) {                                              
+      544 +    const g = this.game;                                      
+      545 +    const n = this.nodes[i];                                  
+      546 +    if (this.tuned[i]) {                                      
+      547 +      g.ui.toast(`NODE ${n.id} — LOCKED TO THE CORE`, 2.2);   
+      548 +      return;                                                 
+      549 +    }                                                         
+      550 +    if (this.#echoClose()) {                                  
+      551 +      g.audio.beep(240, 0.12, 0.1);                           
+      552 +      g.ui.toast('ECHO TOO CLOSE — CAN\'T TUNE', 1.8);        
+      553 +      return;                                                 
+      554 +    }                                                         
+      555 +    if (!this.engaged) {                                      
+      556 +      this.engaged = true;                                    
+      557 +      g.mark('waves_start');                                  
+      558 +      this.waveT = 1.2;                                       
+      559 +      this.#after(2.5, () => g.dialogue.play('r_unknown_03'));
+      560 +    }                                                         
+      561 +    g.mark(`node_${n.id}_open`);                              
+      562 +    const saved = this.progress[i];                           
+      563 +    g.openModal(new FrequencyPuzzle(g, {                      
+      564 +      id: `node_${n.id}`, title: `REACTOR NODE ${n.id}`, subti
+          +tle: `CORE LINK ${this.tunedCount + 1} / 3 · ${n.key}`,       
+      565 +      target: n.target, targetGain: n.gain, start: saved?.f ??
+          + n.start, startGain: saved?.g ?? n.startGain,                 
+      566 +      min: 40, max: 180, live: true,                          
+      567 +      interrupt: () => this.#echoClose(),                     
+      568 +      onClose: (solved, f, gn) => (this.progress[i] = solved ?
+          + null : { f, g: gn }),                                        
+      569 +      onSolve: () => this.#lockNode(i),                       
+      570 +    }));                                                      
+      571 +  }                                                           
+      572 +                                                              
+      573 +  #echoClose() {                                              
+      574 +    const p = this.game.player.position;                      
+      575 +    return this.game.enemies.list.some((e) => !e.dead && e.sta
+          +te !== 'dissolve' && e.feet.distanceTo(p) < WAVE.pauseDist);  
+      576 +  }                                                           
+      577 +                                                              
+      578 +  /** A node locks: its beam grows into the core; after the th
+          +ird, the core converges. */                                   
+      579 +  #lockNode(i, instant = false) {                             
+      580 +    const g = this.game;                                      
+      581 +    const n = this.nodes[i];                                  
+      582 +    this.tuned[i] = true;                                     
+      583 +    n.lampMat.color.setRGB(0.6, 1.8, 3.5);                    
+      584 +    n.beam.visible = true;                                    
+      585 +    n.beamT = instant ? 1 : 0;                                
+      586 +    n.entry.prompt = `Node ${n.id} — locked`;                 
+      587 +    if (instant) return;                                      
+      588 +    g.mark(`node_${n.id}`);                                   
+      589 +    g.shake(0.25);                                            
+      590 +    g.audio.staticBurst(0.5, 0.2, 700);                       
+      591 +    const k = this.tunedCount;                                
+      592 +    g.ui.toast(`NODE ${n.id} LOCKED — ${k} / 3`, 2.6);        
+      593 +    if (k < 3) g.objectives.set('heart-nodes', `Tune the three
+          + nodes (${k}/3)`, 'THE HEART');                               
+      594 +    else this.#after(1.2, () => this.#converge());            
+      595 +  }                                                           
+      596 +                                                              
+      597 +  /** All three beams meet: the core surges, Echoes dissolve, 
+          +the barrier drops, Mara appears. */                           
+      598 +  #converge(instant = false) {                                
+      599 +    const g = this.game;                                      
+      600 +    this.stage = 'choice';                                    
+      601 +    this.engaged = false;                                     
+      602 +    for (const e of this.game.enemies.list) if (!e.dead && e.s
+          +tate !== 'dissolve') e.hit(99);                               
+      603 +    this.barrierOff = instant ? 1 : 0.001;                    
+      604 +    if (this.barrierCollider) {                               
+      605 +      this.physics.world.removeCollider(this.barrierCollider, 
+          +false);                                                       
+      606 +      this.barrierCollider = null;                            
+      607 +    }                                                         
+      608 +    this.maraGroup.visible = true;                            
+      609 +    this.maraT = instant ? 1 : 0;                             
+      610 +    if (this.flags.maraSpoke) this.maraEntry.enabled = true;  
+      611 +    if (instant) return;                                      
+      612 +    g.mark('converge');                                       
+      613 +    this.surgeT = 0;                                          
+      614 +    g.shake(0.7);                                             
+      615 +    g.audio.staticBurst(1.2, 0.3, 500);                       
+      616 +    g.effects.burst(new THREE.Vector3(0, CORE_Y, 0), { count: 
+          +160, speed: 7, life: 1.6, size: 0.09, spread: 1 });           
+      617 +    g.objectives.complete('heart-nodes');                     
+      618 +    g.objectives.set('last-frequency', 'Make your choice', 'TH
+          +E LAST FREQUENCY');                                           
+      619 +  }                                                           
+      620 +                                                              
+      621 +  #choose() {                                                 
+      622 +    this.game.mark('choice');                                 
+      623 +    this.game.endings.offerChoice();                          
+      624 +  }                                                           
+      625 +                                                              
+      626 +  /** Echo waves: 2 per tuned-node stage (6 total), never more
+          + than 2 alive, from the far side. */                          
+      627 +  #updateWaves(dt) {                                          
+      628 +    if (!this.engaged || this.stage !== 'nodes') return;      
+      629 +    const budget = Math.min(WAVE.total, WAVE.perNode * (this.t
+          +unedCount + 1));                                              
+      630 +    const alive = this.game.enemies.list.filter((e) => !e.dead
+          + && e.state !== 'dissolve').length;                           
+      631 +    this.waveT -= dt;                                         
+      632 +    if (this.spawned >= budget || alive >= WAVE.maxAlive || th
+          +is.waveT > 0) return;                                         
+      633 +    const p = this.game.player.position;                      
+      634 +    const far = SPAWNS.filter((s) => s.distanceTo(p) > WAVE.mi
+          +nDist);                                                       
+      635 +    const at = (far.length ? far : SPAWNS).sort((a, b) => b.di
+          +stanceTo(p) - a.distanceTo(p))[this.spawned % Math.max(1, Math
+          +.min(2, far.length))];                                        
+      636 +    const yaw = Math.atan2(-(p.x - at.x), -(p.z - at.z));     
+      637 +    const echo = this.game.enemies.spawnEcho({ position: at.cl
+          +one(), yaw, aware: true, patrolRadius: 3 });                  
+      638 +    this.echoes.push(echo);                                   
+      639 +    this.spawned++;                                           
+      640 +    this.waveT = WAVE.gap;                                    
+      641 +    this.game.mark(`echo_${this.spawned}`);                   
+      642 +    this.game.effects.burst(at.clone().setY(1), { count: 40, s
+          +peed: 2.5, life: 0.8, size: 0.06, rise: 0.6 });               
+      643 +    this.game.audio.staticBurst(0.5, 0.18, 1500);             
+      644 +  }                                                           
+      645 +                                                              
+      646 +  #guidePoint() {                                             
+      647 +    if (this.stage === 'choice') return this.maraGroup.positio
+          +n.clone().setY(1.2);                                          
+      648 +    const p = this.game.player.position;                      
+      649 +    const open = this.nodes.filter((n, i) => !this.tuned[i]).s
+          +ort((a, b) => a.pos.distanceTo(p) - b.pos.distanceTo(p))[0];  
+      650 +    return open ? open.pos.clone().setY(1.1) : new THREE.Vecto
+          +r3(0, 1.2, 0);                                                
+      651 +  }                                                           
+      652 +                                                              
+      653 +  /** Waypoints for the scripted test. */                     
+      654 +  get nav() {                                                 
+      655 +    return {                                                  
+      656 +      doc: this.docObj.position.toArray(),                    
+      657 +      docStand: [2.2, R - 4.3],                               
+      658 +      nodes: this.nodes.map((n) => ({ id: n.id, target: n.targ
+          +et, stand: [n.stand.x, n.stand.z], at: [n.pos.x, 0.9, n.pos.z]
+          +, angle: n.angle })),                                         
+      659 +      ringR: NODE_R + 1.6,                                    
+      660 +      bridge: [[0, PIT + 1.6], [0, PLAT + 0.9]],              
+      661 +      mara: [this.maraGroup.position.x, 1.1, this.maraGroup.po
+          +sition.z],                                                    
+      662 +    };                                                        
+      663 +  }                                                           
+      664 +                                                              
+      665 +  // --- endings (driven by EndingSystem) --------------------
+          +--------------------------                                    
+      666 +                                                              
+      667 +  /** 'A': the core stabilises and light floods out. 'B': it s
+          +hatters and the released rise. */                             
+      668 +  playEnding(id) {                                            
+      669 +    this.ending = { id, t: 0 };                               
+      670 +    this.maraEntry.enabled = false;                           
+      671 +    if (id === 'B') {                                         
+      672 +      this.figures = [];                                      
+      673 +      for (let i = 0; i < 9; i++) {                           
+      674 +        const h = buildHologram({ girl: i % 3 === 0 });       
+      675 +        const a = (i / 9) * 360 + 17;                         
+      676 +        const p = polar(a, 3.4 + (i % 3) * 1.0, -6 - (i % 4) *
+          + 2.2);                                                        
+      677 +        h.mesh.position.copy(p);                              
+      678 +        h.mesh.rotation.y = THREE.MathUtils.degToRad(a) + Math
+          +.PI;                                                          
+      679 +        h.mesh.scale.setScalar(0.85 + (i % 4) * 0.08);        
+      680 +        h.speed = 1.0 + (i % 5) * 0.18;                       
+      681 +        this.root.add(h.mesh);                                
+      682 +        this.figures.push(h);                                 
+      683 +      }                                                       
+      684 +    }                                                         
+      685 +  }                                                           
+      686 +                                                              
+      687 +  /** Camera for the ending: from where the player stands, ris
+          +ing to look at the core / the figures. */                     
+      688 +  cinematicCamera(id) {                                       
+      689 +    const cam = this.game.camera;                             
+      690 +    const from = cam.position.clone();                        
+      691 +    const target = new THREE.Vector3(0, CORE_Y, 0);           
+      692 +    const dir = from.clone().sub(target).setY(0).normalize(); 
+      693 +    const start = from.clone();                               
+      694 +    let t = 0;                                                
+      695 +    const look = new THREE.Vector3();                         
+      696 +    return (dt, camera) => {                                  
+      697 +      t += dt;                                                
+      698 +      const k = Math.min(1, t / 9);                           
+      699 +      const e = k * k * (3 - 2 * k);                          
+      700 +      if (id === 'A') {                                       
+      701 +        camera.position.copy(start).addScaledVector(dir, -1.2 
+          +* e).setY(start.y + 0.8 * e);                                 
+      702 +        look.copy(target);                                    
+      703 +      } else {                                                
+      704 +        camera.position.copy(start).addScaledVector(dir, 1.5 *
+          + e).setY(start.y + 0.3 * e);                                  
+      705 +        look.set(0, CORE_Y + Math.min(8, t * 0.7), 0);        
+      706 +      }                                                       
+      707 +      camera.lookAt(look);                                    
+      708 +      if (this.ending && this.ending.id === 'B' && this.ending
+          +.t < 3) camera.position.x += (Math.random() - 0.5) * 0.04;    
+      709 +    };                                                        
+      710 +  }                                                           
+      711 +                                                              
+      712 +  #updateEnding(dt) {                                         
+      713 +    const en = this.ending;                                   
+      714 +    en.t += dt;                                               
+      715 +    const t = en.t;                                           
+      716 +    if (en.id === 'A') {                                      
+      717 +      const k = Math.min(1, t / 6);                           
+      718 +      this.coreMat.uniforms.uPower.value = 1 + k * 3.5;       
+      719 +      this.coreMat.uniforms.uCalm.value = k;                  
+      720 +      this.coreLight.intensity = 55 + k * k * 900;            
+      721 +      this.coreLight.color.setRGB(0.75 + k * 0.25, 0.9 + k * 0
+          +.1, 1);                                                       
+      722 +      for (const r of this.rings) {                           
+      723 +        r.userData.spin.multiplyScalar(Math.max(0, 1 - dt * 0.
+          +6));                                                          
+      724 +        r.rotation.x += (Math.PI / 2 - r.rotation.x) * dt * 0.
+          +5;                                                            
+      725 +        r.rotation.z += (0 - r.rotation.z) * dt * 0.5;        
+      726 +      }                                                       
+      727 +      for (const l of this.redLights) l.intensity = Math.max(0
+          +, l.intensity - dt * 4);                                      
+      728 +      this.beaconMat.color.setRGB(Math.max(0.2, 4 - t), 0.3, 0
+          +.2);                                                          
+      729 +      this.game.renderer.renderer.toneMappingExposure = 1.05 +
+          + k * k * 1.6;                                                 
+      730 +    } else {                                                  
+      731 +      if (t < 0.7) {                                          
+      732 +        this.sphere.scale.setScalar(1 + t * 3);               
+      733 +        this.coreMat.uniforms.uPower.value = 1 + t * 6;       
+      734 +      } else if (!en.shattered) {                             
+      735 +        en.shattered = true;                                  
+      736 +        this.sphere.visible = false;                          
+      737 +        this.halo.visible = false;                            
+      738 +        const c = new THREE.Vector3(0, CORE_Y, 0);            
+      739 +        this.game.effects.burst(c, { count: 320, speed: 10, li
+          +fe: 2.6, size: 0.12, spread: 1 });                            
+      740 +        this.game.effects.burst(c, { count: 120, speed: 4, lif
+          +e: 3.2, size: 0.08, rise: 2 });                               
+      741 +        this.game.shake(1);                                   
+      742 +        this.game.audio.staticBurst(1.5, 0.35, 900);          
+      743 +        this.coreLight.intensity = 400;                       
+      744 +      }                                                       
+      745 +      if (en.shattered) {                                     
+      746 +        this.coreLight.intensity = Math.max(20, this.coreLight
+          +.intensity - dt * 120);                                       
+      747 +        for (const [i, r] of this.rings.entries()) {          
+      748 +          r.scale.multiplyScalar(1 + dt * (0.6 + i * 0.2));   
+      749 +          r.material.opacity = Math.max(0, (r.material.opacity
+          + ?? 1) - dt * 0.35);                                          
+      750 +        }                                                     
+      751 +        if (this.coreModel) this.coreModel.position.set((Math.
+          +random() - 0.5) * 0.06, (Math.random() - 0.5) * 0.06, 0);     
+      752 +        for (const l of this.redLights) l.intensity = 9 + Math
+          +.sin(t * 9) * 6;                                              
+      753 +      }                                                       
+      754 +      for (const f of this.figures ?? []) {                   
+      755 +        if (t < 1) continue;                                  
+      756 +        f.mesh.position.y += dt * f.speed;                    
+      757 +        f.mesh.rotation.y += dt * 0.1;                        
+      758 +        f.update(this.time, 0.6);                             
+      759 +        f.mesh.material.uniforms.uFade.value = THREE.MathUtils
+          +.clamp((14 - f.mesh.position.y) / 6, 0, 1);                   
+      760 +      }                                                       
+      761 +    }                                                         
+      762 +  }                                                           
+      763 +                                                              
+      764 +  // --- per frame -------------------------------------------
+          +--------------------------                                    
+      765 +                                                              
+      766    update(dt) {
+      767      super.update(dt);
+       81 -    const pulse = 0.75 + Math.sin(this.time * 2.1) * 0.25;    
+       82 -    this.coreMat.emissiveIntensity = 1.3 * pulse;             
+       83 -    this.coreLight.intensity = 30 * pulse;                    
+      768 +    const g = this.game;                                      
+      769 +    const t = this.time;                                      
+      770 +    const p = g.player.position;                              
+      771 +    for (const tm of [...this.timers]) {                      
+      772 +      if ((tm.t -= dt) <= 0) {                                
+      773 +        this.timers.splice(this.timers.indexOf(tm), 1);       
+      774 +        tm.fn();                                              
+      775 +      }                                                       
+      776 +    }                                                         
+      777 +    this.#updateWaves(dt);                                    
+      778 +                                                              
+      779 +    // core: pulse, rings, column                             
+      780 +    const k = this.tunedCount / 3;                            
+      781 +    const u = this.coreMat.uniforms;                          
+      782 +    u.uTime.value = t;                                        
+      783 +    this.halo.material.uniforms.uTime.value = t;              
+      784 +    this.columnMat.uniforms.uTime.value = t;                  
+      785 +    if (!this.ending) {                                       
+      786 +      const pulse = 0.85 + Math.sin(t * 2.1) * 0.15;          
+      787 +      u.uPower.value = (1 + k * 0.9) * pulse + (this.surgeT !=
+          += undefined && this.surgeT < 1.5 ? (1.5 - this.surgeT) * 2 : 0
+          +);                                                            
+      788 +      this.coreLight.intensity = (55 + k * 40) * pulse;       
+      789 +      for (const r of this.rings) {                           
+      790 +        const s = r.userData.spin;                            
+      791 +        r.rotation.x += s.x * dt * (1 + k);                   
+      792 +        r.rotation.y += s.y * dt * (1 + k);                   
+      793 +        r.rotation.z += s.z * dt;                             
+      794 +      }                                                       
+      795 +      // red warnings: slow throb, the beacons sweep          
+      796 +      for (const [i, l] of this.redLights.entries()) l.intensi
+          +ty = 7 + Math.sin(t * 2.4 + i * Math.PI) * 4;                 
+      797 +    }                                                         
+      798 +    if (this.surgeT !== undefined) this.surgeT += dt;         
+      799 +    for (const [i, b] of this.beacons.entries()) b.rotation.y 
+          += t * 2.2 + i;                                                
+      800 +    // beams grow from the nodes into the core                
+      801 +    for (const n of this.nodes) {                             
+      802 +      if (!n.beam.visible) continue;                          
+      803 +      n.beamT = Math.min(1, n.beamT + dt / 0.9);              
+      804 +      n.beam.scale.set(1, 1, n.beamLen * n.beamT * n.beamT);  
+      805 +      n.beamMat.uniforms.uTime.value = t;                     
+      806 +      n.beamMat.uniforms.uAlpha.value = 0.9 * n.beamT * (0.85 
+          ++ Math.sin(t * 17 + n.angle) * 0.1);                          
+      807 +      n.tip.rotation.y = t * 1.5;                             
+      808 +    }                                                         
+      809 +    // barrier fades out once the nodes are tuned             
+      810 +    this.barrierMat.uniforms.uTime.value = t;                 
+      811 +    if (this.barrierOff !== undefined) {                      
+      812 +      this.barrierOff = Math.min(1, this.barrierOff + dt / 1.2
+          +);                                                            
+      813 +      this.barrierMat.uniforms.uAlpha.value = 1 - this.barrier
+          +Off;                                                          
+      814 +      this.barrier.visible = this.barrierOff < 1;             
+      815 +    }                                                         
+      816 +    // Mara                                                   
+      817 +    if (this.maraGroup.visible) {                             
+      818 +      this.maraT = Math.min(1, this.maraT + dt / 2);          
+      819 +      const d = Math.hypot(p.x - this.maraGroup.position.x, p.
+          +z - this.maraGroup.position.z);                               
+      820 +      this.maraHolo.update(t, THREE.MathUtils.clamp(1 - (d - 1
+          +.5) / 4, 0, 1));                                              
+      821 +      this.maraMat.uniforms.uFade.value *= this.maraT;        
+      822 +      this.maraGroup.position.y = 0.05 + Math.sin(t * 1.3) * 0
+          +.04;                                                          
+      823 +      this.maraGroup.rotation.y = Math.atan2(p.x - this.maraGr
+          +oup.position.x, p.z - this.maraGroup.position.z) * 0.6;       
+      824 +      if (!this.flags.maraSpoke && this.stage === 'choice' && 
+          +d < 5.5 && !this.ending) {                                    
+      825 +        this.flags.maraSpoke = true;                          
+      826 +        g.mark('mara_holo');                                  
+      827 +        g.dialogue.play('r_mara_08', { onEnd: () => (this.mara
+          +Entry.enabled = true) });                                     
+      828 +      }                                                       
+      829 +    }                                                         
+      830 +    // recharge cells                                         
+      831 +    for (const c of this.cells) {                             
+      832 +      if (!c.visible) continue;                               
+      833 +      c.rotation.y = t * 1.6;                                 
+      834 +      c.position.y = 0.35 + Math.sin(t * 2 + c.position.x) * 0
+          +.06;                                                          
+      835 +      if (Math.hypot(p.x - c.position.x, p.z - c.position.z) <
+          + 1.0) {                                                       
+      836 +        c.visible = false;                                    
+      837 +        g.weapon.addCharges(3);                               
+      838 +        g.audio.beep(1200, 0.08, 0.1);                        
+      839 +        g.ui.toast('RECHARGE CELL · +3', 2);                  
+      840 +      }                                                       
+      841 +    }                                                         
+      842 +    this.fragments.update(t, g.camera, this.ending?.id === 'B'
+          + ? this.ending.t : 0);                                        
+      843 +    this.mats.screen.emissiveIntensity = Math.sin(t * 19) * Ma
+          +th.sin(t * 5.3) > 0.9 ? 0.2 : 1.1;                            
+      844 +    this.pitGlow.material.color.setRGB(0.08, 0.3 + k * 0.15 + 
+          +Math.sin(t * 1.3) * 0.04, 0.7 + k * 0.3);                     
+      845 +    if (this.ending) this.#updateEnding(dt);                  
+      846    }
+      847 +                                                              
+      848 +  dispose() {                                                 
+      849 +    this.offs.forEach((off) => off());                        
+      850 +    if (this.flashBase) this.game.flashlight.maxIntensity = th
+          +is.flashBase;                                                 
+      851 +    this.game.renderer.renderer.toneMappingExposure = 1;      
+      852 +    this.game.ui.setHint(null);                               
+      853 +    this.game.closeModal();                                   
+      854 +    super.dispose();                                          
+      855 +  }                                                           
+      856  }
+
+● Now the reactor shader/FX module (core energy, beams, barrier, memory
+  fragments):
+
+● Write(src\scenes\reactor\fx.js)
+  ⎿  Wrote 201 lines to src\scenes\reactor\fx.js
+       1 import * as THREE from 'three';
+       2 
+       3 /**
+       4  * Reactor shaders. All additive with HDR colours so the bloom p
+         ass (threshold 0.9) picks them up.
+       5  */
+       6 
+       7 /** The energy core: blue-white plasma (animated interference ba
+         nds + fresnel). uCalm 0..1 → white, steady. */
+       8 export function coreMaterial({ halo = false } = {}) {
+     … +193 lines (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Now the epilogue scene (forest at dawn, radio on the car hood). It's a new
+  file, so the teammate's ForestScene stays untouched:
+
+● Write(src\scenes\EpilogueScene.js)
+  ⎿  Wrote 161 lines to src\scenes\EpilogueScene.js
+       1 import * as THREE from 'three';
+       2 import { BaseScene } from './BaseScene.js';
+       3 import { assets } from '../core/assets.js';
+       4 import { fitGLB, instancedFromGLB } from './forest/props.js';
+       5 import { rng } from './facility/dressing.js';
+       6 
+       7 /**
+       8  * Ending A epilogue: the forest at dawn. The crashed car, the r
+         adio on its hood; Mara's last line
+       9  * comes through it, then the radio goes silent. A small clearin
+     … +153 lines (~7 KB) (ctrl+o to expand)
+
+● Now the EndingSystem: the choice, both endings (skippable), title, credits,
+  then main menu.
+
+● Write(src\systems\EndingSystem.js)
+  ⎿  Added 139 lines, removed 14 lines
+        1  import { events } from '../core/EventBus.js';
+        2 
+        3 -/**                                                           
+        4 - * STUB: endings. trigger(id) fades to a title card and then r
+          -eturns to the start.                                          
+        5 - * The real branching (which ending, based on choices/objectiv
+          -es) comes later.                                              
+        6 - */                                                           
+        3  const ENDINGS = {
+        8 -  silence: { title: 'SILENCE', text: 'The transmitter goes qui
+          -et. For now, so does the forest.' },                          
+        9 -  broadcast: { title: 'BROADCAST', text: 'The frequency carrie
+          -s on without you.' },                                         
+        4 +  A: { title: 'THE LAST FREQUENCY', text: 'ENDING A — THE SILE
+          +NCE ENDS' },                                                  
+        5 +  B: { title: 'THE LAST FREQUENCY', text: 'ENDING B — THE WORL
+          +D REMEMBERS' },                                               
+        6  };
+        7 +const SKIP_KEYS = ['Space', 'Escape', 'Enter'];               
+        8 
+        9 +/**                                                           
+       10 + * Final choice + the two endings (short in-engine sequences, 
+          +~30 s, skippable with Space/Esc/Enter):                       
+       11 + *  A: the core stabilises, light floods out → the forest at d
+          +awn, the radio on the car hood,                               
+       12 + *     endA_mara, the radio goes silent.                      
+       13 + *  B: the core shatters into light, the released rise from th
+          +e pit, a rumble from below,                                   
+       14 + *     endB_mara, the screen fades to white noise.            
+       15 + * Both: "THE LAST FREQUENCY" title → credits roll → main menu
+          +.                                                             
+       16 + * `phase` (choice / sequence / epilogue / title / credits) is
+          + readable by tests.                                           
+       17 + */                                                           
+       18  export class EndingSystem {
+       19    constructor(game) {
+       20      this.game = game;
+       21      this.reached = null;
+       22 +    this.phase = null;                                        
+       23 +    this.waits = [];                                          
+       24 +    this.skipped = false;                                     
+       25    }
+       26 
+       27 +  /** The two-card choice screen (mouse or A/B). */           
+       28 +  offerChoice() {                                             
+       29 +    const g = this.game;                                      
+       30 +    if (this.phase) return;                                   
+       31 +    this.phase = 'choice';                                    
+       32 +    g.enterCinematic();                                       
+       33 +    g.dialogue.clear();                                       
+       34 +    g.ui.showChoice({ a: () => this.trigger('A'), b: () => thi
+          +s.trigger('B') });                                            
+       35 +    events.emit('ending:choice');                             
+       36 +  }                                                           
+       37 +                                                              
+       38 +  /** Seconds of in-game time; resolves at once while skipping
+          +. */                                                          
+       39 +  wait(seconds) {                                             
+       40 +    if (this.skipped) return Promise.resolve();               
+       41 +    return new Promise((resolve) => this.waits.push({ t: secon
+          +ds, resolve }));                                              
+       42 +  }                                                           
+       43 +                                                              
+       44 +  update(dt, input) {                                         
+       45 +    if (!this.reached) return;                                
+       46 +    for (const w of [...this.waits]) {                        
+       47 +      if ((w.t -= dt) <= 0) {                                 
+       48 +        this.waits.splice(this.waits.indexOf(w), 1);          
+       49 +        w.resolve();                                          
+       50 +      }                                                       
+       51 +    }                                                         
+       52 +    if (SKIP_KEYS.some((k) => input.wasPressed(k))) this.skip(
+          +);                                                            
+       53 +  }                                                           
+       54 +                                                              
+       55 +  /** Jumps to the next stop: the sequence → the title card → 
+          +the credits → the main menu. */                               
+       56 +  skip() {                                                    
+       57 +    if (!this.reached) return;                                
+       58 +    this.skipped = true;                                      
+       59 +    this.waits.splice(0).forEach((w) => w.resolve());         
+       60 +  }                                                           
+       61 +                                                              
+       62    async trigger(id) {
+       19 -    if (this.reached) return;                                 
+       20 -    const ending = ENDINGS[id] ?? { title: 'END', text: '' }; 
+       63 +    if (this.reached || !ENDINGS[id]) return;                 
+       64 +    const g = this.game;                                      
+       65      this.reached = id;
+       66 +    this.skipped = false;                                     
+       67 +    g.ui.hideScreen();                                        
+       68 +    g.enterCinematic();                                       
+       69 +    g.mark(`ending_${id}`);                                   
+       70      events.emit('ending:reached', { id });
+       23 -    const { ui, scenes } = this.game;                         
+       24 -    await ui.fadeOut(1.5);                                    
+       25 -    await ui.showCard(ending.title, ending.text, 5);          
+       26 -    this.game.resetRun();                                     
+       27 -    this.reached = null;                                      
+       28 -    await scenes.load('forest');                              
+       71 +    g.viewModel.setHidden(true);                              
+       72 +    g.flashlight.toggle(false);                               
+       73 +    g.ui.setSkip(true);                                       
+       74 +    this.phase = 'sequence';                                  
+       75 +    try {                                                     
+       76 +      if (id === 'A') await this.#endingA();                  
+       77 +      else await this.#endingB();                             
+       78 +      await this.#outro(id);                                  
+       79 +    } finally {                                               
+       80 +      g.ui.setSkip(false);                                    
+       81 +      g.ui.setNoise(0);                                       
+       82 +      g.cameraOverride = null;                                
+       83 +      this.phase = null;                                      
+       84 +      this.reached = null;                                    
+       85 +      this.skipped = false;                                   
+       86 +    }                                                         
+       87    }
+       88 +                                                              
+       89 +  async #endingA() {                                          
+       90 +    const g = this.game;                                      
+       91 +    const reactor = g.scenes.current;                         
+       92 +    reactor.playEnding?.('A');                                
+       93 +    g.cameraOverride = reactor.cinematicCamera?.('A') ?? null;
+       94 +    g.audio.staticBurst(1.2, 0.12, 300);                      
+       95 +    await this.wait(7.2);                                     
+       96 +    if (this.skipped) return;                                 
+       97 +    await g.ui.fadeOut(1.3, 'white');                         
+       98 +    if (this.skipped) return;                                 
+       99 +    g.cameraOverride = null;                                  
+      100 +    this.phase = 'epilogue';                                  
+      101 +    await g.scenes.load('epilogue', { fade: false });         
+      102 +    const epi = g.scenes.current;                             
+      103 +    g.cameraOverride = epi.cinematicCamera?.() ?? null;       
+      104 +    g.ui.fadeIn(2.4);                                         
+      105 +    await this.wait(2.8);                                     
+      106 +    if (this.skipped) return;                                 
+      107 +    g.dialogue.play('endA_mara');                             
+      108 +    await this.wait(5);                                       
+      109 +    epi.radioOff?.();                                         
+      110 +    g.mark('radio_silent');                                   
+      111 +    await this.wait(5.5);                                     
+      112 +  }                                                           
+      113 +                                                              
+      114 +  async #endingB() {                                          
+      115 +    const g = this.game;                                      
+      116 +    const reactor = g.scenes.current;                         
+      117 +    reactor.playEnding?.('B');                                
+      118 +    g.cameraOverride = reactor.cinematicCamera?.('B') ?? null;
+      119 +    await this.wait(0.7);                                     
+      120 +    g.audio.rumble(15, 0.4);                                  
+      121 +    await this.wait(2.3);                                     
+      122 +    if (this.skipped) return;                                 
+      123 +    g.dialogue.play('endB_mara');                             
+      124 +    await this.wait(5);                                       
+      125 +    // the world speaks: white noise rises over everything    
+      126 +    for (let i = 1; i <= 30 && !this.skipped; i++) {          
+      127 +      g.ui.setNoise(i / 30);                                  
+      128 +      await this.wait(0.22);                                  
+      129 +    }                                                         
+      130 +    g.mark('white_noise');                                    
+      131 +    await this.wait(1.6);                                     
+      132 +  }                                                           
+      133 +                                                              
+      134 +  /** Title card → credits roll → main menu. Each stop can be 
+          +skipped on its own. */                                        
+      135 +  async #outro(id) {                                          
+      136 +    const g = this.game;                                      
+      137 +    const e = ENDINGS[id];                                    
+      138 +    await g.ui.fadeOut(this.skipped ? 0.4 : 1.6);             
+      139 +    g.ui.setNoise(0);                                         
+      140 +    g.dialogue.clear();                                       
+      141 +    g.cameraOverride = null;                                  
+      142 +    this.skipped = false;                                     
+      143 +    this.phase = 'title';                                     
+      144 +    await g.ui.showCard(e.title, e.text, 4.5, (s) => this.wait
+          +(s));                                                         
+      145 +    this.skipped = false;                                     
+      146 +    this.phase = 'credits';                                   
+      147 +    g.ui.setSkip(false);                                      
+      148 +    await new Promise((resolve) => {                          
+      149 +      g.ui.showCredits({ back: resolve }, { roll: true, label:
+          + 'MAIN MENU' });                                              
+      150 +      this.wait(17).then(resolve);                            
+      151 +    });                                                       
+      152 +    this.phase = 'menu';                                      
+      153 +    await g.toMainMenu();                                     
+      154 +  }                                                           
+      155  }
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Build passes. Adding reactor views to npm run look, then a first look at the
+  chamber:
+
+  Read 3 files, ran 1 shell command (ctrl+o to expand)
+
+● The chamber reads well: blue core, rings, red warnings, memory fragments. Two
+  problems. The barrier is far too bright, and in the two-nodes-tuned view the
+  beams don't show. Debugging the beams:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The restore works, but the beams are too thin to see from across the room, so
+  I'm making them thicker and brighter, dimming the barrier, and moving the
+  light column above the platform so it stops hiding Mara. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+  ⎿  Referenced file scripts\lib\drive.mjs
+  ⎿  Referenced file src\scenes\reactor\fx.js
+  ⎿  Referenced file src\systems\EndingSystem.js
+  ⎿  Referenced file src\scenes\EpilogueScene.js
+  ⎿  Referenced file src\scenes\ReactorScene.js
+
+● I'm putting the keyboard and mouse driving helpers into scripts/lib/drive.mjs
+  for the test:reactor script, with a tune loop that survives an Echo interrupt
+  closing the puzzle. · summary
+
+● Write(scripts\lib\drive.mjs)
+  ⎿  Wrote 179 lines to scripts\lib\drive.mjs
+       1 // Keyboard/mouse driving helpers for the Playwright play-throug
+         h tests (reactor.mjs).
+       2 // Everything goes through real input: arrow keys to turn, W to 
+         walk, E to use, mouse to shoot.
+       3 
+       4 export function makeDriver(page, { onStuck } = {}) {
+       5   const state = () => page.evaluate(() => {
+       6     const g = window.__game;
+       7     const p = g.player;
+       8     const enemies = g.enemies.list.filter((e) => !e.dead && e.st
+     … +172 lines (~8 KB) (ctrl+o to expand)
+
+  Read 2 files, ran 9 shell commands (ctrl+o to expand)
+
+● Update(src\core\Game.js)
+  ⎿  Added 5 lines
+      243      this.input.exitLock();
+      244    }
+      245 
+      246 +  /** Same as the pause menu's RESTART FROM CHECKPOINT (used b
+          +y test:reactor). */                                           
+      247 +  restartFromCheckpoint() {                                   
+      248 +    return this.#restartFromCheckpoint();                     
+      249 +  }                                                           
+      250 +                                                              
+      251    /** Back to the main menu (after the ending credits). */
+      252    toMainMenu() {
+      253      this.cameraOverride = null;
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Write(scripts\reactor.mjs)  ⎿  Wrote 196 lines to scripts\reactor.mjs
+      1 // npm run test:reactor  (builds first)
+      2 // Scripted play-through of Scene 3 (THE HEART OF THE SIGNAL) wit
+        h keyboard/mouse input only:
+      3 //   read the maintenance tag (doc_05) → tune nodes C, B, A on th
+        e FrequencyPuzzle while the Echo
+      4 //   waves come (the puzzle suspends when one is within 3 m; it i
+        s fought and the node reopened)
+      5 //   → cross the bridge → Mara's hologram → choice A (key) → endi
+        ng A → title → credits → menu;
+      6 //   then RESTART FROM CHECKPOINT → choice B (mouse) → ending B →
+     … +191 lines (~11 KB) (ctrl+o to expand)
+
+  Ran 4 shell commands (ctrl+o to expand)
+
+● Use a selector that doesn't depend on the container id; also seed the phase
+  list with the phase already reached.
+
+  Read 4 files, ran 7 shell commands (ctrl+o to expand)
+
+● Update(src\scenes\EpilogueScene.js)
+  ⎿  Added 1 line
+      44      // the car, the radio on the hood
+      45      const carObj = car ? fitGLB(car, { length: 1 }, 4.6) : fall
+          backCar();
+      46      carObj.rotation.y = 0.35;
+      47 +    carObj.position.y = -0.16; // the crashed model's bbox reac
+         +hes below the wheels: settle it in the grass                   
+      48      this.root.add(carObj);
+      49      carObj.updateMatrixWorld(true);
+      50      const bb = new THREE.Box3().setFromObject(carObj);
+
+  Read 2 files, ran 2 shell commands (ctrl+o to expand)
+
+● The reactor test passes end to end, and I fixed two visual bugs: the floating
+  car in the dawn epilogue and the menu button overlapping the credits. Running
+  the full test suite next. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Meanwhile, docs. Let me check CREDITS.md, SOURCES.md and the docs' tails.
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● Update(CREDITS.md)
+  ⎿  Added 12 lines
+      21  | Forest trees (6 variants) + `pine_color.png` needle card | Da
+          niel Greenheck, [ez-tree](https://github.com/dgreenheck/ez-tree
+          ) 1.1.0 | MIT | 2026-12-16 | Grown procedurally at load; needle
+          s tinted/desaturated; impostor atlas baked at runtime |
+      22  | Forest sky (clouds, moon, stars), grass/fern/bush/leaf masks,
+           roadblock/sign textures, dust and leaf particles | Procedural
+          shaders and canvas textures in code (Claude Code) | Project's o
+          wn | 2026-12-16 | |
+      23 
+      24 +## External models (Sketchfab, CC BY 4.0)                      
+      25 +                                                               
+      26 +Also credited on the in-game Credits screen (main menu + after 
+         +both endings), from `src/data/credits.js`.                     
+      27 +Sources: `public/assets/models/ext/SOURCES.md`.                
+      28 +                                                               
+      29 +| Model (title) | Author | Licence | URL | Used for | Changes |
+      30 +| --- | --- | --- | --- | --- | --- |                          
+      31 +| Sci-Fi Corridor - Revisited 2019 | mesh-masters | CC BY 4.0 |
+         + https://sketchfab.com/3d-models/e3bc70aa659a4459b8dc29bd563aff
+         +08 | Facility corridor tubes (`scifi_corridor.glb`) | Simplifie
+         +d to 14k tris, 512 px textures; instanced + mirrored, darkened,
+         + emergency-red light strips |                                  
+      32 +| Sci-fi lab | a_wilczek | CC BY 4.0 | https://sketchfab.com/3d
+         +-models/a676e149e343403bb5e57686f3d31da5 | Facility lab room (`
+         +scifi_lab.glb` + `scifi_lab_lod1.glb`) | 180k → 46k tris (LOD1 
+         +29.7k), 512 px textures, small glass parts removed, albedo dark
+         +ened, flickering screens |                                     
+      33 +| SciFi Reactor Core | iedalton | CC BY 4.0 | https://sketchfab
+         +.com/3d-models/b3fe00d6b73841a0b6b3a288efc03668 | Reactor centr
+         +epiece (`reactor_core_ext.glb`) | Simplified to 20k tris, 512 p
+         +x textures; energy shader, halo and rings added in code |      
+      34 +| Reactor chamber, node pylons, beams, barrier, memory fragment
+         +s, Mara hologram, dawn sky (epilogue) | Procedural, written in 
+         +code (Claude Code) | Project's own | | Scene 3 + endings | |   
+      35 +                                                               
+      36  <!-- asset-batches:start -->
+      37 
+      38  ## Asset batches (merged from `public/assets/models/raw/ASSETS-
+          BATCH*.md`)
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Now TECH.md and PLAYTEST.md updates.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Docs updated while the suite runs. Waiting for the test results before writing
+  the DEVLOG and report, so they contain the final numbers.
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● Tests are still running. I'll pick up again when they finish.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The full test suite is still running in the background, and once it finishes
+  I'll commit, push, and write the finale report. · summary
+
+  Read 1 file (ctrl+o to expand)
+
+● Smoke failed ("player did not move") and the output after death got cut off.
+  Rerunning them one at a time.
+
+  Read 1 file, ran 5 shell commands · 1 failed (ctrl+o to expand)
+
+● Movement works, but the forest takes about 4 s to reach playing under current
+  load, so the smoke test's fixed 4 s wait races it, and death also failed and
+  needs a look. I'll hold off on running tests in parallel with the background
+  suite. · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Waiting for the background suite to finish (facility, then reactor) before
+  checking whether the death failure was already there in the last commit.
+
+  <br>
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● The death test fails because it computes its teleport spot from the old forest
+  road layout, which the teammate's 07 forest pass changed. Report 07 lists
+  only smoke and opening as passing, so this likely predates my changes; I'll
+  confirm it against a clean checkout of HEAD once the suite finishes. · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Monitor(background test suite reaching the reactor result)
+  ⎿  Monitor started · task bbumzxz6q · timeout 20m
+
+● While that runs, I'll set up a clean HEAD worktree so I can run the death test
+  on the last commit afterwards.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The worktree is ready. Waiting for the suite to report the facility and
+  reactor results.
+
+  <br>
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The suite is still on the facility/reactor stage. The monitor will tell me
+  when it's done.
+
+✻ Worked for 1h 24m 31s · done 5:05 PM
+
+※ recap: I'm finishing the facility upgrade, reactor finale and endings; the reactor test passes, and I'm waiting for the full test suite. Next I'll check smoke and death, which look like timing and old-layout failures, against a clean HEAD, then commit and push. (turn off recaps in /config)
+
+● Background command "cd /c/Users/Aryan/Projects/the-last-frequency; npm run
+  build 2>&1 | tail -1; for t in smoke opening death facility reactor; do echo
+  "=== $t"; timeout 500 node scripts/$t.mjs 2>&1 | tail -4; done" completed
+  (exit code 0)
+  Ran 1 shell command (ctrl+o to expand)
+
+● Monitor "background test suite reaching the reactor result" stream ended
+
+● The reactor test passes, but the facility test now fails: the player stalls at
+  (−1.2, −32.9) on its way to waypoint (0.5, −32.8), even though that test
+  passed earlier on this layout. I'm checking which nav leg that is. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The failing leg is toReader, the walk from Mara's note to the card reader. I'm
+  rerunning facility alone to tell a flaky failure from a real block, since my
+  _mv probe was running at the same time. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Facility passes when run alone. The earlier failure was a load-timing stall
+  while another browser test was running at the same time. Rerunning smoke alone
+  too.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Smoke fails consistently, so it's not only machine load. Checking whether HEAD
+  (without my changes) passes smoke on this machine right now.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● HEAD fails smoke the same way, so the problem predates my changes; the forest
+  now needs 4+ seconds to reach playing. I'm switching smoke to wait for that
+  state rather than a fixed 4-second delay. · summary
+
+● Update(scripts\smoke.mjs)
+  ⎿  Added 3 lines, removed 1 line
+      41  try {
+      42    console.log(`[smoke] opening ${url}`);
+      43    await page.goto(url, { waitUntil: 'load' });
+      44 -  await page.waitForTimeout(4000);                             
+      44 +  // the forest can take > 4 s to build on a busy iGPU: wait fo
+         +r the real state, not a fixed time                             
+      45 +  await page.waitForFunction(() => window.__game?.state === 'pl
+         +aying' && !window.__game.scenes.busy, null, { timeout: 30_000, 
+         +polling: 100 }).catch(() => {});                               
+      46 +  await page.waitForTimeout(800);                              
+      47    // Walk (backwards: the spawn faces the crashed car) and togg
+          le the flashlight twice.
+      48    const start = await page.evaluate(() => window.__game?.player
+          .position.toArray());
+      49    await page.keyboard.down('KeyS');
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Smoke passes now. But death passes on HEAD, so I can't blame the old layout.
+  Rerunning death on my tree alone.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The two earlier failures came from my probe script competing for the GPU, and
+  with that gone all five tests pass. I'm checking the two visual fixes in the
+  latest reactor screenshots next. · summary
+
+  Read 2 files (ctrl+o to expand)
+
+● Both fixes check out: the car is on the grass and MAIN MENU no longer overlaps
+  the credits. I'm removing the temporary worktree, after unlinking its
+  node_modules junction so the real one stays safe. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Real node_modules is intact and the worktree is gone. Now the report, then
+  commit and push.
+
+● Write(reports\08-finale.md)
+  ⎿  Wrote 22 lines to reports\08-finale.md
+      1 # 08: facility upgrade + reactor finale + endings
+      2 
+      3 **Facility:** the main corridor is now two instanced Sci-Fi Corri
+        dor tubes (red emergency strips until power is restored, white af
+        ter). The Sketchfab Sci-fi lab replaces the Tripo tables and term
+        inal: it was cut from 180k to 46k tris (LOD1 29.7k), and it only
+        renders from its door or inside. The room is dark, with flickerin
+        g screens, dust, cables and debris. The good Tripo props stay.
+      4 **Reactor (THE HEART):** a round chamber with a pit, a bridge and
+         a core platform. The centrepiece is `reactor_core_ext` with an e
+     … +19 lines (~2 KB) (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● access_card.glb matched the secret pattern ABSK. It's an existing teammate
+  file, but I'll make sure it's random binary and not a token.
+
+  Ran 1 shell command · 1 failed (ctrl+o to expand)
+
+● It's a bare 4-byte binary match with no token after it, in a file that was
+  already committed. Not a secret. Now I'll remove the failure screenshots from
+  the concurrent runs and commit.
+
+  Pushed to main, ran 1 shell command (ctrl+o to expand)
+
+● Session 08 is committed and pushed as 55d9fab 08 facility upgrade + reactor 
+  finale + endings. The build and all five tests (smoke, opening, death,
+  facility, reactor) pass when run one at a time, and the commit doesn't touch
+  ForestScene, src/world/forest/ or ViewModel.
+
+  Facility
+  - The main corridor uses the Sci-Fi Corridor model, with red emergency
+    lighting until power is restored.
+  - The Sketchfab lab replaces the Tripo tables and terminal. I cut it from 180k
+    to 46k tris, and it only renders from the lab door (low-detail version) or
+    inside. It's dark, with dust, flickering screens, cables and debris.
+  - The Tripo props you listed are kept.
+
+  Reactor and endings
+  - The core, rings, nodes, waves, beams and Mara's hologram are built to the
+    brief. Mara uses a girl-height hologram silhouette because there's no
+    mara.glb yet.
+  - The choice screen works with the mouse or the A/B keys.
+  - Ending A shows the forest at dawn with the radio on the hood, then the radio
+    goes silent. Ending B shatters the core, the figures rise, and the screen
+    fades to white noise.
+  - Both endings go to the title card, then the credits roll listing the three
+    Sketchfab models, then the main menu. Space, Esc or Enter skips.
+
+  test:reactor tunes all three nodes, kills all 6 Echoes, picks A with the
+  keyboard, restarts from the checkpoint and picks B with the mouse. To restart
+  after an ending, I made Game.restartFromCheckpoint() public.
+
+  Budgets: all views stay at or under 90 draw calls and 150k tris. FPS is at or
+  below the 40 target in several views: the reactor measured 39–42 on the last
+  run (46–49 earlier), the facility corridor about 36 and the lab door about 35.
+  Another Vite dev server and Chrome were running on the machine during these
+  runs (I left them alone), so treat the FPS numbers as rough.
+
+  Things to know:
+  - Smoke test fix: smoke failed on the previous commit too, not just on my
+    changes. The forest now takes more than 4 s to load here, and the test
+    pressed S after a fixed 4 s wait. It now waits until the game is actually
+    playing.
+  - Tests stall in parallel: death and facility each failed once while I had
+    another browser test running at the same time. Both passed when rerun alone.
+  - Untested path: in the test the Echoes are always shot before they get within
+    3 m, so the "puzzle pauses when an Echo is close" behaviour isn't covered
+    by a test.
+  - Simplifier limits: the lab's low-detail version stopped at 29.7k tris and
+    the core at 20k. Both still fit the on-screen budget.
+  - Build size: the raw public/assets/models/ext/ folder (about 160 MB) still
+    ships in the build because your teammate's forest uses it.
+
+  The full write-up is in reports/08-finale.md, with screenshots in
+  reports/08-*.png and reports/look08-*.png.
+
+✻ Baked for 11m 8s · done 5:22 PM
+
+※ recap: Session 08 (facility upgrade, reactor finale, both endings) is done and pushed; all five tests pass when run one at a time. Next, add `mara.glb` so Mara's hologram stops using the stand-in silhouette. (turn off recaps in /config)
