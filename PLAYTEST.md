@@ -44,3 +44,12 @@ Status: open · fixed · won't fix.
 | 2026-12-16 | Claude Code (automated screenshot review) | web-09 (pre-release) | Sleepers invisible inside the opaque containment tubes | major | fixed (stasis-field shell that flares as they stir) |
 | 2026-12-16 | Claude Code (automated screenshot review) | web-09 (pre-release) | Procedural Resonance Cannon blown out white by the tunnel flashlight | minor | fixed (placeholder until the teammate's visual) |
 | 2026-12-16 | Claude Code (scripted run-through) | web-09 (pre-release) | Sleepers reported as kind 'echo' (missing KIND) | minor | fixed |
+| 2026-12-17 | Claude Code (automated screenshot review) | 14S (pre-release) | Forest glows (headlight, radio, window) were big fuzzy balls cutting into the hood | minor | fixed (one instanced glow batch, pulled towards the camera) |
+| 2026-12-17 | Claude Code (automated screenshot review) | 14S (pre-release) | Car and its chrome read as clay; rocks and far stumps looked melted | major | fixed (weathering shader, procedural split-stone rocks, stump LOD 0.5) |
+| 2026-12-17 | Claude Code (automated screenshot review) | 14S (pre-release) | Cabin window dark up close (the glow pane sat behind the glass) | minor | fixed |
+| 2026-12-17 | Claude Code (automated screenshot review) | 14S (pre-release) | Off-road views were flat black | minor | fixed (moon shafts, haze wall, more fog banks) |
+| 2026-12-17 | Claude Code (automated screenshot review) | 14S (pre-release) | Hard-edged dark frame when standing at the corridor edge staring into the tree wall | minor | open |
+| 2026-12-17 | Claude Code (scripted run-through) | 14S (pre-release) | Held emitter clipped into walls | minor | fixed (wall retract) |
+| 2026-12-17 | Claude Code (scripted run-through) | 14S (pre-release) | Music and ambience competed with voice lines; tunnel had no own ambience; two SFX clipped | major | fixed (ducking, limiter, levelled VO, tunnel bed) |
+| 2026-12-17 | Claude Code (test:fullrun) | 14S (pre-release) | Tunnel is the shortest section (about 1.5–2.5 min) and the ending sequence is about 25 s | minor | open (Dilshan's area, see reports/14S-for-dilshan.md) |
+| 2026-12-17 | Claude Code (automated screenshot review) | 14S (pre-release) | Facility spawn view almost black on Medium | minor | open (Dilshan's area) |

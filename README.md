@@ -1,34 +1,32 @@
 # The Last Frequency
 
-A short first-person horror adventure for the browser. A radio operator follows a
-signal through a night-time forest into an abandoned relay station and down to the
-reactor that is still transmitting. Built for the AI Game Making hackathon with
-three.js + Rapier: plain JavaScript, no game engine. No blood or gore.
+**A first-person horror adventure for the browser. Theme: _Save the World_.**
+By a Siam University team, made for the AI Game Making hackathon (16–17 Dec 2026).
 
-Hackathon scope: 3 small scenes joined by fades: forest path (~80 m) → facility
-corridor + 3 rooms → reactor room.
+The world is going silent. Every radio, every satellite, every voice is being swallowed by one
+signal. Elias, a radio engineer, wakes beside his crashed car on a forest road at night. The radio
+on the hood crackles, and it's his daughter Mara, who has been missing for years: _"...Dad?"_
+Follow her voice through the dead forest, down into a forgotten research facility and a flooded
+mine tunnel, to the reactor still transmitting at the heart of it all. Then decide: silence the
+signal and save the world, or let it play and let the world remember.
 
-## Run
+- About 12–15 minutes for a first playthrough (see [Playtest and length](#playtest-and-length)).
+- 3 areas plus a tunnel: **Dead Forest → Forgotten Facility → The Deep → Heart of the Signal**, with 2 endings.
+- Fully voiced (Mara, Elias, an unknown whisper, the Lost). Every subtitle names its speaker.
+- Unsettling, not graphic: no blood or gore. Echoes dissolve into static when hit.
+- Plain JavaScript in the browser: three.js + Rapier physics, no game engine.
 
-Requires Node 22+.
+## How to play
 
-```bash
-npm install
-npm run dev          # http://localhost:5173
-```
+Find the source of the signal. Use the **radio scanner** to see what the dark hides: signal trails,
+painted frequencies and Echoes through walls. Pick up the **signal emitter** to drive Echoes back into
+static. **Tune frequency locks** by matching the waveform, and **read the documents** about Project
+Lullaby to learn what happened to Mara.
 
-| Script | What it does |
-| --- | --- |
-| `npm run dev` | Vite dev server (reloads when files in `public/assets` are added/removed) |
-| `npm run build` | Production build to `dist/` (relative paths, runs on itch.io) |
-| `npm run preview` | Serve `dist/` locally |
-| `npm run optimize` | `public/assets/models/raw/*.glb` → `public/assets/models/` (meshopt, textures ≤1024 px, WebP) |
-| `npm run test:smoke` | Build, open it in headless Chromium for ~10 s, fail on any console error, save `reports/smoke.png` |
-| `npm run test:opening` | Build, play the whole forest with scripted input (radio, scanner, emitter, first Echo, hatch), check the 60-second rule, save screenshots |
-| `npm run test:death` | Build, let an Echo kill the player, check SIGNAL LOST → Retry (incl. a mid-encounter checkpoint) and pause → Restart |
-| `npm run shots` | Build, save fixed review views (assets, lighting) to `reports/` |
-
-First time running the smoke test: `npx playwright install chromium`.
+- **Echoes** hunt by sight; the **Listener** hunts by sound, so walk or crouch near it.
+- The emitter has 6 charges. Blue recharge cells refill it.
+- Sleepers in the containment tubes stir when you walk upright or run near them. Crouch past.
+- Checkpoints save at every story step. SIGNAL LOST → Retry puts you back at the last one.
 
 ## Controls
 
@@ -37,38 +35,82 @@ First time running the smoke test: `npx playwright install chromium`.
 | WASD | Move |
 | Mouse | Look (click to capture the pointer) |
 | Shift | Sprint |
+| C or Ctrl | Crouch |
 | Space | Jump |
-| E | Interact |
-| Left mouse | Fire the signal emitter (6 charges, recharge cells refill) |
-| F | Flashlight |
+| E | Interact / pick up / read |
+| Left mouse | Fire the signal emitter (hold with the Resonance Cannon to charge a beam) |
 | R | Radio scanner |
-| Arrow keys | Look (keyboard alternative to the mouse) |
-| 1 / 2 | Radio / emitter |
-| Esc | Pause: Resume / Restart from checkpoint / Settings / Main Menu |
-| F3 | Debug / FPS overlay (PgUp/PgDn switch scene while open) |
+| F | Flashlight |
+| 1 / 2, mouse wheel | Signal emitter / Resonance Cannon (once found) |
+| Arrow keys | Look (keyboard alternative) |
+| Esc | Pause: Resume / Restart from checkpoint / Settings / Main menu |
+| F3 | Debug / FPS overlay |
 
-## Adding assets
+Settings (main menu or pause): master, music, voice and SFX volume, mouse sensitivity, and quality (Low / Medium / High).
+Medium is tuned for 30+ FPS on an Intel Iris Xe laptop at 1080p in Chrome or Edge.
 
-The game only loads files that exist in `public/assets` (a build-time manifest), so
-missing assets never cause errors; placeholders are used instead.
+## Run it locally
 
-- **Handheld models:** `models/radio.glb`, `models/emitter.glb`. They replace the placeholder meshes automatically.
-- **Textures:** `textures/<set>_<basecolor|normal|roughness|ao>.<png|jpg|webp|ktx2>`. Sets: `forest_ground`, `forest_path`, `facility_wall`, `facility_floor`, `reactor_wall`, `reactor_floor`.
-- **Audio:** `audio/footstep_<dirt|concrete|metal>_<n>.ogg`, `flashlight_click`, `forest_ambience`, `facility_hum`, `reactor_drone` (ogg/mp3/wav/webm/m4a).
-- **Voice-over:** `audio/vo/<line id>.mp3` (ids in `src/data/dialogue.js`, e.g. `f_mara_01.mp3`). The subtitle then lasts as long as the clip.
-- **Forest models:** `models/car.glb`, `cabin.glb` (solid exterior, box collider), `tree_dead_01..03.glb`, `rock_01..02.glb` (instanced), `echo.glb` (clips named Idle/Walk/Run/Attack/Hit, any missing is fine). Texture set `bark` is used for procedural trees.
-- **Sizes on load** (`src/core/normalize.js`): every GLB is centred on X/Z, grounded at y=0 and scaled: tree 8–12 m tall (random), car 4.5 m long, rock_01 1.5 m, rock_02 0.8 m, cabin 5 m wide, radio 0.22 m, emitter 0.3 m, Echo 2.3 m.
-- **Triangle budgets** (`npm run optimize` simplifies towards them): radio/emitter 3k, car 5k, trees 5k, rocks 2k, cabin 8k, other props 4k, characters 10k (skinned never below 8k). It also merges `models/raw/ASSETS-BATCH*.md` tables into CREDITS.md.
-- Put raw Tripo exports in `models/raw/` and run `npm run optimize`. `raw/` is excluded from builds.
+Requires Node 22+.
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+npm run build        # production build in dist/ (relative paths, runs on itch.io)
+npm run preview      # serve dist/
+```
+
+### Tests and tools
+
+First time: `npx playwright install chromium`. Every test builds first and fails on any console error.
+
+| Script | What it does |
+| --- | --- |
+| `npm run test:smoke` | Boots the build in headless Chromium for ~10 s and saves `reports/smoke.png` |
+| `npm run test:opening` | Plays the whole forest with scripted keyboard/mouse input and checks the 60-second rule (radio ≤10 s, scanner ≤30 s, first Echo ≤60 s) |
+| `npm run test:facility` / `test:tunnel` / `test:reactor` | Scripted play-throughs of each later area. The reactor test covers both endings |
+| `npm run test:death` | Death → SIGNAL LOST → retry from checkpoint |
+| `npm run test:audio` | Plays every area and lists each sound, unplayed sounds, silent events, silence gaps and the voice ducking |
+| `npm run test:fullrun` | One session from the main menu to an ending; logs time per section and estimates first-time play length |
+| `npm run look` / `npm run held` / `npm run shots` | Fixed-view screenshots with draw calls, triangles and FPS (scenes, held items, assets) |
+| `npm run optimize` | Raw GLB → optimised GLB (meshopt, WebP, textures ≤1024 px, triangle budgets) |
+| `npm run gen:audio` | Generates missing voice, SFX and music files with ElevenLabs (needs a key in `.env.local`, never committed) |
+
+## Tools used
+
+- **Code:** JavaScript (ES modules), [three.js](https://threejs.org), [Rapier](https://rapier.rs) (`@dimforge/rapier3d-compat`), [postprocessing](https://github.com/pmndrs/postprocessing), [Howler.js](https://howlerjs.com), [ez-tree](https://github.com/dgreenheck/ez-tree), Vite, glTF-Transform, meshoptimizer, Playwright. Full list with versions and licences: [TECH.md](TECH.md).
+- **AI:**
+  - **Claude Code** (Claude Opus 5.5 / Sonnet 5.5) wrote and tested the code and docs. It ran first through Amazon Bedrock, then on personal accounts.
+  - **Tripo** made 3D models (the Echo creature, props).
+  - **ElevenLabs** made every voice line, sound effect, ambience and music track.
+  - **ChatGPT** made concept images only; none of its output ships.
+
+  How we worked: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Session logs: [ai-logs/](ai-logs/README.md).
+- **Free assets:** Sketchfab models (CC BY 4.0) and Poly Haven textures, HDRI and a crate (CC0), all listed in [CREDITS.md](CREDITS.md).
+
+## Playtest and length
+
+`npm run test:fullrun` plays the whole game from the menu to an ending and estimates a first-time
+player at **about 11½–18 minutes, midpoint ≈ 14¾** (table in `reports/14S-fullrun.md`).
+Playtest notes and what each automated test covers: [docs/PLAYTEST.md](docs/PLAYTEST.md).
+
+## Documentation
+
+| Doc | Contents |
+| --- | --- |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | How we built it with AI: tools, sessions, workflow, budget, token saving |
+| [docs/TECH.md](docs/TECH.md) | Architecture, systems, performance budgets |
+| [docs/PLAYTEST.md](docs/PLAYTEST.md) | Playtest template and test coverage |
+| [docs/STORY.md](docs/STORY.md) | Story beat sheet |
+| [TECH.md](TECH.md) | Languages, libraries, AI tools, services (declaration) |
+| [CREDITS.md](CREDITS.md) | Every external model, texture, HDRI, voice, sound and music, with licence |
+| [DEVLOG.md](DEVLOG.md) | Dated log of every session |
+| [GAME_DESIGN.md](GAME_DESIGN.md) | Design doc (written before the event; its "Hackathon build scope" section rules) |
+| [CLAUDE.md](CLAUDE.md) | Rules the AI follows in this repo |
+| [ai-logs/README.md](ai-logs/README.md) | Index of the exported AI session logs |
 
 ## Folder map
 
-`src/core` engine, `src/player`, `src/systems`, `src/enemies`, `src/scenes`, `src/ui`, `src/data`, `scripts/`, `public/assets`. Full map in [CLAUDE.md](CLAUDE.md#folder-map).
-
-## Docs
-
-- [DEVLOG.md](DEVLOG.md): per-session log
-- [TECH.md](TECH.md): languages, libraries, AI tools, services
-- [CREDITS.md](CREDITS.md): asset sources and licences
-- [PLAYTEST.md](PLAYTEST.md): playtest issues
-- [GAME_DESIGN.md](GAME_DESIGN.md) / [CLAUDE.md](CLAUDE.md): design doc and AI working rules
+`src/core` (game loop, renderer, physics, scenes, assets) · `src/player` · `src/systems` · `src/enemies` ·
+`src/scenes` · `src/audio` · `src/ui` · `src/data` (dialogue, documents, objectives) · `scripts/` (build tools
+and tests) · `public/assets` (models, textures, HDRI, audio). Details: [CLAUDE.md](CLAUDE.md#folder-map).

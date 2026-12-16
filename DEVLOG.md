@@ -522,3 +522,14 @@
 - **Result:** bot play time 4:09. First-time estimate 11:31–18:06, midpoint 14:49, which is IN RANGE. Forest 2:29–3:48, facility 3:09–5:12, tunnel 1:36–2:30, reactor 3:52–6:11, ending 0:25. The shortest sections are the tunnel and the ending sequence; suggestions are in reports/14S-for-dilshan.md (his scenes).
 - **Problems:** the bot first killed the dormant sleepers, so they are now skipped. Play time stops during the ending, so wall time is used there. Voice time is now measured on screen instead of guessed from word counts.
 - **Tests:** test:fullrun passes (ending phases sequence → epilogue → title → credits → menu, no console errors).
+
+## 2026-12-17 · 14S-E Docs for judges
+- **Goal:** judge-facing docs that explain what the game is, how to play, how it was built with AI, the architecture and budgets, and testing, plus complete credits and a log index. No studio names.
+- **Built:**
+  - README.md rewritten: pitch, how to play, controls (checked against the code: 1/2 or the wheel switch weapons, C or Ctrl crouches), run/test commands, tools, length result and a docs index. The team is "a Siam University team".
+  - docs/DEVELOPMENT.md: tools, the 7-step workflow (rules → one prompt per session → split by file ownership → fixed end-of-task checklist → screenshot review → scripted play-throughs → assets through the same loop), the session table, the Bedrock → personal account switch at 21:59 on 16 Dec, and token saving.
+  - docs/TECH.md: architecture diagram, EventBus and data-driven content, scenes, systems, performance budgets and how they are measured.
+  - docs/PLAYTEST.md: a playtest form and a test-coverage table. ai-logs/README.md indexes all 18 logs and what each session did (13G and 14S are not exported yet).
+- **Credits check:** every model in public/assets/models and every texture set was already credited. Missing were night.hdr (now a Poly Haven CC0 row; the exact asset name was not recorded, so the team must confirm it) and stale audio counts (voice lines 35 → 61). Root TECH.md: AI tools row now names the account switch; a 14S row was added under changes.
+- **Checks:** a secret scan of ai-logs found only the pattern name "ABSK" inside earlier scan commands, no token.
+- **Tests:** build and test:smoke pass.

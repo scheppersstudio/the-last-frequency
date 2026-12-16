@@ -32,14 +32,14 @@ transcoder (Apache-2.0), meshoptimizer decoder (MIT).
 | [@gltf-transform/cli](https://gltf-transform.dev) | 4.5.1 | MIT | `npm run optimize` (meshopt, WebP, 1024 px textures; 512 px for the big Sketchfab scenes; `OPT_RAW`/`OPT_OUT` to optimise `models/ext`; `LODS` writes `scifi_lab_lod1.glb`); since session 09 one pipeline optimises everything in `models/raw/` **and** `models/ext/` into `public/assets/models/` (skips up-to-date files; `--force` or file names to redo; `optimize-ext.mjs` is now a wrapper); raw + ext are excluded from the asset manifest and deleted from `dist/` |
 | [@gltf-transform/core](https://gltf-transform.dev), [functions](https://gltf-transform.dev/functions), [extensions](https://gltf-transform.dev/extensions) | 4.5.1 | MIT | `npm run optimize`: budgeted simplify step (read/write GLB, weld, simplify) |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) | 1.2.0 | MIT | Simplifier + meshopt encoder/decoder for the optimize script; at runtime builds the far LOD of instanced trees/rocks/stumps (`src/scenes/forest/lod.js`) and trims the GLB tree trunks to a triangle budget (`src/world/forest/trees.js`) |
-| [Playwright](https://playwright.dev) | 1.66.0 | Apache-2.0 | `npm run test:smoke`, `test:opening`, `test:death`, `test:facility`, `test:tunnel`, `test:reactor`, `test:audio`, `look`, `shots`, `scripts/echo-look.mjs` (headless Chromium) |
+| [Playwright](https://playwright.dev) | 1.66.0 | Apache-2.0 | `npm run test:smoke`, `test:opening`, `test:death`, `test:facility`, `test:tunnel`, `test:reactor`, `test:audio`, `test:fullrun`, `look`, `held`, `shots`, `scripts/echo-look.mjs` (headless Chromium) |
 | Node.js | 24.x | MIT | Build tooling |
 
 ## AI tools
 
 | Tool | Used for |
 | --- | --- |
-| Claude Code via Amazon Bedrock (Claude Opus 5.5, Claude Sonnet 5.5) | Code, docs, debugging. Session logs are in `ai-logs/` |
+| Claude Code (Claude Opus 5.5, Claude Sonnet 5.5): through Amazon Bedrock until the team budget ran out at 21:59 on 16 Dec, then on personal Claude accounts | Code, docs, debugging. Session logs are in `ai-logs/` (`claude-kit-*` = Bedrock, `claude-personal-*` = personal); see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) |
 | Tripo | 3D models (GLB), optimised with `npm run optimize` before use |
 | ElevenLabs (TTS Eleven v4 / v4 Turbo, Sound Effects v3, Music v2) | All voice lines, sound effects, ambience and music (`public/assets/audio`). Prompts in `src/audio/` |
 | ChatGPT | Concept images only. No ChatGPT output ships in the game |
@@ -60,3 +60,4 @@ transcoder (Apache-2.0), meshoptimizer decoder (MIT).
 | 2026-12-16 | Added @dgreenheck/ez-tree 1.1.0 (dependency) + forest-only Vite resolve plugin | Replaces the Tripo trees with procedural conifers and dead snags; the stub keeps about 4 MB of inlined textures out of the bundle |
 | 2026-12-16 | No new libraries for session 09 (combat expansion). New in-house systems: WaveDirector, CombatFX, Pickups, Boss, Resonance Cannon; one optimize pipeline for models/raw + models/ext | dist 199 MB → 58 MB |
 | 2026-12-17 | No new libraries for 11A. New in-house: `src/data/objectives.js` (all objective wording), `src/systems/StoryDirector.js` (story beats on bridged events), scanner objective marker in ObjectiveSystem, FrequencyPuzzle radio tone (Web Audio oscillator + noise, no files) | Story, objectives, easier puzzle |
+| 2026-12-17 | No new libraries for 14S. New in-house: forest GlowBatch (instanced glows), moon shafts and haze wall, procedural rocks, car weathering shader, view-model wall retract; audio ducking and master limiter (Web Audio DynamicsCompressor); `scripts/audio/level.mjs` and `loudness.mjs` (ffmpeg, a command-line tool, not shipped); `test:fullrun` and `npm run held` | Overnight polish, audio mix, length check |
