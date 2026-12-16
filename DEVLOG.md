@@ -467,3 +467,19 @@
   - Reactor 69 → 69 draws, 105k → 75k tris.
   - All views are under 90 draws and run at 43–60 FPS. The corridor is 43 FPS, the same as before.
 - **Tests:** build, test:facility, test:tunnel, test:reactor and test:smoke pass. Before/after shots are in `reports/13G-*`.
+## 2026-12-17 · 14S-A Forest graphics pass (overnight session)
+- **Goal:** a darker, more realistic night forest like `refs/gamepic.png`; the car and cabin should not look cheap; the hood radio should read; nothing melted or clay-like; ≤90 draws and ≥40 FPS on Medium.
+- **Built:**
+  - `forest/glows.js` GlowBatch: every forest light glow is now one instanced draw of camera-facing quads. That covers the headlight core and halo, the radio screen, dial LED and TX LED, the window halo, the relay lamp and tip, the tower aviation lights and fog scatter, the crate and the recharge cells. It replaced about 12 sprites/points. Each glow is pulled towards the camera so it never cuts into its surface, and lights fade with only part of the fog.
+  - `forest/weathering.js`: object-space car weathering in the shader. Sparse rust blooms grow towards the sills, with mud low down, rust streaks, tarnished chrome (it read as pale clay) and wet glossy tops. Also a lit-window canvas texture with glazing bars and curtains.
+  - Cabin window: a lit pane on the outside of the glass, at the wall depth found by raycasts beside the window. It now glows up close, not only from far away.
+  - Tower lights: a sharp blink with an exponential fade, a dim ember between flashes, and a 5.5 m fog halo for each light.
+  - `forest/moonShafts.js`: about 30 moonlight shafts along the shadow light, in one draw. They face the camera about their own axis and fade near the camera, at the ground, at the canopy and in fog. Also a moonlit haze wall 24 m out on both sides, so trunks read as silhouettes. Fog banks went from 46 to 78, lighter and spread deeper.
+  - `forest/rocks.js`: procedural split-stone rocks with Poly Haven rock_face_03, box-projected UVs and baked moss. They replace the soft Tripo rocks. Stumps: far LOD 0.3 → 0.5 and less darkening, so they no longer collapse into lumps.
+  - Radio on the hood is 1.3× real size, with a green dial LED and a red TX LED that blinks with the crackle. The crate is less washed out.
+  - Needle cards dither out within 2.6 m of the eye.
+  - `npm run look` gained the `radio`, `relay` and `deep` views and a `HIDE=` debug option.
+- **Perf (look, Medium, 1080p):** 61–85 draws, down from 63–90, with 56–60 FPS. Screenshots: `reports/14S-before-*` and `reports/14S-after-*`.
+- **Problems:** the glow quads first drew as hard discs because the glow texture keeps its falloff in alpha. The first rust pass covered the car like camouflage, and the wet tops caught the amber radio light like fire. Both were toned down.
+- **Open:** a hard-edged dark frame shows when you stand at the corridor edge and stare into the tree wall. It was already in the before build. Hiding the trees group removes it, but no single tree mesh does, so it was left for later.
+- **Tests:** build, test:smoke and test:opening pass.

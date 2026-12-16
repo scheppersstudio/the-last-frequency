@@ -204,7 +204,13 @@ function needleMaterial(map, color = 0x5d6a62, alphaTest = 0.5) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);')
       .replace('#include <map_fragment>', `#include <map_fragment>
-        diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.45);`);
+        diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.45);
+        // brushing against a crown: dither the cards out within ~2.5 m of the eye instead of a black wall
+        float camD = length(vViewPosition);
+        if (camD < 2.6) {
+          float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          if (ign > smoothstep(0.7, 2.6, camD)) discard;
+        }`);
   };
   mat.customProgramCacheKey = () => 'tlf-needles';
   return mat;
@@ -229,7 +235,8 @@ function atlasPatch(mat, key, lit) {
       .replace('#include <common>', '#include <common>\nvarying float vH;')
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
         normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);`)
-      .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 0.7, vH));');
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 0.7, vH));`);
   };
   mat.customProgramCacheKey = () => key;
 }

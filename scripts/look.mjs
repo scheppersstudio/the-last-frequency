@@ -1,7 +1,7 @@
 // npm run look -- <prefix> [forest|facility|tunnel|reactor]   (after npm run build)
 // Fixed views on Medium: saves reports/<prefix>-<view>.png and prints draw calls / triangles /
 // FPS per view (+ SPLIT / BREAKDOWN / TRIS env for the heaviest draw sources).
-//   forest:   start, car, sign, crate, mid-path, tower, cabin
+//   forest:   start, car, sign, crate, mid-path, tower, cabin, radio (hood close-up), relay, deep (off-road)
 //   reactor:  entrance, node A with two beams, across the ring, the core platform with Mara
 //   facility: corridor (emergency light), generator room, junction, lab (the Lost), lab seen from the door, hall
 //   tunnel:   arrival from the lift, armory, the wall ambush (triggered), the reactor door
@@ -50,6 +50,9 @@ const ONLY = process.env.ONLY; const VIEWS0 = sceneName === 'reactor' ? REACTOR 
   ['mid', [pathX(-20), -20], [pathX(-34), 1.6, -34]],
   ['tower', [pathX(-40), -40], [pathX(-58) - 7.5, 6, -58]],
   ['cabin', [pathX(-58) + 2, -58], [pathX(-66) + 1, 1.2, -68]],
+  ['radio', 'radio', null], // close-up of the hood radio (position computed in the page)
+  ['relay', [pathX(-60) - 4.5, -60.5], [pathX(-68) + 1.5, 2.6, -70]],
+  ['deep', [pathX(-36) + 6.4, -36], [pathX(-40) + 26, 1.8, -40]],
 ];
 const VIEWS = ONLY ? VIEWS0.filter((v) => ONLY.split(',').includes(v[0])) : VIEWS0;
 const server = await preview({ root, preview: { port: 4186, strictPort: false, open: false }, logLevel: 'warn' });
@@ -71,7 +74,16 @@ for (const [name, pos, look, state] of VIEWS) {
     await page.waitForFunction(() => !window.__game.transitioning && !window.__game.scenes.busy);
     await page.waitForTimeout(4000); // let texture uploads / shader compiles settle before measuring
   }
-  if (pos) {
+  if (pos === 'radio') {
+    await page.evaluate(() => {
+      const g = window.__game, p = g.player, sc = g.scenes.current, r = sc.radioProp.getWorldPosition(sc.spawn.position.clone());
+      const s = sc.spawn.position; const d = r.clone().sub(s).setY(0).normalize();
+      const x = r.x - d.x * 0.95, z = r.z - d.z * 0.95;
+      p.currPos.set(x, s.y + 1.0, z); p.prevPos.copy(p.currPos); p.body.setTranslation(p.currPos, true);
+      p.yaw = Math.atan2(-(r.x - x), -(r.z - z)); p.pitch = Math.atan2(r.y - (s.y + 1.6), Math.hypot(r.x - x, r.z - z));
+      g.dialogue.clear();
+    });
+  } else if (pos) {
     await page.evaluate(([[x, z], [lx, ly, lz]]) => {
       const g = window.__game, p = g.player;
       p.currPos.set(x, 1.0, z); p.prevPos.copy(p.currPos); p.body.setTranslation(p.currPos, true);
@@ -80,6 +92,9 @@ for (const [name, pos, look, state] of VIEWS) {
       g.dialogue.clear();
     }, [pos, look]);
   }
+  if (process.env.HIDE) await page.evaluate((names) => { // debug: HIDE=fog-banks,haze-wall hides objects by name
+    window.__game.scene.traverse((o) => { if (names.includes(o.name)) o.visible = false; });
+  }, process.env.HIDE.split(','));
   await page.waitForTimeout(name === 'ambush' ? 2600 : name === 'boss' ? 4500 : 1200);
   if (name === 'boss') await page.evaluate((near) => { // face the risen boss (BOSSNEAR=m: stand m metres from it)
     const g = window.__game, p = g.player, b = g.enemies.list.find((e) => e.kind === 'boss');

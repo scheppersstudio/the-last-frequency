@@ -10,7 +10,7 @@ import { plankTextures, glowTexture, footprintTexture, markingTexture, mistTextu
 import { InstancedLOD } from './forest/lod.js';
 import { HoodRadio } from './forest/hoodRadio.js';
 import { buildRelayStation } from './forest/relay.js';
-import { WIND, buildBranches, buildTowerFog, buildWindowGlow, puffTexture } from './forest/dressing.js';
+import { WIND, buildBranches, buildTowerFog, puffTexture } from './forest/dressing.js';
 import { pathX, heightAt, roadDist, clearingMask, ROAD_HALF, CORRIDOR, CLEARING, Z_START, POI } from '../world/forest/layout.js';
 import { ForestSky } from '../world/forest/sky.js';
 import { buildTerrain, buildRoad } from '../world/forest/terrain.js';
@@ -20,6 +20,10 @@ import { buildVegetation, dropOnTerrain } from '../world/forest/vegetation.js';
 import { commTower, thinFog, bakeColors, buildRoadblock, buildBackpack, buildStumpRadio, buildRoadSign, buildFence, trimGround, mergeGLB } from '../world/forest/props.js';
 import { ForestParticles } from '../world/forest/particles.js';
 import { HatchLock } from './HatchLock.js';
+import { GlowBatch } from './forest/glows.js';
+import { buildMoonShafts, buildHazeWall } from './forest/moonShafts.js';
+import { buildRocks } from './forest/rocks.js';
+import { weatherCar, litWindowTexture } from './forest/weathering.js';
 
 export { pathX };
 
@@ -92,6 +96,9 @@ export class ForestScene extends BaseScene {
     ]);
     this.models = models;
     this.barkMat = await loader.pbrMaterial('bark', { color: 0xffffff, roughness: 0.95, metalness: 0 }, [2, 3]);
+    this.rockMat = await loader.pbrMaterial('tunnel_rock', { color: 0x8a867e, roughness: 0.92, metalness: 0 }, [1, 1]);
+    this.glows = new GlowBatch();
+    this.root.add(this.glows.mesh);
     if (!this.barkMat.map) Object.assign(this.barkMat, barkTextures(this.rng), { bumpScale: 3 });
 
     // Car + spawn first: the moon is drawn behind the tower as seen from the spawn.
@@ -135,13 +142,13 @@ export class ForestScene extends BaseScene {
       }
       return null;
     };
-    const [car, cabin, tower, stump, fallen, rock1, rock2, crate] = await Promise.all([
+    const [car, cabin, tower, stump, fallen, crate] = await Promise.all([
       pick('car_cadillac', 'car'), pick('cabin_wood', 'cabin'), pick('tower'), pick('stump_01'), pick('fallen_spruce'),
-      pick('rock_01'), pick('rock_02'), pick('military_crate'),
+      pick('military_crate'),
     ]);
     return {
       car: car?.gltf, carExt: car?.file === 'car_cadillac', cabin: cabin?.gltf, cabinExt: cabin?.file === 'cabin_wood',
-      tower: tower?.gltf, stump: stump?.gltf, fallen: fallen?.gltf, rock_01: rock1?.gltf, rock_02: rock2?.gltf,
+      tower: tower?.gltf, stump: stump?.gltf, fallen: fallen?.gltf,
       crate: crate?.gltf,
     };
   }
@@ -241,7 +248,8 @@ export class ForestScene extends BaseScene {
       hl.target = Math.random() < 0.16 ? 0.02 : 0.35 + Math.random() * 0.65;
     }
     hl.level += (hl.target - hl.level) * Math.min(1, dt * 30);
-    this.headGlow.material.opacity = 0.15 + hl.level * 0.75;
+    this.headGlow.set(0.06 + hl.level * 0.3);
+    this.headCore.set(0.15 + hl.level * 0.85);
     this.headBeam.material.uniforms.uLevel.value = hl.level;
 
     if (this.stage === 'pickedUp') {
@@ -255,7 +263,7 @@ export class ForestScene extends BaseScene {
       }
       const lamp = 0.92 + Math.sin(t * 7.3) * 0.04 + Math.sin(t * 17.1) * 0.03;
       this.radioLight.intensity = 2.2 * lamp;
-      this.windowGlow.material.color.setRGB(1.7 * lamp, 0.9 * lamp, 0.34 * lamp);
+      this.windowGlow.material.color.setScalar(1.5 * lamp);
     } else {
       // Headlight spill on the hood, tinted amber (the radio screen) while it crackles.
       const r = radioOn ? 0.9 * flick : 0.25;
@@ -265,7 +273,12 @@ export class ForestScene extends BaseScene {
     // amber screen: slow pulse, stutters while it crackles; a small glow so it reads from the spawn
     const scr = 0.75 + Math.sin(t * 2.6) * 0.25;
     this.radioScreen.emissiveIntensity = radioOn ? (this.crackle > 0 ? 0.6 + 2.4 * flick : 1.4 + 1.2 * scr) : this.stage === 'pickedUp' ? 0 : 0.5;
-    if (this.radioGlow) this.radioGlow.material.opacity = radioOn ? (this.crackle > 0 ? 0.35 + 0.5 * flick : 0.3 + 0.3 * scr) : this.stage === 'pickedUp' ? 0 : 0.12;
+    if (this.stage !== 'pickedUp') {
+      this.radioGlow.set(radioOn ? (this.crackle > 0 ? 0.3 + 0.45 * flick : 0.28 + 0.22 * scr) : 0.1);
+      this.radioDial.set(radioOn ? 0.55 + 0.35 * scr : 0.25);
+      // TX LED: blinks with each crackle, a slow heartbeat otherwise
+      this.radioTx.set(radioOn ? (this.crackle > 0 ? flick : (t % 1.6 < 0.12 ? 1 : 0.08)) : 0);
+    }
 
     // The radio on the stump: faint crackle and LED blink when the player is near.
     const sd = g.player.position.distanceTo(this.stumpRadioPos);
@@ -295,21 +308,28 @@ export class ForestScene extends BaseScene {
       if (c.taken) continue;
       c.mesh.position.y = c.base + 0.35 + Math.sin(t * 2 + c.phase) * 0.06;
       c.mesh.rotation.y = t * 1.2;
+      c.glow.position.copy(c.mesh.position).setY(c.mesh.position.y + 0.15);
+      c.glow.visible = c.mesh.visible;
+      c.glow.write();
       if (live && g.weapon.unlocked && g.player.position.distanceTo(_v.copy(c.mesh.position).setY(g.player.position.y)) < 1.4) this.#takeCell(c);
     }
 
-    // Aviation lights: two slow pulses, the mid pair offset by half a cycle.
-    const onAttr = this.towerLights.geometry.attributes.aOn;
+    // Aviation lights: a sharp on/off blink (fast rise, slow fade), the mid pair offset half a cycle;
+    // the halo swells in the fog with each flash, a dim ember stays between flashes.
     let pulse = 0;
-    for (let i = 0; i < 4; i++) {
+    this.towerLights.forEach((l, i) => {
       const ph = (t + (i >= 2 ? 0.75 : 0)) % 1.5;
-      const on = ph < 0.55 ? Math.sin((ph / 0.55) * Math.PI) : 0;
-      onAttr.array[i] = on;
+      const on = ph < 0.06 ? ph / 0.06 : ph < 0.5 ? Math.exp(-(ph - 0.06) * 7) : 0;
+      l.core.set(0.3 + on * 0.7);
+      l.halo.set(0.06 + on * 0.5);
       pulse = Math.max(pulse, on);
-    }
-    onAttr.needsUpdate = true;
-    this.towerGlow.material.opacity = 0.03 + pulse * 0.07;
-    if (this.relayTip) this.relayTip.material.opacity = 0.15 + pulse * 0.75;
+    });
+    this.towerGlow.set(0.02 + pulse * 0.06);
+    if (this.relayTip) this.relayTip.set(0.15 + pulse * 0.8);
+    this.glows.update(g.scene.fog?.density ?? 0.03);
+    if (this.shafts) this.shafts.material.uniforms.uTime.value = t;
+    if (this.haze) this.haze.material.uniforms.uTime.value = t;
+    if (this.shafts) this.shafts.material.uniforms.uFog.value = g.scene.fog?.density ?? 0.03;
     WIND.uWind.value = t;
 
     // Scanner-revealed trail (points are a ShaderMaterial, driven here).
@@ -358,7 +378,10 @@ export class ForestScene extends BaseScene {
     const g = this.game;
     this.stage = 'pickedUp';
     this.radioProp.visible = false;
-    this.radioGlow.visible = false;
+    for (const gl of [this.radioGlow, this.radioDial, this.radioTx]) {
+      gl.visible = false;
+      gl.write();
+    }
     this.hoodAudio?.stop();
     if (this.radioPick) g.interaction.unregister(this.radioPick);
     g.viewModel.setHidden(false);
@@ -396,6 +419,10 @@ export class ForestScene extends BaseScene {
     const g = this.game;
     this.emitterTaken = true;
     this.caseEmitter.visible = false;
+    if (this.caseGlow) {
+      this.caseGlow.visible = false;
+      this.caseGlow.write();
+    }
     if (this.caseLid) this.caseLid.rotation.x = -1.9;
     if (this.casePick) g.interaction.unregister(this.casePick);
     g.viewModel.setHidden(false);
@@ -549,8 +576,11 @@ export class ForestScene extends BaseScene {
           // one BLEND material for body + glass: alpha-test instead (no sorting, broken windows)
           Object.assign(m, { transparent: false, depthWrite: true, alphaTest: 0.45, side: THREE.DoubleSide });
           // already dirty: darker, a touch rusty; no roughness/metal maps (the chrome read showroom-glossy)
-          m.color?.setRGB(0.42, 0.37, 0.33);
-          Object.assign(m, { roughnessMap: null, metalnessMap: null, roughness: 0.72, metalness: 0.35 });
+          m.color?.setRGB(0.5, 0.45, 0.4);
+          Object.assign(m, { roughnessMap: null, metalnessMap: null, roughness: 0.62, metalness: 0.3 });
+          // rust blooms, mud on the sills, tarnished chrome, wet tops (forest/weathering.js)
+          o.geometry.computeBoundingBox();
+          weatherCar(m, o.geometry.boundingBox);
           o.castShadow = o.receiveShadow = true;
         } else {
           m.color?.setRGB(0.13, 0.105, 0.09); // dark, rusted, wet
@@ -601,7 +631,7 @@ export class ForestScene extends BaseScene {
     });
     this.radioScreen ??= new THREE.MeshStandardMaterial();
     // Real size (~0.27 m tall with the antenna), standing on the hood, screen turned to the spawn.
-    radio.scale.multiplyScalar(1.1);
+    radio.scale.multiplyScalar(1.3); // a touch over real size: it has to read from the spawn at night
     radio.position.copy(hood).add(new THREE.Vector3(0, this.game.viewModel.items.radio.userData.hand ? 0.14 : 0.09, 0));
     const toSpawn = car.worldToLocal(spawn.clone()).sub(hood);
     radio.rotation.set(-0.14, Math.atan2(toSpawn.x, toSpawn.z) + 0.2, 0.04, 'YXZ'); // screen (+z) to the spawn
@@ -609,13 +639,6 @@ export class ForestScene extends BaseScene {
     bakeColors(radio, (m) => m === this.radioScreen); // one draw + the screen
     this.radioScreen.emissive?.set(0xff8a3c);
     this.radioProp = radio;
-    // Small amber glow over the screen (pulses with it in update).
-    this.radioGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: glowTexture(), color: new THREE.Color(1.0, 0.5, 0.16), transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending,
-    }));
-    this.radioGlow.position.copy(radio.position).add(new THREE.Vector3(0, 0.05, 0));
-    this.radioGlow.scale.setScalar(0.34);
-    car.add(this.radioGlow);
     // Pickup volume hugs the radio (+ a little above it): the prompt only shows while it is in view.
     const pick = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.34), new THREE.MeshBasicMaterial({ visible: false }));
     pick.position.copy(radio.position).add(new THREE.Vector3(0, 0.02, 0));
@@ -627,12 +650,6 @@ export class ForestScene extends BaseScene {
     const hrc = new THREE.Raycaster(car.localToWorld(hlLocal.clone()), new THREE.Vector3(0, 0, 1).applyQuaternion(q));
     const hHit = hrc.intersectObject(model, true)[0];
     const lensPos = hHit ? car.worldToLocal(hHit.point.clone()).add(new THREE.Vector3(0, 0, -0.03)) : new THREE.Vector3(0.62, 0.68, -2.25);
-    this.headGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: glowTexture(), color: new THREE.Color(1.2, 0.85, 0.5), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    }));
-    this.headGlow.position.copy(lensPos).add(new THREE.Vector3(0, 0, -0.05));
-    this.headGlow.scale.setScalar(0.42);
-    car.add(this.headGlow);
     this.headBeam = headlightBeam();
     this.headBeam.position.copy(lensPos);
     this.headBeam.rotation.set(-Math.PI / 2 - 0.12, 0, 0.08); // cone axis (+y) → forward (-z), dipped
@@ -646,6 +663,18 @@ export class ForestScene extends BaseScene {
 
     car.updateMatrixWorld(true);
     const radioWorld = radio.getWorldPosition(new THREE.Vector3());
+    // Glows (one instanced draw, forest/glows.js): a tight amber bloom on the screen, a green
+    // dial LED and a red TX LED on the antenna; the headlight as a hot core in a soft halo.
+    const rb = new THREE.Box3().setFromObject(radio);
+    const face = spawn.clone().sub(radioWorld).setY(0).normalize();
+    const rh = rb.max.y - rb.min.y;
+    const onFace = (k, out = 0.0) => new THREE.Vector3((rb.min.x + rb.max.x) / 2, rb.min.y + rh * k, (rb.min.z + rb.max.z) / 2).addScaledVector(face, 0.035 + out);
+    this.radioGlow = this.glows.add(onFace(0.3, 0.02), new THREE.Color(1.0, 0.5, 0.16), 0.24, { opacity: 0.4 });
+    this.radioDial = this.glows.add(onFace(0.4, 0.01), new THREE.Color(0.35, 1.6, 0.6), 0.045, { opacity: 0.9, fog: 0.2 });
+    this.radioTx = this.glows.add(new THREE.Vector3((rb.min.x + rb.max.x) / 2, rb.max.y - 0.01, (rb.min.z + rb.max.z) / 2), new THREE.Color(2.4, 0.2, 0.1), 0.06, { opacity: 0, fog: 0.2 });
+    const lensW = car.localToWorld(lensPos.clone().add(new THREE.Vector3(0, 0, -0.05)));
+    this.headGlow = this.glows.add(lensW, new THREE.Color(1.0, 0.78, 0.5), 0.75, { opacity: 0.3 });
+    this.headCore = this.glows.add(lensW, new THREE.Color(2.2, 1.8, 1.3), 0.16, { opacity: 0.8, fog: 0.15 });
     const dx = radioWorld.x - spawn.x, dz = radioWorld.z - spawn.z;
     // Crosshair just under the radio: it sits above the [E] prompt, the tower further up.
     const lookPitch = Math.atan2(radioWorld.y - 0.07 - (spawn.y + 1.6), Math.hypot(dx, dz));
@@ -748,8 +777,7 @@ export class ForestScene extends BaseScene {
     this.keepOut.push({ x: TOWER_X, z: TOWER_Z, r: 4.5 }, { x: ECHO_POS.x, z: ECHO_POS.z, r: 2 });
     // 4 red aviation lights: emissive sprites (bloom), no real lights; they ignore fog so they
     // read from the car like distant warning beacons.
-    this.towerLights = towerLightPoints(lights, glowTexture());
-    tower.add(this.towerLights);
+    this.#towerGlows(tower, lights);
     void beacon;
   }
 
@@ -803,8 +831,19 @@ export class ForestScene extends BaseScene {
       new THREE.Vector3(-mid, midY, -mid), new THREE.Vector3(mid, midY, mid),
     ];
     // (fitGLB wraps the scaled model, so `tower` space is metres)
-    this.towerLights = towerLightPoints(lights, glowTexture());
-    tower.add(this.towerLights);
+    this.#towerGlows(tower, lights);
+  }
+
+  /** Aviation lights: a hot red core + a wide fog halo each (in the glow batch). */
+  #towerGlows(tower, lights) {
+    tower.updateMatrixWorld(true);
+    this.towerLights = lights.map((p) => {
+      const w = tower.localToWorld(p.clone());
+      return {
+        halo: this.glows.add(w, new THREE.Color(1.8, 0.1, 0.05), 5.5, { opacity: 0, fog: 0.08 }),
+        core: this.glows.add(w, new THREE.Color(3.4, 0.4, 0.22), 0.9, { opacity: 0, fog: 0.05 }),
+      };
+    });
   }
 
   /**
@@ -846,8 +885,9 @@ export class ForestScene extends BaseScene {
         this.keepOut.push({ x: p.x, z: p.z, r: 1.3 });
       }
       const spec = { height: 1.7 };
-      const lod = new InstancedLOD(trimGround(this.models.stump, -Infinity), list, spec, undefined, 1, 0.3);
-      tint(lod, 0.55);
+      // far LOD at 0.5: at 0.3 the broken top collapsed into a smooth dark lump
+      const lod = new InstancedLOD(trimGround(this.models.stump, -Infinity), list, spec, undefined, 1, 0.5);
+      tint(lod, 0.8);
       for (const pr of lod.pairs) pr.far.castShadow = false; // far stumps: no shadow-pass draw
       this.lods.push(lod);
       this.root.add(lod.group);
@@ -988,23 +1028,10 @@ export class ForestScene extends BaseScene {
     this.markRock.y = heightAt(this.markRock.x, this.markRock.z);
     list.push({ position: this.markRock.clone(), rotY: 0.4, scale: 1.05 });
 
-    const halves = [list.filter((_, i) => i % 2 === 0), list.filter((_, i) => i % 2 === 1)];
-    halves.forEach((part, v) => {
-      const gltf = this.models[`rock_0${v + 1}`];
-      if (!gltf) return;
-      const spec = SIZES[`rock_0${v + 1}`];
-      const sized = part.map((t) => ({ ...t, scale: THREE.MathUtils.clamp(t.scale / 0.6, 0.6, 1.7) }));
-      const lod = new InstancedLOD(gltf, sized, spec, undefined, 1, 0.15);
-      lod.group.traverse((o) => {
-        if (!o.isMesh) return;
-        o.castShadow = false; // small: not worth a shadow-pass draw each
-        o.material.color.setRGB(0.17, 0.18, 0.17); // keep the Tripo albedo but dark, damp, mossy
-        if (o.material.roughness !== undefined) o.material.roughness = Math.max(o.material.roughness, 0.75);
-      });
-      this.lods.push(lod);
-      this.root.add(lod.group);
-      for (const t of sized) this.physics.addBall(t.position.clone().setY(t.position.y + spec.maxDim * 0.2 * t.scale), spec.maxDim * 0.4 * t.scale);
-    });
+    // procedural split stone with moss on top (forest/rocks.js): two instanced draws
+    for (const t of list) t.radius = THREE.MathUtils.clamp(t.scale / 0.6, 0.6, 1.7) * 0.42;
+    this.root.add(buildRocks(this.rockMat, list, this.rng));
+    for (const t of list) this.physics.addBall(t.position.clone().setY(t.position.y + t.radius * 0.25), t.radius * 0.8);
   }
 
   /** Two frequency numbers only the scanner shows (reused by the puzzles later). */
@@ -1134,25 +1161,57 @@ export class ForestScene extends BaseScene {
     this.root.add(fogBanks(this.rng));
 
     const tf = buildTowerFog(this.rng, new THREE.Vector3(TOWER_X, 0, TOWER_Z), TOWER_H);
-    this.towerGlow = tf.glow;
-    this.towerGlow.scale.setScalar(13);
-    this.root.add(tf.fog, tf.glow);
-    // Window on the road-facing wall, left of the door; a soft warm glow that reads from the car.
-    this.windowGlow = this.cabinWindow ? buildWindowGlow(WINDOW.w, WINDOW.h) : buildWindowGlow(1.05, 0.8);
-    this.windowGlow.material.fog = false;
+    this.towerGlow = this.glows.add(tf.glow.position, new THREE.Color(1.0, 0.16, 0.08), 13, { opacity: 0, fog: 0.05 });
+    this.root.add(tf.fog);
+    // Window on the road-facing wall, left of the door: a lit pane (glazing bars, curtains) on the
+    // outside of the glass, so it glows up close too, and a warm halo that reads from the car.
+    const pane = new THREE.Mesh(
+      new THREE.PlaneGeometry(this.cabinWindow ? WINDOW.w * 0.86 : 1.05, this.cabinWindow ? WINDOW.h * 0.86 : 0.8),
+      new THREE.MeshBasicMaterial({ map: litWindowTexture(), color: new THREE.Color(1.5, 1.5, 1.5), fog: false }),
+    );
+    this.windowGlow = pane;
     const front = this.cabinBox ? this.cabinBox.max.z - 0.32 : DOOR_Z + 0.05;
-    if (this.cabinWindow) this.windowGlow.position.copy(this.cabinWindow);
-    else this.windowGlow.position.set(CABIN_X - 0.3, heightAt(CABIN_X, CABIN_Z) + 3.45, front - 0.04);
-    this.root.add(this.windowGlow);
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: glowTexture(), color: new THREE.Color(1.0, 0.5, 0.18), transparent: true, opacity: 0.55,
-      depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-    }));
-    halo.position.copy(this.windowGlow.position).add(new THREE.Vector3(0, 0, 0.15));
-    halo.scale.setScalar(2.6);
-    this.root.add(halo);
-    this.windowLightPos = this.windowGlow.position.clone().add(new THREE.Vector3(0, 0, 0.9));
+    if (this.cabinWindow) pane.position.set(this.cabinWindow.x, this.cabinWindow.y, this.#wallZ(this.cabinWindow) + 0.012);
+    else pane.position.set(CABIN_X - 0.3, heightAt(CABIN_X, CABIN_Z) + 3.45, front - 0.04);
+    this.root.add(pane);
+    this.windowHalo = this.glows.add(pane.position.clone().add(new THREE.Vector3(0, 0, 0.2)), new THREE.Color(1.0, 0.5, 0.18), 2.4, { opacity: 0.32, fog: 0.25 });
+    this.windowLightPos = pane.position.clone().add(new THREE.Vector3(0, 0, 0.9));
     if (this.cabinBox) this.#buildRelay();
+    this.#buildShafts();
+  }
+
+  /**
+   * Moonlight shafts (one draw): along the shadow light, through gaps over the road edges, a few
+   * deep in the trees (so off-road is never a flat black) and three wide ones in the clearing.
+   */
+  #buildShafts() {
+    const rng = mulberry32(911);
+    const dir = new THREE.Vector3(...this.env.moonDir).normalize();
+    const spots = [];
+    const add = (x, z, len, width) => spots.push({ x, z, y: heightAt(x, z) - 0.2, len, width });
+    for (let z = PATH_START - 6; z > CLEARING.zTop + 2; z -= 5 + rng() * 4) {
+      const side = rng() > 0.5 ? 1 : -1;
+      add(pathX(z) + side * (ROAD_HALF + 0.5 + rng() * 3.5), z, 10 + rng() * 6, 0.8 + rng() * 1.2);
+      add(pathX(z) - side * (CORRIDOR + 1 + rng() * 10), z - rng() * 3, 11 + rng() * 6, 1.4 + rng() * 1.8);
+      if (rng() < 0.5) add(pathX(z) + side * (CORRIDOR + 3 + rng() * 10), z - rng() * 3, 12 + rng() * 6, 1.6 + rng() * 1.8);
+    }
+    add(TOWER_X + 4, TOWER_Z + 6, 18, 3.2);
+    add(CABIN_X - 5, CABIN_Z + 7, 16, 2.6);
+    add(pathX(-52) + 2, -52, 15, 2.2);
+    this.shafts = buildMoonShafts(rng, dir, spots);
+    this.haze = buildHazeWall(pathX);
+    this.root.add(this.shafts, this.haze);
+  }
+
+  /** z of the cabin's outer wall planks just beside a window (the glass itself is see-through). */
+  #wallZ(win) {
+    if (!this.cabinModel) return win.z;
+    let z = -Infinity;
+    for (const [dx, dy] of [[-WINDOW.w / 2 - 0.14, 0], [0, WINDOW.h / 2 + 0.16], [0, -WINDOW.h / 2 - 0.16]]) {
+      const hit = new THREE.Raycaster(new THREE.Vector3(win.x + dx, win.y + dy, this.cabinBox.max.z + 2), new THREE.Vector3(0, 0, -1)).intersectObject(this.cabinModel, true)[0];
+      if (hit) z = Math.max(z, hit.point.z);
+    }
+    return Number.isFinite(z) ? z : win.z;
   }
 
   /** The cabin reads as Relay Station 7: mast + dish, generator, cables, lamp, fence, signs. */
@@ -1173,7 +1232,14 @@ export class ForestScene extends BaseScene {
     this.farCull.push(rs.group);
     rs.colliders.forEach((c) => this.physics.addBox(c.position, c.size));
     this.windowLightPos = rs.lampPos; // after the pickup the pooled light hangs under the door lamp
-    this.relayTip = rs.tip;
+    // tip + lamp halo into the glow batch (no separate sprite draws)
+    rs.group.updateMatrixWorld(true);
+    const tipW = rs.tip.getWorldPosition(new THREE.Vector3());
+    const lampW = rs.halo.getWorldPosition(new THREE.Vector3());
+    rs.tip.removeFromParent();
+    rs.halo.removeFromParent();
+    this.relayTip = this.glows.add(tipW, new THREE.Color(2.0, 0.15, 0.08), 0.55, { opacity: 0.8, fog: 0.08 });
+    this.glows.add(lampW, new THREE.Color(1.0, 0.6, 0.25), 1.0, { opacity: 0.55, fog: 0.3 });
     events.emit('audio:anchors', { generator: rs.genPos, lamp: rs.lampPos, tower: new THREE.Vector3(TOWER_X, heightAt(TOWER_X, TOWER_Z) + 24, TOWER_Z) });
   }
 
@@ -1228,6 +1294,8 @@ export class ForestScene extends BaseScene {
       o.material = o.material.clone();
       // soft highlight when in reach: the albedo itself glows a little (cool tint), see update()
       Object.assign(o.material, { emissiveMap: o.material.map, emissiveIntensity: 0 });
+      o.material.color.multiplyScalar(0.62); // olive drab, not lemon under the torch
+      o.material.roughness = Math.max(o.material.roughness ?? 1, 0.85);
       o.material.emissive.setRGB(0.55, 0.75, 1.0);
       addRim(o.material);
       o.castShadow = o.receiveShadow = true;
@@ -1263,13 +1331,8 @@ export class ForestScene extends BaseScene {
 
   /** Faint blue glow above the emitter + the pickup volume. */
   #casePickup(group, glowY, glowSize) {
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: glowTexture(), color: new THREE.Color(0.15, 0.35, 0.7), depthWrite: false, transparent: true, blending: THREE.AdditiveBlending,
-    }));
-    glow.position.set(0, glowY, 0);
-    glow.scale.setScalar(glowSize);
-    group.add(glow);
-    this.caseGlow = glow;
+    group.updateMatrixWorld(true);
+    this.caseGlow = this.glows.add(group.localToWorld(new THREE.Vector3(0, glowY - 0.06, 0)), new THREE.Color(0.25, 0.55, 1.1), glowSize * 0.75, { opacity: 0.35 });
     const pick = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.7, 0.7), new THREE.MeshBasicMaterial({ visible: false }));
     pick.position.y = 0.3;
     group.add(pick);
@@ -1277,6 +1340,7 @@ export class ForestScene extends BaseScene {
       prompt: 'Take the signal emitter', distance: 2.9, once: true,
       onInteract: () => {
         this.caseGlow.visible = false;
+        this.caseGlow.write();
         this.#takeEmitter();
       },
     });
@@ -1310,20 +1374,14 @@ export class ForestScene extends BaseScene {
   /** Two blue recharge cells: one past the case, one on the way to the cabin. */
   #buildCells() {
     const spots = CELL_SPOTS.map((v) => v.clone());
-    const glowTex = glowTexture();
     this.cells = spots.map((p, i) => {
       const mesh = buildRechargeCell();
       const base = heightAt(p.x, p.z);
       mesh.position.copy(p).setY(base + 0.35);
-      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: glowTex, color: new THREE.Color(0.3, 0.7, 1.6), depthWrite: false, transparent: true, blending: THREE.AdditiveBlending,
-      }));
-      glow.position.y = 0.15;
-      glow.scale.setScalar(0.8);
-      mesh.add(glow);
+      const glow = this.glows.add(mesh.position, new THREE.Color(0.3, 0.7, 1.6), 0.55, { opacity: 0.55 });
       this.root.add(mesh);
       this.farCull.push(mesh);
-      return { mesh, base, taken: false, phase: i * 2 };
+      return { mesh, base, glow, taken: false, phase: i * 2 };
     });
   }
 }
@@ -1356,48 +1414,20 @@ function headlightBeam() {
   return mesh;
 }
 
-/** The 4 red aviation lights as one Points draw; per-light brightness in the aOn attribute. */
-function towerLightPoints(positions, map) {
-  const geo = new THREE.BufferGeometry().setFromPoints(positions);
-  geo.setAttribute('aOn', new THREE.Float32BufferAttribute(new Float32Array(positions.length), 1));
-  const mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uMap: { value: map } },
-    vertexShader: /* glsl */ `
-      attribute float aOn; varying float vOn;
-      void main() {
-        vOn = aOn;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp((0.9 + aOn * 2.0) * projectionMatrix[1][1] * 420.0 / -mv.z, 3.0, 72.0);
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D uMap; varying float vOn;
-      void main() {
-        float a = texture2D(uMap, gl_PointCoord).r;
-        gl_FragColor = vec4(vec3(0.5 + vOn * 5.0, 0.02 + vOn * 0.25, 0.02 + vOn * 0.15) * a, a);
-      }`,
-  });
-  const pts = new THREE.Points(geo, mat);
-  pts.frustumCulled = false;
-  pts.name = 'tower-lights';
-  return pts;
-}
-
 /** Big soft fog puffs deep in the tree walls and down the road: the blue-grey midground. */
 function fogBanks(rng) {
-  const n = 46;
+  const n = 78;
   const pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
     const z = 18 - rng() * 100;
     const side = rng() > 0.5 ? 1 : -1;
-    const x = pathX(z) + side * (5 + rng() * 22);
+    const x = pathX(z) + side * (5 + rng() * 30);
     pos.set([x, heightAt(x, z) + 1 + rng() * 2.5, z], i * 3);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const pts = new THREE.Points(geo, new THREE.PointsMaterial({
-    map: puffTexture(), size: 11, sizeAttenuation: true, color: 0x3a4a64, transparent: true, opacity: 0.2, depthWrite: false,
+    map: puffTexture(), size: 12, sizeAttenuation: true, color: 0x485c80, transparent: true, opacity: 0.22, depthWrite: false,
   }));
   pts.name = 'fog-banks';
   pts.renderOrder = 2;
