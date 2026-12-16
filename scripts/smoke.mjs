@@ -1,0 +1,87 @@
+// npm run test:smoke  (builds first, see package.json)
+// Serves dist/ with `vite preview`, opens it in Chromium, holds W for a moment so the
+// controller runs, waits 10 s, fails on any console error / page error / failed request,
+// and saves reports/smoke.png.
+// SMOKE_URL=http://localhost:5173/ node scripts/smoke.mjs  -> test a running dev server instead.
+import { preview } from 'vite';
+import { chromium } from 'playwright';
+import { mkdirSync, existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const root = resolve(import.meta.dirname, '..');
+const external = process.env.SMOKE_URL;
+if (!external && !existsSync(resolve(root, 'dist/index.html'))) {
+  console.error('[smoke] dist/ missing, run npm run build first');
+  process.exit(1);
+}
+mkdirSync(resolve(root, 'reports'), { recursive: true });
+
+const server = external ? null : await preview({ root, preview: { port: 4179, strictPort: false, open: false }, logLevel: 'warn' });
+const url = (external ?? server.resolvedUrls.local[0]) + '?smoke';
+
+const browser = await chromium.launch({
+  // Software WebGL in headless mode (SwiftShader); real GPUs are much faster.
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+});
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+
+const errors = [];
+page.on('console', (msg) => {
+  if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+  else if (process.env.SMOKE_VERBOSE) console.log(`[page:${msg.type()}] ${msg.text()}`);
+});
+page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+page.on('requestfailed', (req) => errors.push(`requestfailed: ${req.url()} ${req.failure()?.errorText}`));
+page.on('response', (res) => {
+  if (res.status() >= 400) errors.push(`HTTP ${res.status()}: ${res.url()}`);
+});
+
+let exitCode = 0;
+try {
+  console.log(`[smoke] opening ${url}`);
+  await page.goto(url, { waitUntil: 'load' });
+  await page.waitForTimeout(4000);
+  // Walk forward and toggle the flashlight twice to exercise input + controller.
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(1800);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.press('KeyF'); // off
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('KeyF'); // on again
+  await page.waitForTimeout(2700);
+
+  const state = await page.evaluate(() => {
+    const g = window.__game;
+    if (!g) return null;
+    return {
+      state: g.state,
+      scene: g.scenes?.currentKey,
+      z: g.player?.position.z,
+      quality: g.renderer?.quality.level,
+      fps: g.renderer?.quality.fps,
+      draws: g.renderer?.renderer.info.render.calls,
+      debugVisible: !!document.querySelector('#debug:not(.hidden)'),
+    };
+  });
+  console.log('[smoke] game state', state);
+  if (!state || state.scene !== 'forest' || state.state !== 'playing') errors.push('game did not reach playing state in forest');
+  else if (!(state.z < 5.5)) errors.push(`player did not move forward (z=${state.z})`);
+  if (state?.debugVisible) errors.push('debug overlay visible without F3');
+
+  await page.screenshot({ path: resolve(root, 'reports/smoke.png') });
+  console.log('[smoke] saved reports/smoke.png');
+} catch (err) {
+  errors.push(`smoke script: ${err.message}`);
+} finally {
+  await browser.close();
+  if (server) await new Promise((r) => server.httpServer.close(r));
+}
+
+if (errors.length) {
+  console.error(`[smoke] FAILED with ${errors.length} error(s):`);
+  for (const e of errors) console.error('  - ' + e);
+  exitCode = 1;
+} else {
+  console.log('[smoke] PASSED (no console errors)');
+}
+process.exit(exitCode);

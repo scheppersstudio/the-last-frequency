@@ -1,0 +1,77 @@
+/**
+ * Keyboard + mouse state with pointer lock.
+ * Keys are tracked by KeyboardEvent.code (layout independent: 'KeyW', 'ShiftLeft', ...).
+ */
+const MAX_MOUSE_DELTA = 250; // Chrome occasionally reports huge spikes under pointer lock
+
+export class Input {
+  constructor(element) {
+    this.element = element;
+    this.down = new Set();
+    this.pressed = new Set(); // went down this frame
+    this.mouseDX = 0;
+    this.mouseDY = 0;
+    this.locked = false;
+    this.lockListeners = new Set();
+
+    window.addEventListener('keydown', (e) => {
+      // Keep browser shortcuts from stealing game keys (F3 = find, Space = scroll).
+      if (['F3', 'Space', 'Tab'].includes(e.code)) e.preventDefault();
+      if (!e.repeat) this.pressed.add(e.code);
+      this.down.add(e.code);
+    });
+    window.addEventListener('keyup', (e) => this.down.delete(e.code));
+    window.addEventListener('blur', () => this.down.clear());
+
+    document.addEventListener('mousemove', (e) => {
+      if (!this.locked) return;
+      const clamp = (v) => Math.max(-MAX_MOUSE_DELTA, Math.min(MAX_MOUSE_DELTA, v));
+      this.mouseDX += clamp(e.movementX);
+      this.mouseDY += clamp(e.movementY);
+    });
+    document.addEventListener('mousedown', (e) => {
+      if (this.locked) this.pressed.add('Mouse' + e.button);
+    });
+
+    document.addEventListener('pointerlockchange', () => {
+      this.locked = document.pointerLockElement === this.element;
+      for (const fn of this.lockListeners) fn(this.locked);
+    });
+    document.addEventListener('pointerlockerror', () => {
+      for (const fn of this.lockListeners) fn(false);
+    });
+  }
+
+  requestLock() {
+    try {
+      const p = this.element.requestPointerLock({ unadjustedMovement: true });
+      // Some platforms reject unadjustedMovement; retry without it.
+      if (p && p.catch) p.catch(() => this.element.requestPointerLock()?.catch?.(() => {}));
+    } catch {
+      /* pointer lock unavailable (e.g. headless) */
+    }
+  }
+
+  exitLock() {
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  onLockChange(fn) {
+    this.lockListeners.add(fn);
+  }
+
+  isDown(code) {
+    return this.down.has(code);
+  }
+
+  wasPressed(code) {
+    return this.pressed.has(code);
+  }
+
+  /** Call once at the end of every frame. */
+  endFrame() {
+    this.pressed.clear();
+    this.mouseDX = 0;
+    this.mouseDY = 0;
+  }
+}
