@@ -624,6 +624,7 @@ export class ForestScene extends BaseScene {
 
     const radio = this.game.viewModel.items.radio.clone(true);
     radio.visible = true;
+    radio.children.filter((o) => o.name === 'vm-halo').forEach((o) => o.removeFromParent()); // the hood has its own glows
     radio.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = true;

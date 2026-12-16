@@ -483,3 +483,16 @@
 - **Problems:** the glow quads first drew as hard discs because the glow texture keeps its falloff in alpha. The first rust pass covered the car like camouflage, and the wet tops caught the amber radio light like fire. Both were toned down.
 - **Open:** a hard-edged dark frame shows when you stand at the corridor edge and stare into the tree wall. It was already in the before build. Hiding the trees group removes it, but no single tree mesh does, so it was left for later.
 - **Tests:** build, test:smoke and test:opening pass.
+
+## 2026-12-17 · 14S-B Held items polish
+- **Goal:** the emitter and radio view-models should be lit correctly, never clip, sway subtly, bob with walking and have small emissive details.
+- **Built (ViewModel.js):**
+  - Wall retract: two short Rapier rays (centre and towards the gun tip), every 50 ms. When a wall is closer than 0.85 m the hands pull back and tilt away, so nothing clips. The tall invisible boundary boxes (half-height over 4.5 m) are ignored, so the hands do not retract at invisible walls.
+  - Velocity lag in camera space: the hands trail strafing and walking a little. There is also an idle breathing drift and a bob-synced roll.
+  - Per-item fill: the radio gets 0.95 (it read as a black slab), the emitter 0.7.
+  - Radio: a small amber screen halo and a red TX LED that blinks every 1.3 s. The screen is turned a little more towards the eye.
+  - Emitter: the coils breathe slowly (±12 %) and flare with the recoil kick.
+  - Hood radio: drops the held radio's halo sprites, since it has its own glows.
+- **Tool:** `npm run held -- <prefix>`. It shows forest idle, scanning, mid-walk and torch off, plus the facility spawn and a walk into a wall (logs the retract value). Shots: `reports/14S-held-before-*` and `14S-held-after-*`.
+- **Problems:** the test teleport dropped through the facility floor, so the test now uses the spawn. `player.physics` is briefly stale during scene loads, so the probe is guarded.
+- **Tests:** build, test:smoke and test:opening pass.

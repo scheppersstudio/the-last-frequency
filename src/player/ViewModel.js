@@ -17,14 +17,16 @@ import { mergeGLB } from '../world/forest/props.js';
 const ITEMS = {
   radio: {
     files: ['assets/models/radio_prc152.glb', 'assets/models/radio.glb', 'assets/models/handheld_radio.glb'], spec: SIZES.radio,
-    fix: { radio_prc152: { spec: { maxDim: 0.25 }, rot: [0, 0, 0], glow: [0xff8a3c, 1.3], screen: true, hand: [-0.012, 0.075, 0] } },
+    // halos: [fx, fy, fz, size, alpha, colour?] as bbox fractions (fz 1 = the screen side); fill: own fill strength
+    fix: { radio_prc152: { spec: { maxDim: 0.25 }, rot: [0, 0, 0], glow: [0xff8a3c, 1.3], screen: true, hand: [-0.012, 0.075, 0], fill: 0.95,
+      halos: [[0.5, 0.34, 1.0, 0.034, 0.22], [0.36, 0.58, 0.92, 0.014, 0.9, 0xff2a18]], led: 1 } },
   },
   emitter: {
     files: ['assets/models/gun_emitter.glb', 'assets/models/emitter.glb', 'assets/models/emitter_device.glb'], spec: SIZES.emitter,
     // its emissive map only has a few dots: the near-black inset panels/coils glow too (panels)
     fix: { gun_emitter: { spec: { maxDim: 0.3 }, rot: [0, Math.PI, 0], glow: [0x4fb6ff, 1.8], panels: 26, pose: [-0.07, 0.1, 0], hand: [-0.015, 0.02, -0.03],
       // soft halos (bbox fractions x, y, z; z 0 = muzzle): barrel tip and the coil cylinder
-      halos: [[0.5, 0.8, 0.02, 0.045, 0.5], [0.5, 0.66, 0.56, 0.075, 0.32]] } },
+      halos: [[0.5, 0.8, 0.02, 0.045, 0.5], [0.5, 0.66, 0.56, 0.075, 0.32]], fill: 0.7 } },
   },
 };
 /** Dim cool fill from the upper left + a soft rim, view-model only (shader patch, no scene light). */
@@ -33,6 +35,7 @@ const FILL = { color: [0.42, 0.48, 0.62], strength: 0.55, rim: 0.22 };
 export class ViewModel {
   constructor(camera, loader) {
     this.loader = loader;
+    this.camera = camera;
     this.anchor = new THREE.Group();
     this.anchor.name = 'viewmodel-anchor';
     this.restPos = new THREE.Vector3(0.24, -0.23, -0.46);
@@ -59,6 +62,11 @@ export class ViewModel {
     this.pending = null;
     this.sway = new THREE.Vector2();
     this.kick = 0;
+    this.lag = new THREE.Vector3(); // velocity lag (camera space), so strafing/walking has weight
+    this.retract = 0; // 0..1: pulled back + lowered when a wall is right in front (no clipping)
+    this.probeT = 0;
+    this.t = 0;
+    this.lastCam = null;
     this.equip('radio', true);
   }
 
@@ -149,15 +157,26 @@ export class ViewModel {
     this.sway.x += (sx - this.sway.x) * Math.min(1, dt * 10);
     this.sway.y += (sy - this.sway.y) * Math.min(1, dt * 10);
     this.kick += (0 - this.kick) * Math.min(1, dt * 9);
+    this.t += dt;
+    this.#updateLag(dt);
+    this.#updateRetract(dt, player);
 
     const b = player.bobOffset;
     const hand = this.hand ?? _zero;
+    const L = this.lag, r = this.retract;
+    const breathe = Math.sin(this.t * 1.35) * 0.0035;
     this.anchor.position.set(
-      this.restPos.x + hand.x + this.sway.x - b.x * 0.35,
-      this.restPos.y + hand.y + this.sway.y + b.y * 0.45 - (1 - this.raise) * 0.35 + player.landDip * 0.05,
-      this.restPos.z + hand.z + this.kick * 0.06,
+      this.restPos.x + hand.x + this.sway.x - b.x * 0.35 - L.x * 0.6 - r * 0.02,
+      this.restPos.y + hand.y + this.sway.y + b.y * 0.45 - (1 - this.raise) * 0.35 + player.landDip * 0.05 - L.y * 0.5 + breathe - r * 0.035,
+      this.restPos.z + hand.z + this.kick * 0.06 + L.z * 0.5 + r * 0.08,
     );
-    this.anchor.rotation.set(this.kick * 0.25 + this.sway.y * 2, this.sway.x * 2, -b.x * 1.2);
+    this.anchor.rotation.set(
+      this.kick * 0.25 + this.sway.y * 2 + breathe * 1.5 + r * 0.22,
+      this.sway.x * 2 + L.x * 1.2 + r * 0.22,
+      -b.x * 1.2 - L.x * 1.5 + b.y * 0.6,
+    );
+    this.#updateGlow(this.items.emitter, this.kick);
+    this.#updateGlow(this.items.radio, 0);
 
     // radio: rises from the bottom-left (ease-out, a little tilt) while wanted, then drops away
     const want = !this.hidden && this.radioWants.size > 0 ? 1 : 0;
@@ -166,11 +185,63 @@ export class ViewModel {
     this.left.visible = this.radioRaise > 0.02;
     const rh = this.items.radio.userData.hand ?? _zero;
     this.left.position.set(
-      this.leftRest.x - rh.x - down * 0.05 + this.sway.x * 0.8 + b.x * 0.3,
-      this.leftRest.y + rh.y - down * down * 0.34 + this.sway.y * 0.8 + b.y * 0.4 + player.landDip * 0.05,
-      this.leftRest.z,
+      this.leftRest.x - rh.x - down * 0.05 + this.sway.x * 0.8 + b.x * 0.3 - L.x * 0.5 + r * 0.02,
+      this.leftRest.y + rh.y - down * down * 0.34 + this.sway.y * 0.8 + b.y * 0.4 + player.landDip * 0.05 - L.y * 0.4 - breathe * 0.8 - r * 0.05,
+      this.leftRest.z + L.z * 0.4 + r * 0.12,
     );
-    this.left.rotation.set(down * 0.55 + this.sway.y * 1.6, 0.38 + this.sway.x * 1.6, down * 0.35 + b.x * 1.0);
+    // screen turned a little more to the eye than before, so the amber display reads
+    this.left.rotation.set(down * 0.55 + this.sway.y * 1.6 + 0.08, 0.3 + this.sway.x * 1.6 - L.x, down * 0.35 + b.x * 1.0 - L.x * 1.2);
+  }
+
+  /** Inertia: the hands trail the body's motion a little (camera-space velocity, smoothed). */
+  #updateLag(dt) {
+    const cam = this.camera;
+    cam.getWorldPosition(_p);
+    if (!this.lastCam || dt <= 0) {
+      this.lastCam = _p.clone();
+      return;
+    }
+    _v.subVectors(_p, this.lastCam).divideScalar(dt);
+    this.lastCam.copy(_p);
+    if (_v.lengthSq() > 400) _v.set(0, 0, 0); // teleports, scene loads
+    cam.getWorldQuaternion(_q).invert();
+    _v.applyQuaternion(_q).multiplyScalar(0.0045).clampLength(0, 0.03);
+    this.lag.lerp(_v, Math.min(1, dt * 6));
+  }
+
+  /** Pull the held items back and up when a wall is closer than their tips (two short physics rays). */
+  #updateRetract(dt, player) {
+    this.probeT -= dt;
+    if (this.probeT <= 0 && player.physics?.world && player.collider) {
+      this.probeT = 0.05;
+      this.camera.getWorldPosition(_p);
+      let d = 1;
+      for (const [x, y] of [[0, 0], [0.35, -0.3]]) {
+        _v.set(x, y, -1).normalize().transformDirection(this.camera.matrixWorld);
+        let hit = null;
+        try {
+          hit = player.physics.castRay(_p, _v, 1, player.collider, ignoreBounds);
+        } catch {
+          hit = null; // world swapped mid-frame (scene load)
+        }
+        if (hit) d = Math.min(d, hit.distance ?? hit.timeOfImpact ?? 1);
+      }
+      this.retractTarget = THREE.MathUtils.clamp((0.85 - d) / 0.5, 0, 1);
+    }
+    const tgt = this.retractTarget ?? 0;
+    this.retract += (tgt - this.retract) * Math.min(1, dt * (tgt > this.retract ? 14 : 6));
+  }
+
+  /** Coils / screen breathe a little; a shot flares them; the radio's red TX LED blinks. */
+  #updateGlow(item, kick) {
+    const u = item?.userData;
+    if (!u?.glowMats) return;
+    const k = 0.88 + 0.12 * Math.sin(this.t * 2.3) + kick * 1.4;
+    for (const m of u.glowMats) m.emissiveIntensity = u.glowBase * k;
+    u.halos.forEach((h, i) => {
+      if (i === u.led) h.material.opacity = this.t % 1.3 < 0.09 ? h.userData.base : h.userData.base * 0.12;
+      else h.material.opacity = h.userData.base * Math.min(1.6, k);
+    });
   }
 }
 
@@ -197,7 +268,7 @@ function prepareItem(gltf, fix, spec) {
         m.emissiveIntensity = fix.glow[1];
       }
       if (fix.screen) m.userData.screen = true; // ForestScene flickers this one on the car hood
-      addFill(m);
+      addFill(m, fix.fill ?? FILL.strength);
       mats.set(o.material, m);
     }
     o.material = mats.get(o.material);
@@ -205,10 +276,11 @@ function prepareItem(gltf, fix, spec) {
   if (fix.halos) {
     const box = new THREE.Box3().setFromObject(inner);
     const c = new THREE.Color(fix.glow[0]);
-    for (const [fx, fy, fz, size, a] of fix.halos) {
+    for (const [fx, fy, fz, size, a, col] of fix.halos) {
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: flareTexture(), color: c, opacity: a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+        map: flareTexture(), color: col !== undefined ? new THREE.Color(col).multiplyScalar(1.6) : c, opacity: a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
       }));
+      halo.userData.base = a;
       halo.position.set(
         THREE.MathUtils.lerp(box.min.x, box.max.x, fx), THREE.MathUtils.lerp(box.min.y, box.max.y, fy), THREE.MathUtils.lerp(box.min.z, box.max.z, fz),
       );
@@ -219,6 +291,10 @@ function prepareItem(gltf, fix, spec) {
   }
   outer.rotation.set(...(fix.pose ?? [0.04, -0.12, 0.02]));
   outer.userData.hand = new THREE.Vector3(...(fix.hand ?? [0, 0, 0]));
+  outer.userData.glowMats = [...mats.values()].filter((m) => m.emissive && m.emissiveIntensity > 0);
+  outer.userData.glowBase = fix.glow?.[1] ?? 1;
+  outer.userData.halos = outer.children.filter((o) => o.name === 'vm-halo');
+  outer.userData.led = fix.led; // index of the blinking LED halo
   return outer;
 }
 
@@ -276,7 +352,7 @@ function flareTexture() {
 }
 
 /** View-space fake fill light + rim, so the held items read in the dark without a scene light. */
-function addFill(mat) {
+function addFill(mat, strength = FILL.strength) {
   mat.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       {
@@ -284,14 +360,26 @@ function addFill(mat) {
         float f = max(dot(normal, fd), 0.0) * 0.75 + 0.25;
         float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
         vec3 fc = vec3(${FILL.color.join(', ')});
-        reflectedLight.indirectDiffuse += material.diffuseColor * fc * (${FILL.strength.toFixed(2)} * f);
+        reflectedLight.indirectDiffuse += material.diffuseColor * fc * (${strength.toFixed(2)} * f);
         reflectedLight.indirectSpecular += fc * rim * ${FILL.rim.toFixed(2)} * (1.0 - material.roughness * 0.6);
       }`);
   };
-  mat.customProgramCacheKey = () => 'tlf-vm-fill';
+  mat.customProgramCacheKey = () => `tlf-vm-fill-${strength}`;
 }
 
 const _zero = new THREE.Vector3();
+/** Ray filter: skip the tall invisible boundary boxes (≥9 m), the hands should not retract at them. */
+const ignoreBounds = (c) => {
+  try {
+    const h = c.shape?.halfExtents;
+    return !(h && h.y > 4.5);
+  } catch {
+    return true;
+  }
+};
+const _p = new THREE.Vector3();
+const _v = new THREE.Vector3();
+const _q = new THREE.Quaternion();
 
 function fitToSize(model, spec) {
   const box = new THREE.Box3().setFromObject(model);
