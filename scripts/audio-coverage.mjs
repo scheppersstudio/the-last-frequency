@@ -79,6 +79,28 @@ if (run) try {
   await page.goto(server.resolvedUrls.local[0] + '?smoke');
   await until(() => window.__game?.state === 'playing' && window.__audioLog, 'playing', 60_000);
   await page.mouse.click(640, 360);
+  // 14S: silence-gap + voice-duck sampler (every 250 ms while playing): longest stretch per scene
+  // with neither music nor ambience audible, and the music/ambience gain ratio under voice lines.
+  await page.evaluate(() => {
+    const g = window.__game, a = g.audio;
+    const out = window.__mix = { gaps: {}, duckMusic: [], duckAmb: [], line: null, lineAt: 0 };
+    let since = null;
+    setInterval(() => {
+      if (g.state !== 'playing' || g.transitioning) { since = null; return; }
+      const key = g.scenes.currentKey;
+      const m = a.music?.howl, amb = a.ambience;
+      const audible = (m && m.playing() && m.volume() > 0.01) || (amb && amb.playing() && amb.volume() > 0.01);
+      const now = performance.now();
+      since = audible ? null : since ?? now;
+      if (since !== null) out.gaps[key] = Math.max(out.gaps[key] ?? 0, (now - since) / 1000);
+      out.gaps[key] ??= 0;
+      if (g.dialogue?.current !== out.line) { out.line = g.dialogue?.current; out.lineAt = now; }
+      if (g.dialogue?.current && now - out.lineAt > 700) { // after the duck fade
+        if (m && a.music.base) out.duckMusic.push(m.volume() / (a.music.base * a.mixMusic));
+        if (amb && a.ambienceVolume) out.duckAmb.push(amb.volume() / (a.ambienceVolume * (a.scanDuck ?? 1)));
+      }
+    }, 250);
+  });
 
   step('opening: radio crackle, fragment, walk, jump, flashlight');
   await wait(4500);
@@ -207,6 +229,12 @@ if (run) try {
   const sum = await page.evaluate(() => window.__audioLog.summary());
   sum.errors = errors;
   sum.gate = gate;
+  const mix = await page.evaluate(() => { const { line, ...m } = window.__mix; return m; });
+  const med = (v) => (v.length ? v.slice().sort((x, y) => x - y)[v.length >> 1] : null);
+  mix.limiter = await page.evaluate(() => !!window.__game.audio.limiter);
+  sum.mix = { limiter: mix.limiter, gaps: mix.gaps, duckMusic: med(mix.duckMusic), duckAmb: med(mix.duckAmb), voiceSamples: mix.duckMusic.length };
+  step(`silence gaps (s, longest per scene): ${JSON.stringify(Object.fromEntries(Object.entries(mix.gaps).map(([k, v]) => [k, +v.toFixed(1)])))}`);
+  step(`under voice: music ×${sum.mix.duckMusic?.toFixed(2)}, ambience ×${sum.mix.duckAmb?.toFixed(2)} (${sum.mix.voiceSamples} samples); limiter ${mix.limiter ? 'on' : 'MISSING'}`);
   writeFileSync(resolve(root, `reports/A2-coverage-${label}.json`), JSON.stringify(sum, null, 1));
   step(`played ${Object.keys(sum.played).length} distinct, failed ${Object.keys(sum.failed).length}, events ${Object.keys(sum.events).length}`);
 } finally {
@@ -236,7 +264,7 @@ const analyse = (sum, isBefore) => {
   const voNever = vo.filter((v) => !playedIds.has(v));
   const silent = Object.entries(sum.events).filter(([k, v]) => v.sounds === 0 && !(v.near > 0) && !QUIET.test(k)).map(([k, v]) => `${k} ×${v.count}`);
   const silentSync = Object.entries(sum.events).filter(([k, v]) => v.sounds === 0 && !QUIET.test(k)).map(([k, v]) => `${k} ×${v.count}`);
-  return { silentSync, played: Object.entries(sum.played).sort((a, b) => b[1] - a[1]), failed: sum.failed, never, neverPlanned, voNever, silent };
+  return { silentSync, played: Object.entries(sum.played).sort((a, b) => b[1] - a[1]), failed: sum.failed, never, neverPlanned, voNever, silent, mix: sum.mix };
 };
 const load = (l) => {
   const f = resolve(root, `reports/A2-coverage-${l}.json`);
@@ -286,6 +314,14 @@ const md = [
 ];
 if (before && after) {
   md.push('', '## Before (for comparison)', `never played: ${before.never.join(', ') || 'none'}`, '', `silent events: ${before.silentSync.join(', ') || 'none'}`);
+}
+if (cur?.mix) {
+  const m = cur.mix;
+  md.push('', '## Mix (14S)',
+    `- Longest stretch with neither music nor ambience audible, per scene (s): ${Object.entries(m.gaps).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')}`,
+    `- Under voice lines (median gain ratio, ${m.voiceSamples} samples): music ×${m.duckMusic?.toFixed(2)}, ambience ×${m.duckAmb?.toFixed(2)}`,
+    `- Master limiter (DynamicsCompressor −3 dB, 20:1) in the chain: ${m.limiter ? 'yes' : 'NO'}`,
+    '- Loudness survey: `node scripts/audio/loudness.mjs` → reports/14S-loudness.json; voice lines leveled by `scripts/audio/level.mjs` (−21 LUFS ±1, ≤ −1.5 dBTP).');
 }
 writeFileSync(resolve(root, 'reports/A2-audio-coverage.md'), md.join('\n') + '\n');
 if (errors.length) {

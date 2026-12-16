@@ -496,3 +496,17 @@
 - **Tool:** `npm run held -- <prefix>`. It shows forest idle, scanning, mid-walk and torch off, plus the facility spawn and a walk into a wall (logs the retract value). Shots: `reports/14S-held-before-*` and `14S-held-after-*`.
 - **Problems:** the test teleport dropped through the facility floor, so the test now uses the spawn. `player.physics` is briefly stale during scene loads, so the probe is guarded.
 - **Tests:** build, test:smoke and test:opening pass.
+
+## 2026-12-17 · 14S-C Audio mix
+- **Goal:** every sound and voice event should play. Voice must sit clearly above music and ambience, loudness should be consistent, nothing should clip, and no area should go silent.
+- **Built:**
+  - AudioManager ducking: under a voice line the ambience bed drops −6 dB (×0.5) and the music −8.4 dB (×0.38, was ×0.5). It fades down in 300 ms and back up in 1.2 s. The scanner duck and the voice duck now multiply through a `duck` accessor, so AudioSystem's scanner code keeps working without edits.
+  - Master limiter: a DynamicsCompressor (−3 dB, 20:1, 2 ms) inserted after the shared low-pass once the context exists.
+  - Tunnel: AudioManager switches to the unused `tunnel_ambience` bed on `scene:loaded` (TunnelScene still names facility_hum). AmbientLife has a new tunnel set: drips, timber creaks, a far rockfall, metal and vents.
+  - `scripts/audio/level.mjs` (idempotent, ffmpeg): 29 voice lines moved to −21 LUFS with true peak ≤ −1.5 dBTP. The voice spread went from −23.9…−17.9 LUFS to −22…−20 LUFS. crawler_screech went from −6.9 to −14 LUFS, and hatch_open's true peak (+0.4 dBTP) is now capped.
+  - `scripts/audio/loudness.mjs`: EBU R128 survey of every file, written to reports/14S-loudness.json.
+  - test:audio gained a 250 ms sampler: the longest stretch with no music and no ambience per scene, the median music and ambience gain under voice lines, and a check that the limiter is present. The results go into reports/A2-audio-coverage.md under "Mix (14S)".
+  - sounds.js: the stale `planned` flags are cleared, because brute, crawler, boss, cannon, tube and tunnel events are all emitted since session 09.
+- **Results (test:audio):** silence gaps are 0.0 s in forest, facility, tunnel and reactor. Under voice: music ×0.38 and ambience ×0.50 over 209 samples. The limiter is on. 91 sounds played, 0 failed requests, 0 silent events.
+- **Problems:** MP3 re-encoding overshoots the limiter, so level.mjs limits 1 dB under the target to stay idempotent.
+- **Tests:** build, test:smoke, test:opening and test:audio pass.

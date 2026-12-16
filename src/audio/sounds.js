@@ -593,7 +593,7 @@ export const SOUNDS = [
   "dur": 3,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "echo_emerge_burst",
@@ -602,7 +602,7 @@ export const SOUNDS = [
   "dur": 1.5,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "brute_roar",
@@ -611,7 +611,7 @@ export const SOUNDS = [
   "dur": 2,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "brute_step",
@@ -620,7 +620,7 @@ export const SOUNDS = [
   "dur": 1,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "brute_smash",
@@ -629,7 +629,7 @@ export const SOUNDS = [
   "dur": 1.2,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "crawler_skitter_loop",
@@ -638,7 +638,7 @@ export const SOUNDS = [
   "dur": 3,
   "loop": true,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "crawler_screech",
@@ -647,7 +647,7 @@ export const SOUNDS = [
   "dur": 1.2,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "crawler_leap",
@@ -656,7 +656,7 @@ export const SOUNDS = [
   "dur": 0.8,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "tube_crack",
@@ -665,7 +665,7 @@ export const SOUNDS = [
   "dur": 2,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "tube_shatter",
@@ -674,7 +674,7 @@ export const SOUNDS = [
   "dur": 2.5,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "sleeper_wake_gasp",
@@ -683,7 +683,7 @@ export const SOUNDS = [
   "dur": 1.5,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "tunnel_ambience",
@@ -692,7 +692,7 @@ export const SOUNDS = [
   "dur": 20,
   "loop": true,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "tunnel_rockfall",
@@ -701,7 +701,7 @@ export const SOUNDS = [
   "dur": 3,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "tunnel_creak",
@@ -710,7 +710,7 @@ export const SOUNDS = [
   "dur": 2,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "cannon_equip",
@@ -719,7 +719,7 @@ export const SOUNDS = [
   "dur": 1.5,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "cannon_charge",
@@ -728,7 +728,7 @@ export const SOUNDS = [
   "dur": 3,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "cannon_fire_heavy",
@@ -737,7 +737,7 @@ export const SOUNDS = [
   "dur": 2.5,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "cannon_vent",
@@ -746,7 +746,7 @@ export const SOUNDS = [
   "dur": 1.5,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "boss_roar",
@@ -755,7 +755,7 @@ export const SOUNDS = [
   "dur": 3,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "boss_slam",
@@ -764,7 +764,7 @@ export const SOUNDS = [
   "dur": 1.5,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "boss_shockwave",
@@ -773,7 +773,7 @@ export const SOUNDS = [
   "dur": 2.5,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "boss_step_heavy",
@@ -782,7 +782,7 @@ export const SOUNDS = [
   "dur": 1.2,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "boss_weakpoint_crack",
@@ -791,7 +791,7 @@ export const SOUNDS = [
   "dur": 1.5,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "boss_stagger",
@@ -800,7 +800,7 @@ export const SOUNDS = [
   "dur": 1.5,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "boss_death",
@@ -809,7 +809,7 @@ export const SOUNDS = [
   "dur": 6,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "music_boss",
@@ -818,7 +818,7 @@ export const SOUNDS = [
   "dur": 40,
   "loop": true,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  {
   "id": "music_boss_victory",
@@ -827,7 +827,7 @@ export const SOUNDS = [
   "dur": 6,
   "loop": false,
   "prio": "P3",
-  "planned": true
+  "planned": false
  },
  // --- A2 (added by hand): footsteps on asphalt, land, UI/objective, Echo hit, environment life ---
  {

@@ -58,6 +58,11 @@ const MARKS = [
  *   events.emit('tunnel:rockfall' | 'tunnel:creak', { position? })
  *   enemy kinds 'brute' | 'crawler' | 'boss' (Enemy.kind) get their sound sets automatically.
  */
+/** Voice-over ducking: ambience bed and music gain while a line plays (−6 dB / −8.4 dB). */
+const VOICE_DUCK = { amb: 0.5, music: 0.38 };
+/** Scene ambience the scene file does not name itself: the tunnel reuses facility_hum, it has its own bed. */
+const AMB_FOR_SCENE = { tunnel: 'tunnel_ambience' };
+
 /** Names the game asks for that are served by another file. */
 const ALIAS = { signal_lock: 'puzzle_solved' };
 
@@ -118,6 +123,49 @@ export class AudioManager extends AudioSystem {
     this.#wireFocus();
     this.#wireUi();
     setTimeout(() => this.#preload(), 1200);
+  }
+
+  // --- mix: ducking + limiter (14S) -------------------------------------------------------------
+  // AudioSystem sets `this.duck` for the scanner (0.25); voice lines add their own duck on top, so
+  // every place that writes ambienceVolume * duck keeps voices above the bed.
+  get duck() {
+    return (this.scanDuck ?? 1) * (this.voiceDuck ?? 1);
+  }
+
+  set duck(v) {
+    this.scanDuck = v;
+  }
+
+  /** Voice line playing: ambience -6 dB, music -8.4 dB (see update). Fades fast down, slow back up. */
+  #updateVoiceDuck(talking) {
+    const want = talking ? VOICE_DUCK.amb : 1;
+    if (want === (this.voiceDuck ?? 1)) return;
+    const down = want < (this.voiceDuck ?? 1);
+    this.voiceDuck = want;
+    if (this.ambience) this.ambience.fade(this.ambience.volume(), this.ambienceVolume * this.duck, down ? 300 : 1200);
+  }
+
+  /**
+   * Brick-wall limiter at the end of the chain (low-pass → limiter → speakers): many sounds at once
+   * (boss fight, waves) or a hot file can no longer clip. Inserted once the shared context exists.
+   */
+  #ensureLimiter() {
+    if (this.limiter || !this.ctx || !this.lowpass) return;
+    const c = this.ctx;
+    const lim = c.createDynamicsCompressor();
+    lim.threshold.value = -3;
+    lim.knee.value = 0;
+    lim.ratio.value = 20;
+    lim.attack.value = 0.002;
+    lim.release.value = 0.12;
+    try {
+      this.lowpass.disconnect();
+      this.lowpass.connect(lim);
+      lim.connect(c.destination);
+      this.limiter = lim;
+    } catch {
+      this.lowpass.connect(c.destination);
+    }
   }
 
   // --- volumes ---------------------------------------------------------------------------------
@@ -325,8 +373,11 @@ export class AudioManager extends AudioSystem {
     const hunting = (g.enemies?.list ?? []).some((e) => !e.dead && (e.state === 'detect' || e.state === 'chase' || e.state === 'attack' || e.state === 'search'));
     this.combat = hunting ? 5 : Math.max(0, this.combat - dt);
 
-    // music ducks under voice lines, pause and death
-    const duck = (g.state === 'paused' ? 0.35 : g.state === 'dead' ? 0.2 : 1) * (g.dialogue?.current ? 0.5 : 1);
+    // music ducks under voice lines, pause and death; the ambience bed ducks under voice too
+    const talking = !!g.dialogue?.current;
+    this.#ensureLimiter();
+    this.#updateVoiceDuck(talking);
+    const duck = (g.state === 'paused' ? 0.35 : g.state === 'dead' ? 0.2 : 1) * (talking ? VOICE_DUCK.music : 1);
     if (duck !== this.musicDuck) {
       const down = duck < this.musicDuck;
       this.musicDuck = duck;
@@ -424,6 +475,10 @@ export class AudioManager extends AudioSystem {
   // --- event wiring ---------------------------------------------------------------------------------
   #wire() {
     const on = (e, fn) => events.on(e, fn);
+    on('scene:loaded', ({ key }) => {
+      const amb = AMB_FOR_SCENE[key];
+      if (amb && this.get(amb)) this.setAmbience(amb, this.ambRaw ?? 0.5);
+    });
     const g = this.game;
     on('scanner:toggle', ({ active }) => this.play(active ? 'scanner_on' : 'scanner_off', { volume: 0.5 }));
     on('scanner:marking', () => this.play('scanner_ping_found', { volume: 0.55 }));

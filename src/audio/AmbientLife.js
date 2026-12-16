@@ -25,6 +25,14 @@ const SETS = {
     { id: 'amb_electric_buzz', vol: 0.4, dist: [3, 7], y: 2.6, ref: 3, w: 1.5 },
     { id: 'amb_alarm_beep_far', vol: 0.25, dist: [25, 40], y: 2, ref: 14, w: 0.8 },
   ],
+  // THE DEEP mine tunnel: dripping rock, timber creaks, distant rockfall, far metal (14S: was silent)
+  tunnel: [
+    { id: 'amb_water_drip', vol: 0.5, dist: [3, 9], y: 2.4, ref: 3, w: 3 },
+    { id: 'tunnel_creak', vol: 0.45, dist: [6, 14], y: 2.6, ref: 6, w: 2 },
+    { id: 'tunnel_rockfall', vol: 0.3, dist: [25, 40], y: 1, ref: 15, w: 0.8 },
+    { id: 'amb_metal_bang_far', vol: 0.35, dist: [20, 32], y: 1.5, ref: 12, w: 1 },
+    { id: 'amb_vent_shift', vol: 0.25, dist: [8, 14], y: 2.8, ref: 5, w: 1 },
+  ],
   reactor: [
     { id: 'amb_energy_crackle', vol: 0.5, dist: [6, 14], y: 2, ref: 6, w: 3 },
     { id: 'amb_deep_pulse', vol: 0.5, flat: true, w: 2 },
