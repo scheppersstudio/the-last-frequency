@@ -6,6 +6,15 @@ import manifest from 'virtual:asset-manifest';
  * 404s on optional assets.
  */
 const files = new Set(manifest);
+/** Material name -> texture folder (when they differ). */
+const TEXTURE_FOLDERS = {
+  forest_ground: 'ground',
+  forest_path: 'ground',
+  facility_wall: 'concrete',
+  facility_floor: 'metal_floor',
+  reactor_wall: 'metal_rust',
+  reactor_floor: 'metal_floor',
+};
 const BASE = import.meta.env.BASE_URL; // './' in production
 
 export const assets = {
@@ -32,22 +41,26 @@ export const assets = {
   },
 
   /**
-   * Looks for a PBR texture set in assets/textures, e.g. forest_ground_basecolor.webp,
-   * forest_ground_normal.png, forest_ground_roughness.jpg (also _diff/_albedo/_nor/_rough).
+   * Looks for a PBR texture set in assets/textures/<folder>/ (Poly Haven naming:
+   * *_diff_1k.jpg, *_nor_gl_1k.jpg, *_rough_1k.jpg or *_arm_1k.jpg; also basecolor/albedo/normal...).
+   * `name` is a material name; TEXTURE_FOLDERS maps it to a folder (default: same name).
+   * arm = R occlusion, G roughness, B metalness.
    */
   textureSet(name) {
-    const img = '\\.(png|jpe?g|webp|ktx2)$';
+    const folder = TEXTURE_FOLDERS[name] ?? name;
+    const img = '(_\\d+k)?\\.(png|jpe?g|webp|ktx2)$';
     const pick = (keys) => {
-      const re = new RegExp(`^${name}[_-](${keys})${img}`, 'i');
-      return assets.find('assets/textures', re)[0] ?? null;
+      const re = new RegExp(`_(${keys})${img}`, 'i');
+      return assets.find(`assets/textures/${folder}`, re)[0] ?? assets.find('assets/textures', new RegExp(`^${name}[_-](${keys})${img}`, 'i'))[0] ?? null;
     };
     const set = {
       map: pick('basecolor|base_color|albedo|diff|diffuse|color|col'),
       normalMap: pick('normal|nor_gl|nor|nrm'),
       roughnessMap: pick('roughness|rough'),
+      arm: pick('arm'),
       aoMap: pick('ao|ambientocclusion|occlusion'),
     };
-    return set.map || set.normalMap || set.roughnessMap ? set : null;
+    return set.map || set.normalMap || set.roughnessMap || set.arm ? set : null;
   },
 };
 

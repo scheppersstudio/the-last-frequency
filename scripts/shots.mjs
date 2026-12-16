@@ -16,6 +16,7 @@ const VIEWS = [
   ['asset-car', [pathX(-3) - 0.5, -3.5], [pathX(1) + 3.1, 0.8, 1]],
   ['asset-trees', [pathX(-12), -12], [pathX(-12) - 9, 4, -16]],
   ['asset-cabin', [pathX(-58) + 2, -58], [pathX(-66) + 1, 1.2, -68]],
+  ['asset-emitter', [pathX(-20), -20], [pathX(-24), 1.0, -24], { equip: 'emitter' }],
   ['asset-echo', [pathX(-20), -20], [pathX(-24), 1.5, -24], { echo: [pathX(-23.5), -23.5] }],
 ];
 
@@ -43,6 +44,13 @@ for (const [name, pos, look, extra] of VIEWS) {
       p.pitch = Math.atan2(ly - eyeY, Math.hypot(lx - x, lz - z));
       g.dialogue.clear();
     }, [pos, look]);
+  }
+  if (extra?.equip) {
+    await page.evaluate((item) => {
+      const g = window.__game;
+      g.viewModel.setHidden(false);
+      g.viewModel.equip(item, true);
+    }, extra.equip);
   }
   if (extra?.echo) {
     await page.evaluate(([x, z]) => {

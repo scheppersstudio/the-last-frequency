@@ -1,5 +1,15 @@
 import * as THREE from 'three';
 
+/** Rescales box UVs so a texture tiles every `tile` metres regardless of box size. */
+function worldUV(geo, [sx, sy, sz], tile) {
+  const uv = geo.attributes.uv;
+  // BoxGeometry face order: +x, -x, +y, -y, +z, -z (4 vertices each)
+  const dims = [[sz, sy], [sz, sy], [sx, sz], [sx, sz], [sx, sy], [sx, sy]];
+  for (let f = 0; f < 6; f++) {
+    for (let i = f * 4; i < f * 4 + 4; i++) uv.setXY(i, (uv.getX(i) * dims[f][0]) / tile, (uv.getY(i) * dims[f][1]) / tile);
+  }
+}
+
 /**
  * Base for all scenes. Subclasses fill `this.root` in load(), set spawn/env, and
  * may override update(dt) / start(). Geometry and materials created through the
@@ -28,7 +38,9 @@ export class BaseScene {
 
   /** Static box mesh + matching collider. size/pos: [x, y, z]; pos is the box centre. */
   box(size, pos, material, { collider = true, cast = true, receive = true, rotY = 0, parent = this.root } = {}) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+    const geo = new THREE.BoxGeometry(...size);
+    if (material.map) worldUV(geo, size, material.userData.tileM ?? 2);
+    const mesh = new THREE.Mesh(geo, material);
     mesh.position.set(...pos);
     mesh.rotation.y = rotY;
     mesh.castShadow = cast;

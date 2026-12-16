@@ -22,8 +22,8 @@ export class ReactorScene extends BaseScene {
   }
 
   async load() {
-    const wallMat = await this.game.loader.pbrMaterial('reactor_wall', { color: 0x3a3f44, roughness: 0.6, metalness: 0.6 });
-    const floorMat = await this.game.loader.pbrMaterial('reactor_floor', { color: 0x222629, roughness: 0.55, metalness: 0.7 }, [6, 6]);
+    const wallMat = await this.game.loader.pbrMaterial('reactor_wall', { color: 0x3a3f44, roughness: 0.6, metalness: 0.6 }, [1, 1]);
+    const floorMat = await this.game.loader.pbrMaterial('reactor_floor', { color: 0x222629, roughness: 0.55, metalness: 0.7 }, [1, 1]);
 
     const floor = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.5, R + 0.5, 0.2, 40), floorMat);
     floor.position.y = -0.1;

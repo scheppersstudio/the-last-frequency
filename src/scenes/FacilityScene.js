@@ -34,11 +34,12 @@ export class FacilityScene extends BaseScene {
   async load() {
     const loader = this.game.loader;
     const [wallMat, floorMat] = await Promise.all([
-      loader.pbrMaterial('facility_wall', { color: 0x4a4d50, roughness: 0.85 }, [2, 1]),
-      loader.pbrMaterial('facility_floor', { color: 0x2a2b2c, roughness: 0.75, metalness: 0.1 }, [4, 20]),
+      loader.pbrMaterial('facility_wall', { color: 0x4a4d50, roughness: 0.85 }),
+      loader.pbrMaterial('facility_floor', { color: 0x2a2b2c, roughness: 0.75, metalness: 0.1 }),
     ]);
     const ceilMat = new THREE.MeshStandardMaterial({ color: 0x2c2e30, roughness: 0.9 });
-    const propMat = new THREE.MeshStandardMaterial({ color: 0x3d4238, roughness: 0.7, metalness: 0.3 });
+    const propMat = await loader.pbrMaterial('metal_rust', { color: 0x3d4238, roughness: 0.7, metalness: 0.3 });
+    propMat.color.multiplyScalar(0.6);
     const box = (s, p, m = wallMat, o) => this.box(s, p, m, { cast: false, ...o });
 
     // Floor & ceiling over the whole footprint

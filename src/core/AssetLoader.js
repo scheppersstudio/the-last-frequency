@@ -77,9 +77,12 @@ export class AssetLoader {
     const jobs = Object.entries(set)
       .filter(([, path]) => path)
       .map(async ([slot, path]) => {
-        mat[slot] = await this.loadTexture(path, { srgb: slot === 'map', repeat });
+        const tex = await this.loadTexture(path, { srgb: slot === 'map', repeat });
+        if (slot === 'arm') Object.assign(mat, { aoMap: tex, roughnessMap: tex, metalnessMap: tex });
+        else mat[slot] = tex;
       });
     await Promise.all(jobs);
+    if (set.arm) mat.metalness = 1; // metalnessMap (B) is the multiplier source
     if (mat.map) mat.color.set(0xffffff);
     if (mat.roughnessMap) mat.roughness = 1;
     mat.needsUpdate = true;

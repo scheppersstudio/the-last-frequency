@@ -372,6 +372,8 @@ export class ForestScene extends BaseScene {
     let hoodLocal;
     if (this.models.car) {
       const m = fitGLB(this.models.car, SIZES.car);
+      m.rotation.y = Math.PI / 2; // Tripo car is modelled along X; the scene expects the nose at -Z
+      m.traverse((o) => o.isMesh && o.material.color?.multiplyScalar(0.3)); // pale paint blows out under the torch
       car.add(m);
       hoodLocal = new THREE.Vector3(-0.42, 1.0, -1.3);
       this.root.add(car);
@@ -380,8 +382,10 @@ export class ForestScene extends BaseScene {
       const rc = new THREE.Raycaster(car.localToWorld(hoodLocal.clone().setY(4)), new THREE.Vector3(0, -1, 0));
       const hit = rc.intersectObject(m, true)[0];
       if (hit) hoodLocal = car.worldToLocal(hit.point.clone());
-      this.physics.addBox(car.localToWorld(new THREE.Vector3(0, 0.7, 0)), new THREE.Vector3(1.8, 1.4, 4.5),
-        new THREE.Quaternion().setFromEuler(car.rotation));
+      // Two boxes: low body, and a cabin block behind the hood so the radio on the hood is not inside a collider.
+      const q = new THREE.Quaternion().setFromEuler(car.rotation);
+      this.physics.addBox(car.localToWorld(new THREE.Vector3(0, 0.45, 0)), new THREE.Vector3(1.8, 0.9, 4.5), q);
+      this.physics.addBox(car.localToWorld(new THREE.Vector3(0, 1.2, 0.5)), new THREE.Vector3(1.7, 0.6, 2.2), q);
     } else {
       const c = buildCar();
       car.add(c.group);

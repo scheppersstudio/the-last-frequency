@@ -106,3 +106,11 @@
   - In `?smoke` mode, mouse clicks register without pointer lock and Esc pauses directly.
   - The cellar hatch is always used, with or without the cabin GLB.
 
+
+## 2026-12-16: 04 forest assets integrated
+- **Goal:** Optimise Sun's Tripo models, wire Poly Haven textures into materials, check every forest model in-game.
+- **Built:** `npm run optimize` on 8 models (1.0–2.0M tris down to the budget). `assets.textureSet` now reads `textures/<folder>/*_diff|_nor_gl|_rough|_arm_1k.jpg`; ARM feeds ao/roughness/metalness. Ground, path, bark, facility wall (concrete), facility floor + reactor floor (metal_plate), facility props + reactor walls (metal_rust). `BaseScene.box` rescales UVs to metres so textures do not stretch on large boxes. `npm run shots` gained `asset-emitter`.
+- **Tools/models:** Claude Code (Sonnet 5.5), gltf-transform, meshoptimizer, Playwright (D3D11).
+- **Problems:** The Tripo car is modelled along X (nose at +X), but the scene assumed the nose at -Z, so the radio floated beside the car. The car collider box (1.4 m high) swallowed the radio, so the pickup prompt never appeared. Pale car paint blew out under the torch.
+- **Fixes:** Car model rotated 90° in the loader (`ForestScene #buildCar`), collider split into a low body and a cabin block, car albedo ×0.3.
+- **Decisions:** All fixes live in loader settings; the GLBs are untouched. Smoke and opening tests must not run at the same time (the opening test flakes under load).
