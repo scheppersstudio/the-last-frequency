@@ -28,6 +28,7 @@ import { WaveDirector } from '../systems/WaveDirector.js';
 import { Pickups } from '../systems/Pickups.js';
 import { UI } from '../ui/UI.js';
 import { DebugOverlay } from '../ui/DebugOverlay.js';
+import { MainMenu } from '../ui/MainMenu.js';
 
 const FIXED_DT = PhysicsWorld.FIXED_DT;
 const MAX_STEPS = 5;
@@ -65,6 +66,7 @@ export class Game {
     this.renderer.setup(this.scene, this.camera);
 
     this.ui = new UI();
+    this.menu = new MainMenu(this); // 12M title / pause / loading screens
     this.input = new Input(this.renderer.canvas);
     this.input.allowUnlocked = this.smoke; // tests click without pointer lock
     this.environment = new Environment(this.scene);
@@ -111,7 +113,10 @@ export class Game {
     await this.scenes.load('forest', { fade: false });
 
     if (this.smoke) this.#setPlaying();
-    else this.ui.showStart(() => (this.audio.unlock(), this.#showTitle())); // gesture first: audio + pointer lock
+    else {
+      this.menu.startCinematic();
+      this.menu.showStart(() => (this.audio.unlock(), this.#showTitle())); // gesture first: audio + pointer lock
+    }
     this.ui.fadeIn(1.2);
     document.getElementById('boot')?.remove();
 
@@ -161,12 +166,17 @@ export class Game {
     this.state = 'playing';
     this.player.enabled = true;
     this.ui.hideScreen();
+    this.menu.stopCinematic();
+    if (this.fadeInOnPlay) {
+      this.fadeInOnPlay = false;
+      this.ui.fadeIn(1.1);
+    }
     this.ui.setHudVisible(true);
     this.renderer.quality.resetWindow(2);
   }
 
   #resume() {
-    if (this.state === 'playing' || this.state === 'dead' || this.state === 'cinematic' || this.transitioning) return;
+    if (this.state === 'playing' || this.state === 'dead' || this.state === 'cinematic' || this.transitioning || this.menuBusy) return;
     if (this.state === 'title') this.#newGame();
     this.#setPlaying();
     events.emit('game:resume');
@@ -190,29 +200,57 @@ export class Game {
     this.state = 'title';
     events.emit('game:title');
     this.ui.setHudVisible(false);
-    this.ui.showTitle({
-      new: () => this.#enterPlay(),
-      settings: () => this.#showSettings(() => this.#showTitle()),
-      credits: () => this.ui.showCredits({ back: () => this.#showTitle() }),
+    this.menu.startCinematic();
+    this.menu.showTitle({
+      new: () => this.#menuStart(false),
+      continue: this.continueCp ? () => this.#menuStart(true) : null,
+      change: (k, v) => this.#changeSetting(k, v),
     });
+  }
+
+  /**
+   * NEW GAME / CONTINUE from the title (12M): camera push into the fog, loading screen with the
+   * real load progress, then play. Pointer lock is requested on the click itself (the gesture);
+   * play waits for the load (menuBusy). If the lock was lost meanwhile, the loading screen asks
+   * for one more click.
+   */
+  async #menuStart(cont) {
+    if (this.menuBusy || this.scenes.busy) return;
+    this.menuBusy = true;
+    if (!this.smoke) this.input.requestLock();
+    await this.menu.pushIn();
+    const loading = this.menu.showLoading();
+    const cp = cont ? this.continueCp : null;
+    this.continueCp = null;
+    try {
+      if (cp) {
+        this.state = 'paused'; // resume without #newGame (no opening beats)
+        this.checkpoints.data = cp;
+        await this.checkpoints.restore();
+      } else {
+        this.resetRun();
+        await this.scenes.load('forest', { fade: false });
+      }
+      await loading.done();
+    } finally {
+      this.menuBusy = false;
+    }
+    this.fadeInOnPlay = true;
+    if (this.smoke || document.pointerLockElement) this.#resume();
+    else loading.ready(() => this.input.requestLock());
+  }
+
+  #changeSetting(k, v) {
+    this.settings.set(k, v);
+    this.#applySettings();
   }
 
   #showPause() {
-    this.ui.showPause({
+    this.menu.showPause({
       resume: () => this.#enterPlay(),
       restart: () => this.#restartFromCheckpoint(),
-      settings: () => this.#showSettings(() => this.#showPause()),
       menu: () => this.#toMainMenu(),
-    });
-  }
-
-  #showSettings(back) {
-    this.ui.showSettings(this.settings, this.renderer.quality, {
-      change: (k, v) => {
-        this.settings.set(k, v);
-        this.#applySettings();
-      },
-      back,
+      change: (k, v) => this.#changeSetting(k, v),
     });
   }
 
@@ -271,16 +309,17 @@ export class Game {
   /** Back to the main menu (after the ending credits). */
   toMainMenu() {
     this.cameraOverride = null;
-    return this.#toMainMenu();
+    return this.#toMainMenu(false);
   }
 
   /** Back to the main menu: fresh forest behind the title. */
-  async #toMainMenu() {
+  async #toMainMenu(keepCheckpoint = true) {
     this.ui.hideScreen();
     this.closeModal();
+    this.continueCp = keepCheckpoint ? this.checkpoints.data : null; // CONTINUE on the title
     this.state = 'title';
     this.resetRun();
-    await this.scenes.load('forest');
+    await this.scenes.load('forest', { afterStart: () => this.menu.startCinematic() });
     this.#showTitle();
   }
 

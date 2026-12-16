@@ -425,6 +425,14 @@ export class UI {
     });
   }
 
+  /** Mounts a screen built elsewhere (MainMenu, 12M); hideScreen() removes it like the built-in ones. */
+  mountScreen(el, cleanup = null) {
+    this.hideScreen();
+    document.body.appendChild(el);
+    this.screen = el;
+    this.screenCleanup = cleanup;
+  }
+
   hideScreen() {
     this.screenCleanup?.();
     this.screenCleanup = null;

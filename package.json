@@ -20,7 +20,8 @@
     "gen:audio": "node scripts/gen-audio.mjs",
     "test:audio": "npm run build && node scripts/audio-coverage.mjs",
     "held": "npm run build && node scripts/held.mjs",
-    "test:fullrun": "npm run build && node scripts/fullrun.mjs"
+    "test:fullrun": "npm run build && node scripts/fullrun.mjs",
+    "menu": "npm run build && node scripts/menu-shots.mjs"
   },
   "dependencies": {
     "@dgreenheck/ez-tree": "^1.1.0",

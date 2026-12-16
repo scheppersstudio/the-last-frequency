@@ -1,0 +1,200 @@
+/* 12M cinematic main menu, pause menu, loading screen (MainMenu.js). */
+
+/* --- background overlays over the live forest (below #fade) ------------------------------ */
+#mm-bg { position: fixed; inset: 0; z-index: 19; pointer-events: none; overflow: hidden; }
+#mm-bg > * { position: absolute; inset: 0; }
+.mm-fog {
+  left: 0; width: 200%; background-repeat: repeat-x; background-position: 0 0;
+  will-change: transform; transition: opacity 1.6s ease;
+}
+.mm-fog.a { background-image: var(--fog); background-size: 50% 100%; opacity: 0.06; top: 26%; bottom: auto; height: 42%; animation: mm-drift 140s linear infinite; }
+.mm-fog.b { background-image: var(--fog2); background-size: 50% 100%; opacity: 0.045; top: 44%; bottom: auto; height: 34%; animation: mm-drift 95s linear infinite reverse; }
+#mm-bg.push .mm-fog.a { opacity: 0.35; }
+#mm-bg.push .mm-fog.b { opacity: 0.3; }
+@keyframes mm-drift { to { transform: translateX(-50%); } }
+
+.mm-sky { display: none; -webkit-mask-image: linear-gradient(to bottom, #000 25%, transparent 72%); mask-image: linear-gradient(to bottom, #000 25%, transparent 72%); }
+.mm-sky.on { display: block; } /* only composited while a ripple runs */
+.mm-ripple {
+  position: absolute; width: 260vw; height: 120vh; left: 50%; top: 20%; margin: -60vh 0 0 -130vw; opacity: 0;
+  border-radius: 50%; transform: scale(0.02);
+  background: radial-gradient(closest-side, transparent 90%, rgba(120, 190, 255, 0.22) 95.5%, rgba(170, 220, 255, 0.4) 97%, transparent 100%);
+}
+.mm-ripple.go { animation: mm-ripple 5.5s cubic-bezier(0.2, 0.6, 0.3, 1) forwards; }
+@keyframes mm-ripple {
+  0% { transform: scale(0.02); opacity: 0; }
+  12% { opacity: 0.9; }
+  100% { transform: scale(1); opacity: 0; }
+}
+.mm-flash { opacity: 0; visibility: hidden; background: radial-gradient(ellipse 120% 70% at 60% 0%, rgba(205, 222, 255, 0.85), rgba(120, 150, 200, 0.25) 60%, transparent); }
+.mm-shade {
+  background:
+    linear-gradient(90deg, rgba(1, 2, 5, 0.9) 0%, rgba(1, 2, 5, 0.72) 20%, rgba(1, 2, 5, 0.25) 38%, transparent 52%),
+    linear-gradient(0deg, rgba(0, 0, 0, 0.6), transparent 22%),
+    radial-gradient(ellipse 85% 85% at 60% 45%, transparent 55%, rgba(0, 0, 0, 0.6));
+}
+.mm-black { background: #000; opacity: 0; visibility: hidden; }
+
+/* --- screens ---------------------------------------------------------------------------- */
+.screen.mm { display: block; background: none; cursor: default; font-family: 'Rajdhani', system-ui, sans-serif; }
+.screen.mm.start { cursor: pointer; }
+.mm-col {
+  position: absolute; left: 12vw; top: 0; bottom: 0; width: min(46vw, 640px);
+  display: flex; flex-direction: column; justify-content: flex-start; padding-top: 17vh; box-sizing: border-box;
+  transition: opacity 0.7s ease, transform 0.9s ease;
+}
+.screen.mm.leaving .mm-col, .screen.mm.leaving .mm-foot, .screen.mm.leaving .mm-panel { opacity: 0; transform: translateX(-24px); }
+
+/* logo: weathered white, blue edge glow, periodic RGB split + slice jitter */
+.mm-logo h1 {
+  margin: 0; display: flex; flex-direction: column; font-weight: 700; line-height: 0.84; text-transform: uppercase;
+  color: #e9ecef; filter: drop-shadow(0 0 1px rgba(160, 210, 255, 0.7)) drop-shadow(0 0 14px rgba(70, 150, 255, 0.28));
+}
+.mm-logo h1 span {
+  position: relative; display: block; width: max-content;
+  -webkit-mask-image: var(--grunge); mask-image: var(--grunge); -webkit-mask-size: 256px 96px; mask-size: 256px 96px;
+}
+.mm-logo h1 span:first-child { font-size: clamp(40px, 4.6vw, 82px); letter-spacing: 0.21em; color: #cfd5db; }
+.mm-logo h1 span:last-child { font-size: clamp(58px, 7.6vw, 136px); letter-spacing: 0.05em; margin-left: -0.04em; }
+.mm-logo h1 span::before, .mm-logo h1 span::after {
+  content: attr(data-t); position: absolute; inset: 0; opacity: 0; pointer-events: none; mix-blend-mode: screen;
+}
+.mm-logo h1 span::before { color: rgba(255, 40, 60, 0.9); }
+.mm-logo h1 span::after { color: rgba(40, 200, 255, 0.9); }
+.mm-logo h1.glitch span { animation: mm-slice 0.42s steps(1) 1; }
+.mm-logo h1.glitch span::before { animation: mm-rgb-a 0.42s steps(1) 1; }
+.mm-logo h1.glitch span::after { animation: mm-rgb-b 0.42s steps(1) 1; }
+@keyframes mm-slice {
+  0% { transform: translateX(0); clip-path: inset(0 0 0 0); }
+  15% { transform: translateX(-6px); clip-path: inset(18% 0 52% 0); }
+  30% { transform: translateX(5px); clip-path: inset(0 0 0 0); }
+  45% { transform: translateX(-2px); clip-path: inset(60% 0 8% 0); }
+  60% { transform: translateX(3px); clip-path: inset(0 0 0 0); }
+  80% { transform: translateX(-1px); }
+  100% { transform: none; clip-path: none; }
+}
+@keyframes mm-rgb-a {
+  0% { opacity: 0.85; transform: translate(-5px, 0); clip-path: inset(8% 0 62% 0); }
+  25% { opacity: 0.85; transform: translate(7px, 1px); clip-path: inset(54% 0 20% 0); }
+  50% { opacity: 0.7; transform: translate(-3px, 0); clip-path: inset(30% 0 40% 0); }
+  75% { opacity: 0.5; transform: translate(2px, 0); clip-path: inset(70% 0 2% 0); }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes mm-rgb-b {
+  0% { opacity: 0.85; transform: translate(5px, 0); clip-path: inset(40% 0 30% 0); }
+  25% { opacity: 0.8; transform: translate(-6px, -1px); clip-path: inset(10% 0 70% 0); }
+  50% { opacity: 0.7; transform: translate(3px, 0); clip-path: inset(62% 0 12% 0); }
+  75% { opacity: 0.4; transform: translate(-2px, 0); clip-path: inset(22% 0 56% 0); }
+  100% { opacity: 0; transform: none; }
+}
+.screen.mm .mm-tag {
+  margin: 2.2vh 0 0 0.2em; text-align: left; font-size: clamp(14px, 1.15vw, 19px); font-weight: 500; letter-spacing: 0.16em;
+  color: rgba(204, 218, 232, 0.78); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.95), 0 0 2px rgba(0, 0, 0, 0.9);
+}
+.screen.mm.start .mm-logo { animation: mm-in 2.4s ease both; }
+@keyframes mm-in { from { opacity: 0; transform: translateX(-14px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+.screen.mm .mm-cta {
+  margin: 7vh 0 0 0.2em; text-align: left; font-size: 18px; font-weight: 600; letter-spacing: 0.42em; color: #e9ecef;
+  animation: mm-in 1.6s 1.2s ease both, mm-pulse 2.6s 2.8s ease-in-out infinite;
+}
+@keyframes mm-pulse { 50% { opacity: 0.35; } }
+
+/* text menu: red bar slides in from the left, text brightens */
+.screen.mm .menu.mm-menu { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; margin-top: 6.5vh; }
+.screen.mm .menu.mm-menu button {
+  position: relative; min-width: 0; margin: 0; padding: 7px 40px 7px 26px; border: 0; border-radius: 0; background: none; box-shadow: none;
+  font: 600 clamp(17px, 1.45vw, 23px)/1.15 'Rajdhani', sans-serif; letter-spacing: 0.3em; text-align: left;
+  color: rgba(190, 198, 208, 0.58); cursor: pointer; transition: color 0.18s ease, padding 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), text-shadow 0.2s;
+  animation: mm-item 0.7s calc(0.25s + var(--i) * 0.07s) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes mm-item { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+.screen.mm .menu.mm-menu button::before {
+  content: ''; position: absolute; left: 0; top: 22%; bottom: 22%; width: 4px; background: #d9262c;
+  box-shadow: 0 0 10px rgba(255, 40, 40, 0.65); transform: translateX(-16px); opacity: 0;
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s;
+}
+.screen.mm .menu.mm-menu button::after {
+  content: ''; position: absolute; left: 0; top: 10%; bottom: 10%; width: 100%; z-index: -1;
+  background: linear-gradient(90deg, rgba(200, 30, 36, 0.22), rgba(200, 30, 36, 0.06) 60%, transparent);
+  transform: scaleX(0); transform-origin: left; transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.screen.mm .menu.mm-menu button.on { color: #fff; padding-left: 36px; text-shadow: 0 0 14px rgba(255, 255, 255, 0.28); }
+.screen.mm .menu.mm-menu button.on::before { transform: none; opacity: 1; }
+.screen.mm .menu.mm-menu button.on::after { transform: scaleX(1); }
+.screen.mm .menu.mm-menu button.open { color: #9fd2ff; }
+.screen.mm .menu.mm-menu button:hover { background: none; border: 0; box-shadow: none; }
+
+.mm-wave { width: 300px; height: 40px; margin: 4.5vh 0 0 20px; opacity: 0.8; animation: mm-in 1.4s 0.7s ease both; }
+.mm-foot {
+  position: absolute; bottom: 4.2vh; font-size: 13px; font-weight: 600; letter-spacing: 0.2em; color: rgba(170, 182, 196, 0.55);
+  transition: opacity 0.7s; animation: mm-in 1.6s 0.5s ease both;
+}
+.mm-foot.l { left: 12vw; }
+.mm-foot.r { right: 5vw; }
+
+/* side panel: dark glass, thin blue border */
+.mm-panel {
+  position: absolute; right: 6vw; top: 50%; transform: translateY(-50%); width: min(520px, 38vw); max-height: 76vh; overflow: auto;
+  padding: 28px 32px 22px; box-sizing: border-box; text-align: left;
+  background: linear-gradient(160deg, rgba(14, 22, 34, 0.72), rgba(5, 8, 13, 0.82));
+  -webkit-backdrop-filter: blur(12px) saturate(1.1); backdrop-filter: blur(12px) saturate(1.1);
+  border: 1px solid rgba(120, 190, 255, 0.38); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), inset 0 0 30px rgba(80, 150, 255, 0.05);
+  transition: opacity 0.5s;
+}
+.mm-panel.in { animation: mm-panel 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes mm-panel { from { opacity: 0; transform: translate(24px, -50%); } to { opacity: 1; transform: translate(0, -50%); } }
+.mm-panel h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 22px; font-size: 20px; font-weight: 700; letter-spacing: 0.34em; color: #e9ecef; }
+.mm-panel h2 i, .mm-paused i { width: 18px; height: 2px; background: #7cc4ff; box-shadow: 0 0 8px #4aa3ff; }
+.mm-panel .settings { display: flex; flex-direction: column; gap: 16px; }
+.mm-panel .settings label { display: flex; flex-direction: column; gap: 7px; font-size: 14px; font-weight: 600; letter-spacing: 0.22em; color: rgba(190, 200, 212, 0.8); }
+.mm-panel .settings label span { display: flex; justify-content: space-between; }
+.mm-panel .settings em { font-style: normal; color: #9fd2ff; letter-spacing: 0.08em; }
+.mm-panel input[type=range] { width: 100%; accent-color: #7cc4ff; }
+.mm-panel .quality { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; letter-spacing: 0.22em; color: rgba(190, 200, 212, 0.8); }
+.mm-panel .quality span { flex: 1; }
+.mm-panel .quality button, .mm-close {
+  font: 600 14px 'Rajdhani', sans-serif; letter-spacing: 0.2em; color: rgba(200, 210, 222, 0.75); cursor: pointer;
+  background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(120, 190, 255, 0.25); padding: 6px 14px; border-radius: 0;
+}
+.mm-panel .quality button.active { color: #fff; border-color: #7cc4ff; background: rgba(90, 160, 255, 0.18); }
+.mm-panel .quality button:hover, .mm-close:hover { color: #fff; border-color: rgba(160, 215, 255, 0.7); }
+.mm-close { display: block; margin: 24px 0 0 auto; border-color: transparent; background: none; }
+.mm-close kbd { margin: 0 0 0 8px; font-size: 11px; color: rgba(160, 200, 240, 0.8); }
+.mm-keys { display: grid; grid-template-columns: auto 1fr; gap: 10px 18px; align-items: center; font-size: 16px; font-weight: 500; letter-spacing: 0.06em; color: rgba(210, 218, 228, 0.85); }
+.mm-keys kbd {
+  justify-self: start; margin: 0; padding: 2px 10px; min-width: 0; font: 600 13px 'Rajdhani', sans-serif; letter-spacing: 0.14em;
+  color: #cfe8ff; border: 1px solid rgba(120, 190, 255, 0.35); background: rgba(90, 150, 230, 0.08); border-radius: 2px;
+}
+.mm-credits { font-size: 14px; line-height: 1.45; letter-spacing: 0.03em; color: rgba(205, 214, 225, 0.85); }
+.screen.mm .mm-credits p { margin: 0 0 8px; font-size: 14px; letter-spacing: 0.03em; text-align: left; color: rgba(205, 214, 225, 0.85); }
+.mm-credits h3 { margin: 16px 0 8px; font-size: 13px; letter-spacing: 0.3em; color: #9fd2ff; }
+.mm-credits ul { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.mm-credits li { margin: 0 0 3px; color: rgba(185, 195, 208, 0.75); }
+.mm-credits li b { color: rgba(225, 232, 240, 0.9); font-weight: 600; }
+.screen.mm .mm-credits .dim { color: rgba(160, 170, 182, 0.6); margin-top: 10px; }
+
+/* pause: dark blurred game behind */
+.screen.mm.pause {
+  background: linear-gradient(90deg, rgba(2, 3, 6, 0.86), rgba(2, 3, 6, 0.55) 45%, rgba(2, 3, 6, 0.4));
+  -webkit-backdrop-filter: blur(7px) saturate(0.7); backdrop-filter: blur(7px) saturate(0.7);
+}
+.mm-paused { display: flex; align-items: center; gap: 14px; font-size: clamp(30px, 3vw, 46px); font-weight: 700; letter-spacing: 0.34em; color: #e9ecef; }
+.screen.mm.pause .mm-col { padding-top: 26vh; }
+.screen.mm.pause .menu.mm-menu { margin-top: 4vh; }
+
+/* loading screen */
+.screen.mm.mm-loading { background: #000; animation: mm-fadein 0.5s ease both; }
+@keyframes mm-fadein { from { opacity: 0; } }
+.mm-ltitle { position: absolute; left: 12vw; top: 9vh; font-size: 15px; font-weight: 700; letter-spacing: 0.5em; color: rgba(200, 210, 222, 0.45); }
+.mm-tip { position: absolute; left: 12vw; right: 12vw; bottom: 22vh; display: flex; flex-direction: column; gap: 10px; }
+.mm-tip b { font-size: 13px; letter-spacing: 0.4em; color: #d9262c; }
+.mm-tip span { font-size: clamp(20px, 1.9vw, 30px); font-weight: 500; letter-spacing: 0.05em; color: rgba(225, 232, 240, 0.9); }
+.mm-tip span.in { animation: mm-tip 0.6s ease both; }
+@keyframes mm-tip { from { opacity: 0; transform: translateY(6px); } }
+.mm-bar { position: absolute; left: 12vw; right: 12vw; bottom: 13vh; height: 2px; background: rgba(120, 160, 210, 0.15); }
+.mm-bar i { position: absolute; inset: 0; background: linear-gradient(90deg, #3b86d9, #a9dcff); box-shadow: 0 0 12px rgba(100, 180, 255, 0.7); transform-origin: left; transform: scaleX(0); }
+.mm-lrow { position: absolute; left: 12vw; right: 12vw; bottom: calc(13vh - 30px); display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; letter-spacing: 0.32em; color: rgba(180, 195, 212, 0.6); }
+.mm-lstate s { display: inline-block; width: 7px; height: 7px; margin-right: 12px; border-radius: 50%; background: #d9262c; box-shadow: 0 0 8px #ff3a3a; animation: mm-pulse 1s infinite; }
+.screen.mm.mm-loading.ready { cursor: pointer; }
+.screen.mm.mm-loading.ready .mm-lstate { color: #fff; animation: mm-pulse 2s infinite; }
+.screen.mm.mm-loading.ready .mm-lstate s { background: #7cc4ff; box-shadow: 0 0 8px #7cc4ff; animation: none; }
