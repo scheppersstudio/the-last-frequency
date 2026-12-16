@@ -1,5 +1,5 @@
 // npm run test:smoke  (builds first, see package.json)
-// Serves dist/ with `vite preview`, opens it in Chromium, holds W for a moment so the
+// Serves dist/ with `vite preview`, opens it in Chromium, holds S for a moment so the
 // controller runs, waits 10 s, fails on any console error / page error / failed request,
 // and saves reports/smoke.png.
 // SMOKE_URL=http://localhost:5173/ node scripts/smoke.mjs  -> test a running dev server instead.
@@ -41,10 +41,11 @@ try {
   console.log(`[smoke] opening ${url}`);
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForTimeout(4000);
-  // Walk forward and toggle the flashlight twice to exercise input + controller.
-  await page.keyboard.down('KeyW');
+  // Walk (backwards: the spawn faces the crashed car) and toggle the flashlight twice.
+  const start = await page.evaluate(() => window.__game?.player.position.toArray());
+  await page.keyboard.down('KeyS');
   await page.waitForTimeout(1800);
-  await page.keyboard.up('KeyW');
+  await page.keyboard.up('KeyS');
   await page.keyboard.press('KeyF'); // off
   await page.waitForTimeout(1500);
   await page.keyboard.press('KeyF'); // on again
@@ -56,7 +57,7 @@ try {
     return {
       state: g.state,
       scene: g.scenes?.currentKey,
-      z: g.player?.position.z,
+      pos: g.player?.position.toArray(),
       quality: g.renderer?.quality.level,
       fps: g.renderer?.quality.fps,
       draws: g.renderer?.renderer.info.render.calls,
@@ -65,7 +66,10 @@ try {
   });
   console.log('[smoke] game state', state);
   if (!state || state.scene !== 'forest' || state.state !== 'playing') errors.push('game did not reach playing state in forest');
-  else if (!(state.z < 5.5)) errors.push(`player did not move forward (z=${state.z})`);
+  else {
+    const moved = Math.hypot(state.pos[0] - start[0], state.pos[2] - start[2]);
+    if (!(moved > 0.3)) errors.push(`player did not move (moved ${moved.toFixed(2)} m)`);
+  }
   if (state?.debugVisible) errors.push('debug overlay visible without F3');
 
   await page.screenshot({ path: resolve(root, 'reports/smoke.png') });

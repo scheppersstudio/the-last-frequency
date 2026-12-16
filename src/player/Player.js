@@ -63,7 +63,7 @@ export class Player {
     const { world } = physics;
     this.physics = physics;
     const p = spawn.position ?? new THREE.Vector3(0, 0, 0);
-    this.spawn = { position: p.clone(), yaw: spawn.yaw ?? 0 };
+    this.spawn = { position: p.clone(), yaw: spawn.yaw ?? 0, pitch: spawn.pitch ?? 0 };
 
     const centre = { x: p.x, y: p.y + this.centreToFeet + 0.05, z: p.z };
     this.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(centre.x, centre.y, centre.z));
@@ -82,17 +82,20 @@ export class Player {
     this.prevPos.copy(this.currPos);
     this.velocity.set(0, 0, 0);
     this.yaw = this.spawn.yaw;
-    this.pitch = 0;
+    this.pitch = this.spawn.pitch;
     this.grounded = false;
     this.updateCamera(1, 0);
   }
 
-  /** Mouse look, applied every rendered frame for minimum latency. */
-  look() {
+  /** Mouse look (+ arrow keys), applied every rendered frame for minimum latency. */
+  look(dt = 0) {
     if (!this.enabled) return;
     const s = this.cfg.lookSensitivity;
-    this.yaw -= this.input.mouseDX * s;
-    this.pitch -= this.input.mouseDY * s;
+    const inp = this.input;
+    const keyYaw = (inp.isDown('ArrowLeft') ? 1 : 0) - (inp.isDown('ArrowRight') ? 1 : 0);
+    const keyPitch = (inp.isDown('ArrowUp') ? 1 : 0) - (inp.isDown('ArrowDown') ? 1 : 0);
+    this.yaw -= inp.mouseDX * s - keyYaw * 1.9 * dt;
+    this.pitch -= inp.mouseDY * s - keyPitch * 1.4 * dt;
     this.pitch = THREE.MathUtils.clamp(this.pitch, -1.53, 1.53);
     if (this.input.wasPressed('Space')) this.jumpBuffer = 0.15;
   }

@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "optimize": "node scripts/optimize.mjs",
-    "test:smoke": "npm run build && node scripts/smoke.mjs"
+    "test:smoke": "npm run build && node scripts/smoke.mjs",
+    "test:opening": "npm run build && node scripts/opening.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

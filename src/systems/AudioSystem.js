@@ -28,7 +28,18 @@ export class AudioSystem {
     events.on('player:footstep', ({ surface, sprint }) => this.footstep(surface, sprint));
     events.on('player:land', ({ speed }) => this.footstep(null, true, Math.min(1, speed / 8)));
     events.on('flashlight:toggle', () => this.play('flashlight_click', { volume: 0.5 }));
-    events.on('game:pause', () => this.ambience?.pause());
+    this.ambienceVolume = 0.5;
+    this.duck = 1;
+    events.on('scanner:toggle', ({ active }) => {
+      this.duck = active ? 0.25 : 1;
+      if (this.ambience) this.ambience.fade(this.ambience.volume(), this.ambienceVolume * this.duck, 350);
+      if (active) this.startHum();
+      else this.stopHum();
+    });
+    events.on('game:pause', () => {
+      this.ambience?.pause();
+      this.stopHum();
+    });
     events.on('game:resume', () => this.ambience && !this.ambience.playing() && this.ambience.play());
   }
 
@@ -38,6 +49,11 @@ export class AudioSystem {
     const howl = file ? new Howl({ src: [assets.url(file)], ...opts }) : null;
     this.sounds.set(name, howl);
     return howl;
+  }
+
+  /** Voice-over clip (e.g. 'vo/f_mara_01') or null if the file does not exist. */
+  voice(name) {
+    return this.#get(name);
   }
 
   play(name, { volume = 1, rate = 1 } = {}) {
@@ -70,8 +86,97 @@ export class AudioSystem {
     this.ambience = name ? this.#get(name, { loop: true, volume: 0 }) : null;
     if (this.ambience) {
       this.ambience.play();
-      this.ambience.fade(0, volume, 1500);
+      this.ambienceVolume = volume;
+      this.ambience.fade(0, volume * this.duck, 1500);
     }
+  }
+
+  // --- Procedural radio sounds (Web Audio, no files needed) -------------------------
+  // The AudioContext is created lazily on first use, which always follows a key press.
+
+  #ctx() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      this.ctx = new AC();
+      this.out = this.ctx.createGain();
+      this.out.connect(this.ctx.destination);
+      const len = this.ctx.sampleRate * 2;
+      this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const d = this.noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    this.out.gain.value = Howler.volume();
+    return this.ctx;
+  }
+
+  /** Short sine beep (scanner tracking). */
+  beep(freq = 1400, duration = 0.05, volume = 0.12) {
+    const ctx = this.#ctx();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(volume, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(g).connect(this.out);
+    osc.start(t);
+    osc.stop(t + duration + 0.02);
+  }
+
+  /** Band-passed noise burst: radio crackle / static dissolve. */
+  staticBurst(duration = 0.6, volume = 0.25, freq = 2200) {
+    const ctx = this.#ctx();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = freq;
+    bp.Q.value = 0.7;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    // crackly envelope: a few random spikes
+    for (let i = 0; i < 6; i++) g.gain.setValueAtTime(volume * (0.3 + Math.random() * 0.7), t + (i / 6) * duration);
+    g.gain.linearRampToValueAtTime(0.0001, t + duration);
+    src.connect(bp).connect(g).connect(this.out);
+    src.start(t, Math.random());
+    src.stop(t + duration + 0.05);
+  }
+
+  /** Low static bed while the scanner is open. */
+  startHum() {
+    const ctx = this.#ctx();
+    if (!ctx || this.hum) return;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'bandpass';
+    lp.frequency.value = 900;
+    lp.Q.value = 0.5;
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    g.gain.linearRampToValueAtTime(0.035, ctx.currentTime + 0.3);
+    src.connect(lp).connect(g).connect(this.out);
+    src.start();
+    this.hum = { src, g };
+  }
+
+  stopHum() {
+    if (!this.hum || !this.ctx) return;
+    const { src, g } = this.hum;
+    g.gain.cancelScheduledValues(this.ctx.currentTime);
+    g.gain.setValueAtTime(g.gain.value, this.ctx.currentTime);
+    g.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.25);
+    src.stop(this.ctx.currentTime + 0.3);
+    this.hum = null;
   }
 
   setMasterVolume(v) {

@@ -1,6 +1,9 @@
 import { events } from '../core/EventBus.js';
 
-/** Current-objective tracker. One active objective at a time, shown top-left by the UI. */
+/**
+ * Current-objective tracker. One active objective at a time, shown top-right as
+ * "CURRENT OBJECTIVE / <mission title> / <text>".
+ */
 export class ObjectiveSystem {
   constructor({ ui }) {
     this.ui = ui;
@@ -8,11 +11,12 @@ export class ObjectiveSystem {
     this.completed = new Set();
   }
 
-  set(id, text) {
+  /** set(id, text, title?) — title is the mission name (THE CALL, DEAD AIR, ...). */
+  set(id, text, title = '') {
     if (this.completed.has(id)) return;
-    this.current = { id, text };
-    this.ui.setObjective(text);
-    events.emit('objective:set', { id, text });
+    this.current = { id, text, title };
+    this.ui.setObjective(text, title);
+    events.emit('objective:set', { id, text, title });
   }
 
   complete(id) {

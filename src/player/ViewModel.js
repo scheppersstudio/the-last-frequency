@@ -58,6 +58,12 @@ export class ViewModel {
     }));
   }
 
+  /** Hide the handheld entirely (before the radio is picked up). Showing raises it into view. */
+  setHidden(hidden) {
+    if (!hidden && !this.anchor.visible) this.raise = 0;
+    this.anchor.visible = !hidden;
+  }
+
   equip(name, instant = false) {
     if (!this.items[name] || name === this.current) return;
     if (instant || !this.current) {

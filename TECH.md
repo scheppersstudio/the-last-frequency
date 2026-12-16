@@ -5,6 +5,7 @@
 - JavaScript (ES2022 modules), runs in the browser only
 - HTML + CSS for the UI overlay
 - No game engine. Rendering, physics and audio come from the libraries below.
+- Browser Web Audio API (built in, no library) synthesises the radio crackle, scanner beeps and static.
 
 ## Runtime libraries
 
@@ -26,7 +27,7 @@ transcoder (Apache-2.0), meshoptimizer decoder (MIT).
 | --- | --- | --- | --- |
 | [Vite](https://vite.dev) | 8.4.4 | MIT | Dev server + production build (`base: './'`) |
 | [@gltf-transform/cli](https://gltf-transform.dev) | 4.5.1 | MIT | `npm run optimize` (meshopt, WebP, 1024 px textures) |
-| [Playwright](https://playwright.dev) | 1.66.0 | Apache-2.0 | `npm run test:smoke` (headless Chromium) |
+| [Playwright](https://playwright.dev) | 1.66.0 | Apache-2.0 | `npm run test:smoke`, `npm run test:opening` (headless Chromium) |
 | Node.js | 24.x | MIT | Build tooling |
 
 ## AI tools

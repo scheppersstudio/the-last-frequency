@@ -24,6 +24,7 @@ npm run dev          # http://localhost:5173
 | `npm run preview` | Serve `dist/` locally |
 | `npm run optimize` | `public/assets/models/raw/*.glb` → `public/assets/models/` (meshopt, textures ≤1024 px, WebP) |
 | `npm run test:smoke` | Build, open it in headless Chromium for ~10 s, fail on any console error, save `reports/smoke.png` |
+| `npm run test:opening` | Build, play the forest opening with scripted input, check the 60-second rule, save `reports/opening-*.png` |
 
 First time running the smoke test: `npx playwright install chromium`.
 
@@ -37,6 +38,8 @@ First time running the smoke test: `npx playwright install chromium`.
 | Space | Jump |
 | E | Interact |
 | F | Flashlight |
+| R | Radio scanner |
+| Arrow keys | Look (keyboard alternative to the mouse) |
 | 1 / 2 | Radio / emitter |
 | Esc | Pause (quality: Low / Med / High) |
 | F3 | Debug / FPS overlay (PgUp/PgDn switch scene while open) |
@@ -49,23 +52,13 @@ missing assets never cause errors; placeholders are used instead.
 - **Handheld models:** `models/radio.glb`, `models/emitter.glb`. They replace the placeholder meshes automatically.
 - **Textures:** `textures/<set>_<basecolor|normal|roughness|ao>.<png|jpg|webp|ktx2>`. Sets: `forest_ground`, `forest_path`, `facility_wall`, `facility_floor`, `reactor_wall`, `reactor_floor`.
 - **Audio:** `audio/footstep_<dirt|concrete|metal>_<n>.ogg`, `flashlight_click`, `forest_ambience`, `facility_hum`, `reactor_drone` (ogg/mp3/wav/webm/m4a).
+- **Voice-over:** `audio/vo/<line id>.mp3` (ids in `src/data/dialogue.js`, e.g. `f_mara_01.mp3`). The subtitle then lasts as long as the clip.
+- **Forest models:** `models/car.glb`, `cabin.glb` (door on +z, ~5 × 4.4 m), `tree_dead_01..03.glb`, `rock_01..02.glb`. Trees/rocks are instanced. Texture set `bark` is used for procedural trees.
 - Put raw Tripo exports in `models/raw/` and run `npm run optimize`. `raw/` is excluded from builds.
 
 ## Folder map
 
-```
-src/core      game loop (Game), EventBus, Input, Renderer + Quality presets, Environment
-              (fog, moon, shadows), SceneManager (fades), AssetLoader (GLB/meshopt/Draco/KTX2), Physics
-src/player    Player (Rapier character controller, head bob, footsteps), Flashlight, ViewModel
-src/systems   interaction, scanner, weapon, objectives, dialogue, endings, audio
-src/enemies   enemy base class (stub)
-src/scenes    BaseScene, ForestScene, FacilityScene, ReactorScene
-src/ui        UI overlay, DebugOverlay (F3), style.css
-scripts/      optimize.mjs, smoke.mjs
-public/assets models/raw, models, textures, audio, hdri
-ai-logs/      exported Claude Code session logs
-reports/      smoke screenshot + session reports
-```
+`src/core` engine, `src/player`, `src/systems`, `src/enemies`, `src/scenes`, `src/ui`, `src/data`, `scripts/`, `public/assets`. Full map in [CLAUDE.md](CLAUDE.md#folder-map).
 
 ## Docs
 
@@ -73,4 +66,4 @@ reports/      smoke screenshot + session reports
 - [TECH.md](TECH.md): languages, libraries, AI tools, services
 - [CREDITS.md](CREDITS.md): asset sources and licences
 - [PLAYTEST.md](PLAYTEST.md): playtest issues
-- `GAME_DESIGN.md` / `CLAUDE.md`: design doc and AI working rules (to be added to the repo)
+- [GAME_DESIGN.md](GAME_DESIGN.md) / [CLAUDE.md](CLAUDE.md): design doc and AI working rules

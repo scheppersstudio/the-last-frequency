@@ -35,6 +35,8 @@ export class Game {
     this.accumulator = 0;
     this.last = 0;
     this.smoke = new URLSearchParams(location.search).has('smoke');
+    this.playTime = 0; // seconds of actual play since New Game (pauses/fades excluded)
+    this.metrics = {}; // first-time milestones in playTime seconds (read by tests)
   }
 
   async init() {
@@ -85,6 +87,11 @@ export class Game {
     this.renderer.renderer.setAnimationLoop((t) => this.#tick(t));
   }
 
+  /** Records the first time a milestone happens (playTime seconds). */
+  mark(name) {
+    if (this.metrics[name] === undefined) this.metrics[name] = +this.playTime.toFixed(2);
+  }
+
   #setPlaying() {
     this.state = 'playing';
     this.player.enabled = true;
@@ -122,7 +129,8 @@ export class Game {
 
     this.player.enabled = playing;
     if (playing) {
-      this.player.look();
+      this.player.look(dt);
+      this.playTime += dt;
       if (input.wasPressed('KeyF')) this.flashlight.toggle();
     }
 
@@ -145,7 +153,7 @@ export class Game {
     this.viewModel.update(dt, this.player, input);
     this.interaction.update(this.physics, this.player, playing);
     this.weapon.update(dt, playing);
-    this.scanner.update(dt);
+    this.scanner.update(dt, playing);
     this.dialogue.update(dt);
     this.scenes.update(dt);
     this.environment.update(this.player.position, this.camera);

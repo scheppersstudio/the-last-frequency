@@ -2,6 +2,7 @@
   --ui-fg: #d9dee6;
   --ui-dim: #8a93a3;
   --ui-accent: #7fe0a8;
+  --ui-scan: #8fd3ff;
   font-family: 'Rajdhani', system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -29,18 +30,67 @@ html, body {
   border-radius: 3px; font: inherit; text-align: center; color: var(--ui-accent);
 }
 
+/* Subtitles: cinematic, no box. Speaker always in caps. */
 #subtitle {
-  position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); max-width: min(900px, 80vw);
-  text-align: center; font-size: 24px; font-weight: 500; line-height: 1.3; padding: 6px 16px;
-  background: rgba(0, 0, 0, 0.45); border-radius: 4px; text-shadow: 0 1px 3px #000;
+  position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); width: min(900px, 56vw);
+  text-align: center; font-size: 26px; font-weight: 500; line-height: 1.35; letter-spacing: 0.02em; color: #eef2f7;
+  text-shadow: 0 0 14px rgba(0, 0, 0, 0.95), 0 2px 4px rgba(0, 0, 0, 0.9);
 }
-#subtitle .speaker { color: var(--ui-accent); font-weight: 700; margin-right: 8px; text-transform: uppercase; }
+#subtitle .speaker { font-weight: 700; margin-right: 10px; letter-spacing: 0.12em; color: #f3f5f8; }
+#subtitle.radio .speaker { color: var(--ui-scan); }
+#subtitle.radio .line {
+  color: #d8ecff;
+  text-shadow: -1px 0 rgba(255, 70, 90, 0.35), 1px 0 rgba(90, 200, 255, 0.45), 0 0 14px rgba(0, 0, 0, 0.95), 0 2px 4px #000;
+  animation: radio-jitter 3.1s steps(1) infinite;
+}
+#subtitle.whisper { font-size: 22px; font-style: italic; opacity: 0.78; letter-spacing: 0.08em; }
+@keyframes radio-jitter {
+  0%, 100% { transform: none; opacity: 1; }
+  41% { transform: translateX(1.5px) skewX(-4deg); opacity: 0.8; }
+  42% { transform: translateX(-1px); opacity: 1; }
+  77% { opacity: 0.65; }
+  78% { opacity: 1; }
+}
 
+/* Objective box, top-right (mockup: thin type, blue accent rule). */
 #objective {
-  position: absolute; left: 32px; top: 28px; font-size: 18px; font-weight: 600; letter-spacing: 0.08em;
-  color: var(--ui-fg); text-shadow: 0 1px 3px #000; opacity: 0.9; transition: opacity 0.6s;
+  position: absolute; right: 34px; top: 30px; min-width: 260px; max-width: 360px; padding: 10px 16px 12px 18px;
+  border-right: 2px solid var(--ui-scan); text-align: right;
+  background: linear-gradient(to left, rgba(10, 18, 30, 0.55), rgba(10, 18, 30, 0));
+  text-shadow: 0 1px 3px #000;
 }
-#objective::before { content: 'OBJECTIVE'; display: block; font-size: 12px; color: var(--ui-dim); letter-spacing: 0.25em; }
+#objective .label { font-size: 12px; font-weight: 600; letter-spacing: 0.32em; color: var(--ui-scan); opacity: 0.85; }
+#objective .title { margin-top: 4px; font-size: 24px; font-weight: 700; letter-spacing: 0.14em; color: #f2f5f9; }
+#objective .text { margin-top: 2px; font-size: 17px; font-weight: 500; letter-spacing: 0.05em; color: var(--ui-dim); }
+#objective.updated { animation: obj-in 1.4s ease-out; }
+@keyframes obj-in {
+  0% { opacity: 0; transform: translateX(18px); }
+  18% { opacity: 1; transform: none; }
+  30%, 50% { border-right-color: #fff; }
+}
+
+#hint {
+  position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); font-size: 20px; font-weight: 600;
+  letter-spacing: 0.2em; color: #e6f2ff; text-shadow: 0 0 10px rgba(80, 170, 255, 0.6), 0 1px 3px #000; animation: pulse 1.8s infinite;
+}
+#hint kbd {
+  display: inline-block; min-width: 28px; padding: 0 7px; margin-right: 10px; border: 1px solid var(--ui-scan);
+  border-radius: 3px; font: inherit; color: var(--ui-scan); letter-spacing: 0;
+}
+#toast {
+  position: absolute; right: 34px; top: 136px; font-size: 15px; font-weight: 600; letter-spacing: 0.18em;
+  color: var(--ui-scan); text-shadow: 0 1px 3px #000;
+}
+
+/* Scanner waveform panel, bottom-left. */
+#scanner {
+  position: absolute; left: 24px; bottom: 26px; width: 240px; padding: 8px 12px 10px;
+  border: 1px solid rgba(140, 205, 255, 0.35); background: rgba(8, 20, 34, 0.45);
+  box-shadow: 0 0 18px rgba(90, 170, 255, 0.15) inset;
+}
+#scanner .head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; letter-spacing: 0.25em; color: var(--ui-scan); margin-bottom: 4px; }
+#scanner canvas { display: block; width: 216px; height: 58px; }
+#ui.hud-off #objective, #ui.hud-off #hint, #ui.hud-off #scanner, #ui.hud-off #toast { display: none; }
 
 #fade { position: fixed; inset: 0; background: #000; opacity: 1; z-index: 20; pointer-events: none; }
 

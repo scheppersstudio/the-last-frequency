@@ -27,3 +27,19 @@ Vite + JavaScript ES modules, three.js, @dimforge/rapier3d-compat, postprocessin
 
 ## Keep tokens low
 Read only the files you need. Don't re-read large files you already know. Prefer small focused edits.
+
+## Folder map
+
+```
+src/core      game loop (Game), EventBus, Input, Renderer + Quality presets, Environment
+              (fog, moon, shadows), SceneManager (fades), AssetLoader (GLB/meshopt/Draco/KTX2), Physics
+src/player    Player (Rapier character controller, head bob, footsteps), Flashlight, ViewModel
+src/systems   interaction, scanner, weapon, objectives, dialogue, endings, audio
+src/enemies   enemy base class (stub)
+src/scenes    BaseScene, ForestScene, FacilityScene, ReactorScene
+src/ui        UI overlay, DebugOverlay (F3), style.css
+scripts/      optimize.mjs, smoke.mjs
+public/assets models/raw, models, textures, audio, hdri
+ai-logs/      exported Claude Code session logs
+reports/      smoke screenshot + session reports
+```

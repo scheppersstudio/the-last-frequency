@@ -4,6 +4,7 @@ import {
   VignetteEffect, NoiseEffect, SMAAEffect, SMAAPreset, BlendFunction,
 } from 'postprocessing';
 import { Quality } from './Quality.js';
+import { ScannerEffect } from './ScannerEffect.js';
 import { events } from './EventBus.js';
 
 /**
@@ -54,6 +55,12 @@ export class Renderer {
     this.vignette = new VignetteEffect({ offset: 0.32, darkness: 0.62 });
     this.composer.addPass(new EffectPass(camera, this.bloom, this.toneMapping, this.vignette));
 
+    // Radio scanner overlay: own pass (it samples neighbouring pixels), only enabled while visible.
+    this.scannerFx = new ScannerEffect();
+    this.scannerPass = new EffectPass(camera, this.scannerFx);
+    this.scannerPass.enabled = false;
+    this.composer.addPass(this.scannerPass);
+
     this.smaa = new SMAAEffect({ preset: SMAAPreset[this.quality.preset.smaa] });
     // Film grain after AA so it isn't smoothed away. Premultiplied: stays out of the blacks.
     this.grain = new NoiseEffect({ premultiply: true, blendFunction: BlendFunction.ADD });
@@ -61,6 +68,12 @@ export class Renderer {
     this.composer.addPass(new EffectPass(camera, this.smaa, this.grain));
 
     this.applyQuality();
+  }
+
+  /** 0..1 scanner overlay strength. */
+  setScannerLevel(v) {
+    this.scannerFx.level = v;
+    this.scannerPass.enabled = v > 0.002;
   }
 
   applyQuality() {

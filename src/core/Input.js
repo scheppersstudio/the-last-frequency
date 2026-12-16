@@ -16,7 +16,7 @@ export class Input {
 
     window.addEventListener('keydown', (e) => {
       // Keep browser shortcuts from stealing game keys (F3 = find, Space = scroll).
-      if (['F3', 'Space', 'Tab'].includes(e.code)) e.preventDefault();
+      if (['F3', 'Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (!e.repeat) this.pressed.add(e.code);
       this.down.add(e.code);
     });

@@ -6,7 +6,9 @@
  *  player:footstep {surface, sprint}  player:jump  player:land {speed}
  *  flashlight:toggle {on}  interact {target}  interact:focus {target|null}
  *  quality:changed {level, auto}  game:pause  game:resume
- *  objective:set {id, text}  objective:complete {id}  dialogue:line {speaker, text}
+ *  objective:set {id, text, title}  objective:complete {id}  dialogue:line / dialogue:end {id, speaker, text}
+ *  scanner:toggle {active}  scanner:signal {strength}  scanner:marking {id, label}
+ *  echo_first_encounter {position}  (forest, near the comm tower)
  */
 export class EventBus {
   constructor() {

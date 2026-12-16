@@ -51,9 +51,11 @@ export class Environment {
       fogColor: 0x070a10, fogDensity: 0.045,
       moonIntensity: 0.9, moonColor: 0x9fb4ff,
       hemiIntensity: 0.35, hemiSky: 0x2a3450, hemiGround: 0x0a0806,
-      sky: true,
+      sky: true, moonDir: [-0.42, 0.4, -0.8],
       ...env,
     };
+    this.moonDir.set(...e.moonDir).normalize();
+    this.moonSprite.position.copy(this.moonDir).multiplyScalar(SKY_DISTANCE);
     this.scene.fog.color.set(e.fogColor);
     this.scene.fog.density = e.fogDensity;
     this.scene.background.set(e.fogColor);
