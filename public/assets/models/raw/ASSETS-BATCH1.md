@@ -23,3 +23,10 @@ Notes
 - Triangles: GLBs are meshopt-compressed; measure with `gltf-transform inspect`. Expect these to be far above the 2k-8k targets until simplified.
 - Preview: tripo_get_model_asset returns only short-lived signed image URLs (expire 17 Dec 2026), so they are not stored here. Fetch a fresh one with the model id.
 - Radio: still unfinished when this file was written; not downloaded.
+
+night.hdr | Poly Haven "Rogland Clear Night" (Greg Zaal) | CC0 | 16 Dec
+textures/bark | Poly Haven "Knotted Pine Bark" | CC0 | 16 Dec
+textures/concrete | Poly Haven "Concrete Layers" | CC0 | 16 Dec
+textures/metal_rust | Poly Haven "Rusty Metal 05" | CC0 | 16 Dec
+textures/metal_floor | Poly Haven "Metal Plate" | CC0 | 16 Dec
+textures/ground | Poly Haven "Forrest Ground 01" | CC0 | 16 Dec
