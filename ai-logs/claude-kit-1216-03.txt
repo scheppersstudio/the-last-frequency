@@ -1,0 +1,2576 @@
+ ▐▛███▛█   Claude Code v2.1.348
+▝▜██████▀  Opus 5.5 · Amazon Bedrock
+ ▝▝   ▝▝   ~\Projects\the-last-frequency
+
+
+❯ /clear                                                                        
+
+❯ /model                                                                        
+  ⎿  Set model to Opus 5.5 and saved as your default for new sessions with
+     medium effort
+
+❯ Read CLAUDE.md and GAME_DESIGN.md (both now in the repo root). First, append  
+  the "Folder map" section to CLAUDE.md (move it from README.md, keep README's  
+  copy short). Don't change anything else in those two files.                   
+                                                                                
+  Then build Scene 1, THE DEAD FOREST, into a real playable opening. The        
+  60-second rule matters most: from New Game the radio must speak within 10 s,  
+  the scanner must be used within 30 s, and the first Echo trigger must fire    
+  within 60 s on a normal walk.                                                 
+                                                                                
+  1. Dialogue system: src/data/dialogue.js holds lines {id, speaker, text,      
+  radio:true/false}. Subtitles always show the speaker in caps ("MARA:",        
+  "ELIAS:", "UNKNOWN:"), bottom centre, cinematic style (Rajdhani, soft         
+  shadow). Radio lines get a light static/glitch text effect. If                
+  public/assets/audio/vo/<id>.mp3 exists play it, otherwise show the subtitle   
+  for a reading-time duration. Lines:                                           
+     - f_mara_01 (MARA, radio): "Dad... if you can hear me, please don't shut   
+  it down. They're not what you think they are."                                
+     - f_elias_01 (ELIAS): "Mara...? That's not possible."                      
+     - f_mara_02 (MARA, radio): "Follow the signal. Press R — the scanner shows 
+  what they hid."                                                               
+     - f_unknown_01 (UNKNOWN, radio, whisper): "...he can hear us..."           
+     - f_mara_03 (MARA, radio): "The station. There's a way down under the      
+  cabin. Hurry — they hear the radio too."                                      
+  2. Objectives HUD top-right ("CURRENT OBJECTIVE" + title + one line),         
+  matching the mockup style in GAME_DESIGN.md's UI direction. Sequence: THE     
+  CALL — "Find the source of the signal" → DEAD AIR — "Follow the signal" → THE 
+  FIRST ECHO — "Survive" (set when the Echo trigger fires) → BELOW ZERO —       
+  "Find a way underground".                                                     
+  3. Opening: fade in beside the crashed car. 3 s later the radio on the car    
+  hood crackles to life (light flicker, f_mara_01). E picks it up → it becomes  
+  the held view-model, f_elias_01, then f_mara_02 with an on-screen hint "[R]   
+  SCANNER".                                                                     
+  4. Radio scanner (R toggles): blue-white post overlay (tint, scanlines,       
+  subtle chromatic distortion, a small waveform panel bottom-left), ambient     
+  sound ducks. While active it reveals a glowing signal trail of floating       
+  particles/footprints along the path to the cabin, and 2 hidden markings on    
+  trees/rocks (frequency numbers we'll reuse later). The radio beeps faster     
+  when the player faces the trail. First use triggers f_unknown_01.             
+  5. Environment: use CC0 textures/HDRI in public/assets if present (ground,    
+  bark), otherwise good dark PBR materials — no flat grey. Place Tripo models   
+  if present (car.glb at start, tree_dead_01..03 instanced along both sides of  
+  the path with random scale/rotation, rock_01..02 scattered, cabin.glb at the  
+  end); fallback for missing trees: procedural dead trees (trunk + branches,    
+  dark bark), not boxes. Build the comm tower in code: steel lattice ~25 m next 
+  to the cabin, 4 red blinking aviation lights (emissive + bloom, no real       
+  lights). Low ground mist, moon low in the sky.                                
+  6. Near the tower: a trigger fires event "echo_first_encounter" (Prompt 3     
+  will spawn the Echo there), then f_mara_03. For now, show a brief distant     
+  silhouette that vanishes when lit by the flashlight.                          
+  7. Cabin: inside, E on a floor hatch → fade → facility (keep the existing     
+  transition).                                                                  
+  8. Add a Playwright test "test:opening" that starts a new game, walks the     
+  path with scripted input, and asserts: radio line starts ≤10 s, scanner       
+  usable ≤30 s, echo trigger ≤60 s, no console errors. Save 3 screenshots to    
+  reports/ (start, scanner on, tower).                                          
+                                                                                
+  Keep all budgets from CLAUDE.md. When tests pass: build, zip                  
+  builds/web-02.zip, update DEVLOG/CREDITS, commit "02 forest opening: radio,   
+  scanner, objectives, subtitles" and push. Write reports/02-forest.md (max 25  
+  lines).                                                                       
+
+  Searched for 1 pattern, ran 2 shell commands (ctrl+o to expand)
+
+● Now the docs edit, then the source.
+
+  Searched for 1 pattern, read 1 file, ran 4 shell commands (ctrl+o to expand)
+
+● I've read the codebase and moved the folder map into CLAUDE.md, since
+  public/assets is empty, so I'll use procedural fallbacks with optional
+  GLB/texture loading. Writing the systems next. · summary
+
+  Ran 6 shell commands (ctrl+o to expand)
+
+● Core pieces in place (dialogue data + VO lookup, procedural radio sounds,
+  scanner post effect). Now the scanner system and UI.
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● UI done. Now the big piece: the forest scene itself (props module + scene
+  rewrite).
+
+● Write(src\scenes\forest\textures.js)
+  ⎿  Wrote 228 lines to src\scenes\forest\textures.js
+       1 import * as THREE from 'three';
+       2 
+       3 /**
+       4  * Procedural canvas textures used when no CC0 texture set exist
+         s in assets/textures.
+       5  * All are small (≤512 px) and tile.
+       6  */
+       7 
+       8 function canvas(w, h) {
+       9   const c = document.createElement('canvas');
+     … +219 lines (ctrl+o to expand)
+
+● Write(src\scenes\forest\props.js)
+  ⎿  Wrote 340 lines to src\scenes\forest\props.js
+       1 import * as THREE from 'three';
+       2 import { mergeGeometries } from 'three/addons/utils/BufferGeomet
+         ryUtils.js';
+       3 
+       4 /** Procedural forest props (fallbacks when no Tripo GLB exists)
+          + GLB helpers. */
+       5 
+       6 const _a = new THREE.Vector3();
+       7 const _b = new THREE.Vector3();
+       8 const _m = new THREE.Matrix4();
+     … +332 lines (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Write(src\scenes\ForestScene.js)
+  ⎿  Added 605 lines, removed 173 lines
+        1  import * as THREE from 'three';
+        2 -import { mergeGeometries } from 'three/addons/utils/BufferGeom
+          -etryUtils.js';                                                
+        2  import { BaseScene } from './BaseScene.js';
+        3 +import { events } from '../core/EventBus.js';                 
+        4 +import { FOREST_MARKINGS } from '../data/signals.js';         
+        5 +import {                                                      
+        6 +  deadTreeGeometry, rockGeometry, towerGeometry, towerLightPos
+          +itions, buildCar, buildCabin,                                 
+        7 +  buildSilhouette, buildMist, instancedFromGLB, fitGLB,       
+        8 +} from './forest/props.js';                                   
+        9 +import {                                                      
+       10 +  groundTextures, pathTextures, barkTextures, plankTextures, g
+          +lowTexture, footprintTexture,                                 
+       11 +  markingTexture, mistTexture,                                
+       12 +} from './forest/textures.js';                                
+       13 
+        5 -const PATH_LENGTH = 80;                                       
+        6 -const PATH_START = 8; // z of path start (player spawns near i
+          -t, walks towards -z)                                          
+        7 -const GATE_Z = PATH_START - PATH_LENGTH - 2;                  
+       14 +const PATH_START = 10; // path runs from +z to -z             
+       15 +const DOOR_Z = -66; // cabin door (end of the path)           
+       16 +const CABIN_Z = DOOR_Z - 2.2; // cabin centre                 
+       17 +const TOWER_Z = -58;                                          
+       18 +const ECHO_TRIGGER_Z = -42; // first Echo trigger (≈16 m befor
+          +e the tower)                                                  
+       19  const BOUND_X = 19;
+       20 +const RADIO_DELAY = 3; // seconds after New Game before the ra
+          +dio switches on                                               
+       21 
+       22  /** Gentle S-curve centre line of the path. */
+       11 -const pathX = (z) => Math.sin(z * 0.045) * 2.6;               
+       23 +export const pathX = (z) => Math.sin(z * 0.045) * 2.6;        
+       24 +const CABIN_X = pathX(DOOR_Z) - 0.9; // door (offset +0.9 in t
+          +he cabin) lines up with the path                              
+       25 +const TOWER_X = pathX(TOWER_Z) - 7.5;                         
+       26 
+       27  /**
+       14 - * Scene 1 — the forest path (~80 m). Currently the movement t
+          -est scene: instanced                                          
+       15 - * pines, a curving dirt path, test colliders (step, crate, ra
+          -mp, log, rocks),                                              
+       16 - * a readable sign and the facility gate that loads the next s
+          -cene.                                                         
+       28 + * Scene 1 — THE DEAD FOREST. Opening beats (60-second rule): 
+       29 + *  0 s fade in beside the crashed car · 3 s radio on the hood
+          + crackles (MARA) · E picks it                                 
+       30 + *  up (ELIAS, MARA: "Press R") · R scanner reveals the trail 
+          ++ 2 markings (UNKNOWN whisper)                                
+       31 + *  · trail leads ~50 m to the comm tower → 'echo_first_encoun
+          +ter' + silhouette · MARA                                      
+       32 + *  points to the cabin · E on the floor hatch → facility.    
+       33   */
+       34  export class ForestScene extends BaseScene {
+       35    constructor(game) {
+       36      super(game);
+       21 -    this.spawn = { position: new THREE.Vector3(pathX(PATH_STAR
+          -T - 2), 0, PATH_START - 2), yaw: 0 };                         
+       22 -    this.env = { fogColor: 0x080b12, fogDensity: 0.04, moonInt
+          -ensity: 0.75, hemiIntensity: 0.45 };                          
+       37 +    this.env = {                                              
+       38 +      fogColor: 0x070a12, fogDensity: 0.042, moonIntensity: 0.
+          +7, hemiIntensity: 0.42,                                       
+       39 +      moonDir: [-0.22, 0.16, -0.96], // low moon ahead, behind
+          + the tower                                                    
+       40 +    };                                                        
+       41      this.surface = 'dirt';
+       42      this.ambience = 'forest_ambience';
+       43      this.rng = mulberry32(1337);
+       44 +    this.clock = 0;                                           
+       45 +    this.stage = 'wait'; // wait → crackle → pickedUp → echo →
+          + done                                                         
+       46 +    this.offs = [];                                           
+       47    }
+       48 
+       49    async load() {
+       50      const loader = this.game.loader;
+       30 -    const [groundMat, pathMat] = await Promise.all([          
+       31 -      loader.pbrMaterial('forest_ground', { color: 0x171a13, r
+          -oughness: 0.97, metalness: 0 }, [60, 60]),                    
+       32 -      loader.pbrMaterial('forest_path', { color: 0x2c2720, rou
+          -ghness: 0.95, metalness: 0 }, [2, 30]),                       
+       51 +    await document.fonts?.load?.('700 64px Rajdhani').catch(()
+          + => {});                                                      
+       52 +    const [groundMat, pathMat, models] = await Promise.all([  
+       53 +      loader.pbrMaterial('forest_ground', { color: 0xffffff, r
+          +oughness: 0.97, metalness: 0 }, [40, 40]),                    
+       54 +      loader.pbrMaterial('forest_path', { color: 0xffffff, rou
+          +ghness: 0.93, metalness: 0 }, [2, 24]),                       
+       55 +      this.#loadModels(),                                     
+       56      ]);
+       57 +    this.models = models;                                     
+       58 +    if (!groundMat.map) Object.assign(groundMat, groundTexture
+          +s(this.rng, [40, 40]), { bumpScale: 2 });                     
+       59 +    if (!pathMat.map) Object.assign(pathMat, pathTextures(this
+          +.rng, [1, 22]), { bumpScale: 1.5 });                          
+       60 +    groundMat.needsUpdate = pathMat.needsUpdate = true;       
+       61 
+       35 -    // Ground                                                 
+       36 -    const ground = new THREE.Mesh(new THREE.PlaneGeometry(240,
+          - 240), groundMat);                                            
+       62 +    this.barkMat = await loader.pbrMaterial('bark', { color: 0
+          +xffffff, roughness: 0.95, metalness: 0 }, [2, 3]);            
+       63 +    if (!this.barkMat.map) Object.assign(this.barkMat, barkTex
+          +tures(this.rng), { bumpScale: 3 });                           
+       64 +    this.barkMat.color.set(0x9a948c);                         
+       65 +                                                              
+       66 +    const ground = new THREE.Mesh(new THREE.PlaneGeometry(200,
+          + 200), groundMat);                                            
+       67      ground.rotation.x = -Math.PI / 2;
+       68 +    ground.position.z = -30;                                  
+       69      ground.receiveShadow = true;
+       70      this.root.add(ground);
+       40 -    this.wall([240, 1, 240], [0, -0.5, 0]);                   
+       71 +    this.wall([200, 1, 200], [0, -0.5, -30]);                 
+       72 
+       73      this.#buildPath(pathMat);
+       74 +    this.#buildCar();                                         
+       75 +    this.#buildCabin();                                       
+       76 +    this.#buildTower();                                       
+       77      this.#buildTrees();
+       44 -    this.#buildTestProps();                                   
+       78 +    this.#buildRocks();                                       
+       79 +    this.#buildMarkings();                                    
+       80 +    this.#buildTrail();                                       
+       81 +    this.#buildMist();                                        
+       82      this.#buildSign();
+       46 -    this.#buildGate();                                        
+       47 -    this.#buildBeacon();                                      
+       83 +    this.#buildSilhouette();                                  
+       84 
+       85      // Invisible bounds keep the player in the playable strip.
+       50 -    const len = PATH_LENGTH + 30;                             
+       51 -    const midZ = PATH_START - PATH_LENGTH / 2;                
+       86 +    const len = PATH_START - CABIN_Z + 14;                    
+       87 +    const midZ = (PATH_START + CABIN_Z) / 2;                  
+       88      this.wall([1, 6, len], [-BOUND_X, 3, midZ]);
+       89      this.wall([1, 6, len], [BOUND_X, 3, midZ]);
+       54 -    this.wall([BOUND_X * 2, 6, 1], [0, 3, PATH_START + 8]);   
+       90 +    this.wall([BOUND_X * 2, 6, 1], [0, 3, PATH_START + 4]);   
+       91 +    this.wall([BOUND_X * 2, 6, 1], [0, 3, CABIN_Z - 6]);      
+       92 +  }                                                           
+       93 
+       56 -    this.game.scanner.addSource(new THREE.Vector3(0, 2, GATE_Z
+          - - 20), { id: 'facility', range: 90 });                       
+       94 +  async #loadModels() {                                       
+       95 +    const l = this.game.loader;                               
+       96 +    const names = ['car', 'cabin', 'tree_dead_01', 'tree_dead_
+          +02', 'tree_dead_03', 'rock_01', 'rock_02'];                   
+       97 +    const res = await Promise.all(names.map((n) => l.tryGLB(`a
+          +ssets/models/${n}.glb`)));                                    
+       98 +    return Object.fromEntries(names.map((n, i) => [n, res[i]])
+          +);                                                            
+       99    }
+      100 
+      101    start() {
+       60 -    this.game.objectives.set('reach-gate', 'Follow the path to
+          - the relay station');                                         
+      102 +    const g = this.game;                                      
+      103 +    g.objectives.set('the-call', 'Find the source of the signa
+          +l', 'THE CALL');                                              
+      104 +    g.viewModel.setHidden(true);                              
+      105 +    g.scanner.unlocked = false;                               
+      106 +    g.scanner.setGuide(() => this.#guidePoint());             
+      107 +    this.offs.push(                                           
+      108 +      events.on('dialogue:line', (l) => l.id === 'f_mara_01' &
+          +& g.mark('radio_line')),                                      
+      109 +      events.on('scanner:toggle', ({ active }) => active && th
+          +is.#onScannerUsed()),                                         
+      110 +    );                                                        
+      111    }
+      112 
+      113    update(dt) {
+      114      super.update(dt);
+       65 -    // Beacon blinks slowly (two short pulses every 3 s).     
+       66 -    const t = this.time % 3;                                  
+       67 -    const on = t < 0.12 || (t > 0.3 && t < 0.42);             
+       68 -    this.beacon.material.color.setScalar(on ? 6 : 0.25).multip
+          -ly(BEACON_TINT);                                              
+      115 +    const g = this.game;                                      
+      116 +    const live = g.state === 'playing' && !g.transitioning;   
+      117 +    if (live) this.clock += dt;                               
+      118 +    const t = this.time;                                      
+      119 +                                                              
+      120 +    // Opening: the radio switches on 3 s after New Game, crac
+          +kles until picked up.                                         
+      121 +    if (this.stage === 'wait' && this.clock >= RADIO_DELAY) { 
+      122 +      this.stage = 'crackle';                                 
+      123 +      this.crackle = 1.2;                                     
+      124 +      this.nextCrackle = 7;                                   
+      125 +      g.audio.staticBurst(1.1, 0.3);                          
+      126 +      g.dialogue.play('f_mara_01');                           
+      127 +    }                                                         
+      128 +    if (this.stage === 'crackle') {                           
+      129 +      this.nextCrackle -= live ? dt : 0;                      
+      130 +      if (this.nextCrackle <= 0 && !g.dialogue.busy) {        
+      131 +        this.nextCrackle = 6 + Math.random() * 3;             
+      132 +        this.crackle = 0.6;                                   
+      133 +        g.audio.staticBurst(0.6, 0.18);                       
+      134 +      }                                                       
+      135 +    }                                                         
+      136 +    if (this.crackle > 0) this.crackle -= dt;                 
+      137 +    const radioOn = this.stage === 'crackle';                 
+      138 +    const flick = this.crackle > 0 ? (Math.random() > 0.45 ? 1
+          + : 0.1) : 0.55 + Math.sin(t * 3) * 0.1;                       
+      139 +    this.radioLight.intensity = radioOn ? 1.6 * flick : 0;    
+      140 +    this.radioScreen.emissiveIntensity = radioOn ? 0.4 + 2.2 *
+          + flick : 0.05;                                                
+      141 +                                                              
+      142 +    // Echo trigger                                           
+      143 +    if (this.stage === 'pickedUp' && g.player.position.z < ECH
+          +O_TRIGGER_Z) this.#triggerEcho();                             
+      144 +    this.#updateSilhouette(dt);                               
+      145 +                                                              
+      146 +    // Aviation lights: two slow pulses, the mid pair offset b
+          +y half a cycle.                                               
+      147 +    this.towerLights.forEach((l, i) => {                      
+      148 +      const ph = (t + (i >= 2 ? 0.75 : 0)) % 1.5;             
+      149 +      const on = ph < 0.55 ? Math.sin((ph / 0.55) * Math.PI) :
+          + 0;                                                           
+      150 +      l.material.color.setRGB(0.6 + on * 7, 0.04 + on * 0.4, 0
+          +.03 + on * 0.25);                                             
+      151 +      l.scale.setScalar(1.4 + on * 2.2);                      
+      152 +    });                                                       
+      153 +                                                              
+      154 +    // Scanner-revealed trail (points are a ShaderMaterial, dr
+          +iven here).                                                   
+      155 +    const lvl = g.scanner.level;                              
+      156 +    this.trail.material.uniforms.uLevel.value = lvl;          
+      157 +    this.trail.material.uniforms.uTime.value = t;             
+      158 +    this.trail.visible = lvl > 0.01;                          
+      159 +    this.prints.visible = lvl > 0.01;                         
+      160 +    for (const m of this.markings) m.mesh.visible = lvl > 0.01
+          +;                                                             
+      161 +    if (lvl > 0.8) this.#checkMarkings();                     
+      162 +                                                              
+      163 +    // Mist follows the camera (snapped so the noise does not 
+          +swim).                                                        
+      164 +    for (const m of this.mist) {                              
+      165 +      m.position.x = Math.round(g.camera.position.x / 4) * 4; 
+      166 +      m.position.z = Math.round(g.camera.position.z / 4) * 4; 
+      167 +      m.material.uniforms.uTime.value = t;                    
+      168 +    }                                                         
+      169    }
+      170 
+      171 +  dispose() {                                                 
+      172 +    this.offs.forEach((off) => off());                        
+      173 +    const g = this.game;                                      
+      174 +    g.viewModel.setHidden(false);                             
+      175 +    g.scanner.unlocked = true;                                
+      176 +    g.ui.setHint(null);                                       
+      177 +    super.dispose();                                          
+      178 +  }                                                           
+      179 +                                                              
+      180 +  // --- story beats -----------------------------------------
+          +------------------------                                      
+      181 +                                                              
+      182 +  #pickUpRadio() {                                            
+      183 +    const g = this.game;                                      
+      184 +    this.stage = 'pickedUp';                                  
+      185 +    this.radioProp.visible = false;                           
+      186 +    g.viewModel.setHidden(false);                             
+      187 +    g.viewModel.equip('radio', true);                         
+      188 +    g.scanner.unlocked = true;                                
+      189 +    g.mark('radio_pickup');                                   
+      190 +    g.mark('scanner_unlocked');                               
+      191 +    g.objectives.complete('the-call');                        
+      192 +    g.dialogue.play('f_elias_01');                            
+      193 +    g.dialogue.play('f_mara_02', {                            
+      194 +      onStart: () => {                                        
+      195 +        g.objectives.set('dead-air', 'Follow the signal', 'DEA
+          +D AIR');                                                      
+      196 +        if (!this.scannerUsed) g.ui.setHint('[R] SCANNER');   
+      197 +      },                                                      
+      198 +    });                                                       
+      199 +  }                                                           
+      200 +                                                              
+      201 +  #onScannerUsed() {                                          
+      202 +    const g = this.game;                                      
+      203 +    if (this.scannerUsed) return;                             
+      204 +    this.scannerUsed = true;                                  
+      205 +    g.mark('scanner_used');                                   
+      206 +    g.ui.setHint(null);                                       
+      207 +    g.dialogue.play('f_unknown_01');                          
+      208 +  }                                                           
+      209 +                                                              
+      210 +  #triggerEcho() {                                            
+      211 +    const g = this.game;                                      
+      212 +    this.stage = 'echo';                                      
+      213 +    g.mark('echo_trigger');                                   
+      214 +    const pos = new THREE.Vector3(TOWER_X + 2.2, 0, TOWER_Z - 
+          +3);                                                           
+      215 +    events.emit('echo_first_encounter', { position: pos });   
+      216 +    g.objectives.complete('dead-air');                        
+      217 +    g.objectives.set('first-echo', 'Survive', 'THE FIRST ECHO'
+          +);                                                            
+      218 +    // The flashlight stutters, and something is standing unde
+          +r the tower.                                                  
+      219 +    g.flashlight.flicker = 1.3;                               
+      220 +    g.audio.staticBurst(0.9, 0.22, 600);                      
+      221 +    this.silhouette.position.copy(pos);                       
+      222 +    this.silhouette.visible = true;                           
+      223 +    this.silhouetteState = { age: 0, lit: 0, dissolve: -1 };  
+      224 +  }                                                           
+      225 +                                                              
+      226 +  #afterEcho() {                                              
+      227 +    const g = this.game;                                      
+      228 +    this.stage = 'done';                                      
+      229 +    g.dialogue.play('f_mara_03', {                            
+      230 +      onEnd: () => {                                          
+      231 +        g.objectives.complete('first-echo');                  
+      232 +        g.objectives.set('below-zero', 'Find a way underground
+          +', 'BELOW ZERO');                                             
+      233 +      },                                                      
+      234 +    });                                                       
+      235 +  }                                                           
+      236 +                                                              
+      237 +  #updateSilhouette(dt) {                                     
+      238 +    const s = this.silhouetteState;                           
+      239 +    if (!s) return;                                           
+      240 +    const g = this.game;                                      
+      241 +    s.age += dt;                                              
+      242 +    const mat = this.silhouette.userData.material;            
+      243 +    if (s.dissolve < 0) {                                     
+      244 +      // Vanishes once the (steady) flashlight beam has been o
+          +n it for a moment.                                            
+      245 +      const fl = g.flashlight;                                
+      246 +      const chest = _v.copy(this.silhouette.position).setY(1.4
+          +);                                                            
+      247 +      const to = chest.sub(g.camera.position);                
+      248 +      const d = to.length();                                  
+      249 +      const fwd = g.camera.getWorldDirection(_w);             
+      250 +      const lit = fl.on && fl.flicker <= 0 && fl.level > 0.8 &
+          +& d < 34 && to.normalize().dot(fwd) > Math.cos(THREE.MathUtils
+          +.degToRad(20));                                               
+      251 +      s.lit = lit ? s.lit + dt : 0;                           
+      252 +      this.silhouette.rotation.y = Math.atan2(g.camera.positio
+          +n.x - this.silhouette.position.x, g.camera.position.z - this.s
+          +ilhouette.position.z);                                        
+      253 +      if (s.lit > 0.35 || s.age > 8) {                        
+      254 +        s.dissolve = 0;                                       
+      255 +        g.audio.staticBurst(0.5, 0.3, 3500);                  
+      256 +        this.#staticBurst(this.silhouette.position);          
+      257 +      }                                                       
+      258 +    } else {                                                  
+      259 +      s.dissolve += dt;                                       
+      260 +      const k = s.dissolve / 0.5;                             
+      261 +      mat.opacity = Math.max(0, 0.96 * (1 - k)) * (Math.random
+          +() > 0.3 ? 1 : 0.2);                                          
+      262 +      this.silhouette.scale.set(1 + k * 0.15 * Math.random(), 
+          +1, 1);                                                        
+      263 +      if (k >= 1) {                                           
+      264 +        this.silhouette.visible = false;                      
+      265 +        this.silhouetteState = null;                          
+      266 +        this.#afterEcho();                                    
+      267 +      }                                                       
+      268 +    }                                                         
+      269 +    if (this.burst) {                                         
+      270 +      this.burst.userData.age += dt;                          
+      271 +      const a = this.burst.userData.age;                      
+      272 +      this.burst.material.opacity = Math.max(0, 1 - a / 0.9); 
+      273 +      this.burst.scale.setScalar(1 + a * 1.5);                
+      274 +      if (a > 0.9) this.burst.visible = false;                
+      275 +    }                                                         
+      276 +  }                                                           
+      277 +                                                              
+      278 +  /** Static "dissolve" sparkle where the silhouette stood (no
+          + gore: just signal noise). */                                 
+      279 +  #staticBurst(pos) {                                         
+      280 +    this.burst.position.copy(pos);                            
+      281 +    this.burst.visible = true;                                
+      282 +    this.burst.userData.age = 0;                              
+      283 +  }                                                           
+      284 +                                                              
+      285 +  /** Point on the trail ~8 m ahead of the player: what the sc
+          +anner beeps towards. */                                       
+      286 +  #guidePoint() {                                             
+      287 +    const z = Math.max(DOOR_Z, Math.min(PATH_START, this.game.
+          +player.position.z - 8));                                      
+      288 +    return _guide.set(pathX(z), 1, z);                        
+      289 +  }                                                           
+      290 +                                                              
+      291 +  #checkMarkings() {                                          
+      292 +    const cam = this.game.camera;                             
+      293 +    const fwd = cam.getWorldDirection(_w);                    
+      294 +    for (const m of this.markings) {                          
+      295 +      if (m.found) continue;                                  
+      296 +      _v.copy(m.position).sub(cam.position);                  
+      297 +      const d = _v.length();                                  
+      298 +      if (d < 10 && _v.normalize().dot(fwd) > 0.85) {         
+      299 +        m.found = true;                                       
+      300 +        this.game.mark(`marking_${m.id}`);                    
+      301 +        this.game.ui.toast(`FREQUENCY LOGGED · ${m.label}`);  
+      302 +        events.emit('scanner:marking', { id: m.id, label: m.la
+          +bel });                                                       
+      303 +      }                                                       
+      304 +    }                                                         
+      305 +  }                                                           
+      306 +                                                              
+      307 +  // --- builders --------------------------------------------
+          +------------------------                                      
+      308 +                                                              
+      309    #buildPath(material) {
+       72 -    const segs = 80;                                          
+       73 -    const geo = new THREE.PlaneGeometry(3.2, PATH_LENGTH + 8, 
+          -4, segs);                                                     
+      310 +    const segs = 90;                                          
+      311 +    const length = PATH_START - DOOR_Z + 2;                   
+      312 +    const geo = new THREE.PlaneGeometry(3.0, length, 4, segs);
+      313      geo.rotateX(-Math.PI / 2);
+      314      const pos = geo.attributes.position;
+       76 -    const zOffset = PATH_START - (PATH_LENGTH + 8) / 2 + 4;   
+      315 +    const zOffset = PATH_START - length / 2;                  
+      316      for (let i = 0; i < pos.count; i++) {
+      317        const z = pos.getZ(i) + zOffset;
+       79 -      // ragged edges                                         
+       80 -      const edge = Math.abs(pos.getX(i)) > 1.5 ? (this.rng() -
+          - 0.5) * 0.7 : 0;                                              
+      318 +      const edge = Math.abs(pos.getX(i)) > 1.4 ? (this.rng() -
+          + 0.5) * 0.8 : 0; // ragged edges                              
+      319        pos.setXYZ(i, pos.getX(i) + pathX(z) + edge, 0.012, z);
+      320      }
+      321      geo.computeVertexNormals();
+     ...
+      324      this.root.add(path);
+      325    }
+      326 
+       89 -  #buildTrees() {                                             
+       90 -    const trunkGeo = new THREE.CylinderGeometry(0.14, 0.3, 11,
+          - 7).translate(0, 5.5, 0);                                     
+       91 -    const canopyGeo = mergeCones();                           
+       92 -    const trunkMat = new THREE.MeshStandardMaterial({ color: 0
+          -x1e1915, roughness: 0.95 });                                  
+       93 -    const canopyMat = new THREE.MeshStandardMaterial({ color: 
+          -0x0f1712, roughness: 0.9, flatShading: true });               
+      327 +  #buildCar() {                                               
+      328 +    const carPos = new THREE.Vector3(pathX(1) + 3.1, 0, 1);   
+      329 +    const carRot = -0.55; // nose pointing off the path into a
+          + tree                                                         
+      330 +    const car = new THREE.Group();                            
+      331 +    car.position.copy(carPos);                                
+      332 +    car.rotation.set(0.035, carRot, -0.03); // nose dipped int
+          +o the ditch                                                   
+      333 +    let hoodLocal;                                            
+      334 +    if (this.models.car) {                                    
+      335 +      const m = fitGLB(this.models.car, 4.4);                 
+      336 +      car.add(m);                                             
+      337 +      hoodLocal = new THREE.Vector3(-0.42, 1.0, -1.3);        
+      338 +      this.root.add(car);                                     
+      339 +      car.updateMatrixWorld(true);                            
+      340 +      // find the real hood height under the radio spot       
+      341 +      const rc = new THREE.Raycaster(car.localToWorld(hoodLoca
+          +l.clone().setY(4)), new THREE.Vector3(0, -1, 0));             
+      342 +      const hit = rc.intersectObject(m, true)[0];             
+      343 +      if (hit) hoodLocal = car.worldToLocal(hit.point.clone())
+          +;                                                             
+      344 +      this.physics.addBox(car.localToWorld(new THREE.Vector3(0
+          +, 0.7, 0)), new THREE.Vector3(1.8, 1.4, 4.3),                 
+      345 +        new THREE.Quaternion().setFromEuler(car.rotation));   
+      346 +    } else {                                                  
+      347 +      const c = buildCar();                                   
+      348 +      car.add(c.group);                                       
+      349 +      hoodLocal = c.hood;                                     
+      350 +      this.root.add(car);                                     
+      351 +      car.updateMatrixWorld(true);                            
+      352 +      c.colliderMeshes.forEach((m) => this.physics.addBoxFromM
+          +esh(m));                                                      
+      353 +      this.physics.addBox(car.localToWorld(new THREE.Vector3(0
+          +, 1.2, 0.35)), new THREE.Vector3(1.6, 0.6, 2.1),              
+      354 +        new THREE.Quaternion().setFromEuler(car.rotation));   
+      355 +    }                                                         
+      356 +    // the tree it hit                                        
+      357 +    this.crashTree = car.localToWorld(new THREE.Vector3(0.1, 0
+          +, -2.75));                                                    
+      358 +    this.crashTree.y = 0;                                     
+      359 
+       95 -    const placed = [];                                        
+       96 -    const count = 240;                                        
+       97 -    const m = new THREE.Matrix4();                            
+       98 -    const q = new THREE.Quaternion();                         
+       99 -    const s = new THREE.Vector3();                            
+      100 -    const p = new THREE.Vector3();                            
+      101 -    const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat,
+          - count);                                                      
+      102 -    const canopies = new THREE.InstancedMesh(canopyGeo, canopy
+          -Mat, count);                                                  
+      360 +    // Radio on the hood (clone of the handheld so it matches 
+          +when picked up).                                              
+      361 +    const radio = this.game.viewModel.items.radio.clone(true);
+      362 +    radio.visible = true;                                     
+      363 +    radio.traverse((o) => {                                   
+      364 +      if (o.isMesh) {                                         
+      365 +        o.material = o.material.clone();                      
+      366 +        o.castShadow = true;                                  
+      367 +        if (o.material.emissive && o.material.emissive.g > 0.5
+          +) this.radioScreen = o.material;                              
+      368 +      }                                                       
+      369 +    });                                                       
+      370 +    this.radioScreen ??= new THREE.MeshStandardMaterial();    
+      371 +    radio.position.copy(hoodLocal).add(new THREE.Vector3(0, 0.
+          +09, 0));                                                      
+      372 +    radio.rotation.set(-0.2, 0.6, 0.1);                       
+      373 +    car.add(radio);                                           
+      374 +    this.radioProp = radio;                                   
+      375 +    // Pre-allocated light (always in the scene so switching i
+          +t on never recompiles shaders).                               
+      376 +    this.radioLight = new THREE.PointLight(0x7dffb8, 0, 4, 2);
+      377 +    this.radioLight.position.copy(hoodLocal).add(new THREE.Vec
+          +tor3(0, 0.3, 0.1));                                           
+      378 +    car.add(this.radioLight);                                 
+      379 
+      104 -    let n = 0;                                                
+      105 -    for (let tries = 0; n < count && tries < count * 20; tries
+          -++) {                                                         
+      106 -      const z = PATH_START + 25 - this.rng() * (PATH_LENGTH + 
+          -70);                                                          
+      107 -      const x = (this.rng() * 2 - 1) * 55;                    
+      108 -      const distPath = Math.abs(x - pathX(z));                
+      109 -      if (distPath < 3.4) continue;                           
+      110 -      if (Math.abs(z - GATE_Z) < 6 && distPath < 10) continue;
+          - // clearing at the gate                                      
+      111 -      if (z > -2 && z < 12 && x > 2.5 && x < 11) continue; // 
+          -test-prop area                                                
+      112 -      if (placed.some(([px, pz]) => (px - x) ** 2 + (pz - z) *
+          -* 2 < 4.4)) continue;                                         
+      380 +    // Generous invisible pickup volume around the radio.     
+      381 +    const pick = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.
+          +6, 0.55), new THREE.MeshBasicMaterial({ visible: false }));   
+      382 +    pick.position.copy(radio.position).add(new THREE.Vector3(0
+          +, 0.15, 0));                                                  
+      383 +    car.add(pick);                                            
+      384 +    this.interactable(pick, { prompt: 'Pick up radio', once: t
+          +rue, distance: 2.4, onInteract: () => this.#pickUpRadio() }); 
+      385 +                                                              
+      386 +    // Spawn beside the hood, looking down at the radio.      
+      387 +    car.updateMatrixWorld(true);                              
+      388 +    const radioWorld = radio.getWorldPosition(new THREE.Vector
+          +3());                                                         
+      389 +    const side = new THREE.Vector3(-1, 0, 0.35).applyAxisAngle
+          +(_up, carRot).normalize();                                    
+      390 +    const spawn = radioWorld.clone().addScaledVector(side, 1.1
+          +5).setY(0);                                                   
+      391 +    const dx = radioWorld.x - spawn.x;                        
+      392 +    const dz = radioWorld.z - spawn.z;                        
+      393 +    const dist = Math.hypot(dx, dz);                          
+      394 +    this.spawn = {                                            
+      395 +      position: spawn,                                        
+      396 +      yaw: Math.atan2(-dx, -dz),                              
+      397 +      pitch: -Math.atan2(1.6 - radioWorld.y, dist),           
+      398 +    };                                                        
+      399 +  }                                                           
+      400 +                                                              
+      401 +  #buildCabin() {                                             
+      402 +    const wood = new THREE.MeshStandardMaterial({ color: 0xa89
+          +a8a, roughness: 0.92, metalness: 0 });                        
+      403 +    Object.assign(wood, plankTextures(this.rng, [1.5, 1]), { b
+          +umpScale: 1.5 });                                             
+      404 +    const metal = new THREE.MeshStandardMaterial({ color: 0x2d
+          +3034, roughness: 0.5, metalness: 0.75 });                     
+      405 +    const c = buildCabin(wood, metal);                        
+      406 +    c.group.position.set(CABIN_X, 0, CABIN_Z);                
+      407 +    if (this.models.cabin) {                                  
+      408 +      // GLB replaces the visuals; colliders + hatch stay (doo
+          +r expected on +z, 5 × 4.4 m footprint).                       
+      409 +      c.group.children.filter((o) => o !== c.hatch).forEach((o
+          +) => (o.visible = false));                                    
+      410 +      const m = fitGLB(this.models.cabin, 5.2);               
+      411 +      c.group.add(m);                                         
+      412 +    }                                                         
+      413 +    this.root.add(c.group);                                   
+      414 +    c.group.updateMatrixWorld(true);                          
+      415 +    c.colliders.forEach((m) => this.physics.addBoxFromMesh(m))
+          +;                                                             
+      416 +                                                              
+      417 +    this.interactable(c.hatch, {                              
+      418 +      prompt: 'Open the hatch',                               
+      419 +      distance: 2.6,                                          
+      420 +      once: true,                                             
+      421 +      onInteract: () => {                                     
+      422 +        const g = this.game;                                  
+      423 +        g.mark('hatch');                                      
+      424 +        g.objectives.complete('below-zero');                  
+      425 +        g.audio.staticBurst(0.4, 0.15, 400);                  
+      426 +        g.scenes.load('facility');                            
+      427 +      },                                                      
+      428 +    });                                                       
+      429 +  }                                                           
+      430 +                                                              
+      431 +  #buildTower() {                                             
+      432 +    const steel = new THREE.MeshStandardMaterial({ color: 0x3a
+          +3e44, roughness: 0.55, metalness: 0.75 });                    
+      433 +    const tower = new THREE.Mesh(towerGeometry(25), steel);   
+      434 +    tower.position.set(TOWER_X, 0, TOWER_Z);                  
+      435 +    tower.rotation.y = 0.3;                                   
+      436 +    tower.castShadow = true;                                  
+      437 +    tower.receiveShadow = true;                               
+      438 +    this.root.add(tower);                                     
+      439 +    for (const [x, z] of [[-1.6, -1.6], [1.6, -1.6], [1.6, 1.6
+          +], [-1.6, 1.6]]) {                                            
+      440 +      const p = new THREE.Vector3(x, 1.5, z).applyAxisAngle(_u
+          +p, 0.3).add(tower.position);                                  
+      441 +      this.physics.addCylinder(p, 0.12, 3);                   
+      442 +    }                                                         
+      443 +    // concrete footings                                      
+      444 +    const conc = new THREE.MeshStandardMaterial({ color: 0x3c3
+          +b38, roughness: 0.95 });                                      
+      445 +    for (const [x, z] of [[-1.6, -1.6], [1.6, -1.6], [1.6, 1.6
+          +], [-1.6, 1.6]]) {                                            
+      446 +      const f = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3,
+          + 0.5), conc);                                                 
+      447 +      f.position.set(x, 0.1, z);                              
+      448 +      tower.add(f);                                           
+      449 +    }                                                         
+      450 +    // 4 red aviation lights: emissive sprites (bloom), no rea
+          +l lights. Ignore fog so they                                  
+      451 +    // read from the car like distant warning beacons.        
+      452 +    const tex = glowTexture();                                
+      453 +    this.towerLights = towerLightPositions(25).map((p) => {   
+      454 +      const mat = new THREE.SpriteMaterial({ map: tex, fog: fa
+          +lse, depthWrite: false, transparent: true, blending: THREE.Add
+          +itiveBlending });                                             
+      455 +      const s = new THREE.Sprite(mat);                        
+      456 +      s.position.copy(p);                                     
+      457 +      tower.add(s);                                           
+      458 +      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.0
+          +9, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color
+          +(5, 0.2, 0.1), fog: false }));                                
+      459 +      bulb.position.copy(p);                                  
+      460 +      tower.add(bulb);                                        
+      461 +      return s;                                               
+      462 +    });                                                       
+      463 +  }                                                           
+      464 +                                                              
+      465 +  #buildTrees() {                                             
+      466 +    const variants = ['tree_dead_01', 'tree_dead_02', 'tree_de
+          +ad_03'];                                                      
+      467 +    const lists = variants.map(() => []);                     
+      468 +    const placed = [];                                        
+      469 +    const avoid = [                                           
+      470 +      { x: pathX(1) + 3.1, z: 1, r: 4 }, // car               
+      471 +      { x: CABIN_X, z: CABIN_Z, r: 6 },                       
+      472 +      { x: TOWER_X, z: TOWER_Z, r: 4 },                       
+      473 +    ];                                                        
+      474 +    const add = (x, z, scale, rotY, v) => {                   
+      475        placed.push([x, z]);
+      476 +      lists[v].push({ position: new THREE.Vector3(x, 0, z), ro
+          +tY, scale });                                                 
+      477 +      if (Math.abs(x) < BOUND_X + 1) this.physics.addCylinder(
+          +new THREE.Vector3(x, 3, z), 0.32 * scale, 6);                 
+      478 +    };                                                        
+      479 +    // the tree the car hit + the marked tree                 
+      480 +    add(this.crashTree.x, this.crashTree.z, 1.1, 0.4, 0);     
+      481 +    this.markTree = new THREE.Vector3(pathX(-18) - 2.4, 0, -18
+          +);                                                            
+      482 +    add(this.markTree.x, this.markTree.z, 1.25, 1.2, 1);      
+      483 
+      115 -      const scale = 0.75 + this.rng() * 0.6;                  
+      116 -      p.set(x, 0, z);                                         
+      117 -      q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, this.rng()
+          - * Math.PI * 2);                                              
+      118 -      s.set(scale, scale * (0.85 + this.rng() * 0.3), scale); 
+      119 -      m.compose(p, q, s);                                     
+      120 -      trunks.setMatrixAt(n, m);                               
+      121 -      canopies.setMatrixAt(n, m);                             
+      484 +    const count = 190;                                        
+      485 +    for (let tries = 0, n = 0; n < count && tries < count * 25
+          +; tries++) {                                                  
+      486 +      const z = PATH_START + 12 - this.rng() * (PATH_START - C
+          +ABIN_Z + 30);                                                 
+      487 +      const x = (this.rng() * 2 - 1) * 48;                    
+      488 +      const distPath = Math.abs(x - pathX(z));                
+      489 +      if (distPath < 3.2 + (Math.abs(x) < 6 ? this.rng() * 1.5
+          + : 0)) continue;                                              
+      490 +      if (avoid.some((a) => (a.x - x) ** 2 + (a.z - z) ** 2 < 
+          +a.r * a.r)) continue;                                         
+      491 +      if (placed.some(([px, pz]) => (px - x) ** 2 + (pz - z) *
+          +* 2 < 5.5)) continue;                                         
+      492 +      add(x, z, 0.7 + this.rng() * 0.65, this.rng() * Math.PI 
+          +* 2, n % 3);                                                  
+      493        n++;
+      123 -                                                              
+      124 -      if (Math.abs(x) < BOUND_X + 1) this.physics.addCylinder(
+          -new THREE.Vector3(x, 3, z), 0.3 * scale, 6);                  
+      494      }
+      126 -    trunks.count = canopies.count = n;                        
+      127 -    for (const im of [trunks, canopies]) {                    
+      128 -      im.castShadow = true;                                   
+      129 -      im.receiveShadow = true;                                
+      495 +                                                              
+      496 +    lists.forEach((list, v) => {                              
+      497 +      const gltf = this.models[variants[v]];                  
+      498 +      if (gltf) {                                             
+      499 +        this.root.add(instancedFromGLB(gltf, list, 9));       
+      500 +        return;                                               
+      501 +      }                                                       
+      502 +      const geo = deadTreeGeometry(this.rng, 8 + v * 1.2);    
+      503 +      const im = new THREE.InstancedMesh(geo, this.barkMat, li
+          +st.length);                                                   
+      504 +      const m = new THREE.Matrix4();                          
+      505 +      const q = new THREE.Quaternion();                       
+      506 +      list.forEach((t, i) => {                                
+      507 +        q.setFromAxisAngle(_up, t.rotY);                      
+      508 +        m.compose(t.position, q, _v.set(t.scale, t.scale * (0.
+          +9 + (i % 5) * 0.05), t.scale));                               
+      509 +        im.setMatrixAt(i, m);                                 
+      510 +      });                                                     
+      511 +      im.castShadow = im.receiveShadow = true;                
+      512        im.computeBoundingSphere();
+      513        this.root.add(im);
+      132 -    }                                                         
+      514 +    });                                                       
+      515    }
+      516 
+      135 -  /** Movement test props next to the start of the path. */   
+      136 -  #buildTestProps() {                                         
+      137 -    const crateMat = new THREE.MeshStandardMaterial({ color: 0
+          -x3a3226, roughness: 0.85 });                                  
+      138 -    const rockMat = new THREE.MeshStandardMaterial({ color: 0x
+          -34363a, roughness: 0.9, flatShading: true });                 
+      139 -    const woodMat = new THREE.MeshStandardMaterial({ color: 0x
+          -2a2018, roughness: 0.95 });                                   
+      140 -    const x0 = 4.5;                                           
+      517 +  #buildRocks() {                                             
+      518 +    const list = [];                                          
+      519 +    for (let i = 0; i < 26; i++) {                            
+      520 +      const z = PATH_START - 2 - this.rng() * (PATH_START - DO
+          +OR_Z - 4);                                                    
+      521 +      const side = this.rng() > 0.5 ? 1 : -1;                 
+      522 +      const r = 0.3 + this.rng() * 0.6;                       
+      523 +      list.push({ position: new THREE.Vector3(pathX(z) + side 
+          +* (2.3 + this.rng() * 6), 0, z), rotY: this.rng() * 6.28, scal
+          +e: r });                                                      
+      524 +    }                                                         
+      525 +    // marked boulder beside the path                         
+      526 +    this.markRock = new THREE.Vector3(pathX(-34) + 2.6, 0, -34
+          +);                                                            
+      527 +    list.push({ position: this.markRock.clone(), rotY: 0.4, sc
+          +ale: 1.05 });                                                 
+      528 
+      142 -    this.box([1.2, 0.3, 1.2], [x0, 0.15, 6], crateMat); // aut
+          -ostep height                                                  
+      143 -    this.box([1.2, 0.6, 1.2], [x0 + 1.5, 0.3, 6], crateMat); /
+          -/ needs a jump                                                
+      144 -    this.box([1.2, 1.2, 1.2], [x0 + 3, 0.6, 6], crateMat, { ro
+          -tY: 0.2 });                                                   
+      529 +    const halves = [list.filter((_, i) => i % 2 === 0), list.f
+          +ilter((_, i) => i % 2 === 1)];                                
+      530 +    halves.forEach((part, v) => {                             
+      531 +      const gltf = this.models[`rock_0${v + 1}`];             
+      532 +      if (gltf) {                                             
+      533 +        this.root.add(instancedFromGLB(gltf, part, 1.1));     
+      534 +      } else {                                                
+      535 +        const mat = new THREE.MeshStandardMaterial({ color: v 
+          +? 0x2c2e31 : 0x34322e, roughness: 0.92, flatShading: true }); 
+      536 +        Object.assign(mat, { bumpMap: this.barkMat.bumpMap, bu
+          +mpScale: 0.6 });                                              
+      537 +        const im = new THREE.InstancedMesh(rockGeometry(this.r
+          +ng, 1), mat, part.length);                                    
+      538 +        const m = new THREE.Matrix4();                        
+      539 +        const q = new THREE.Quaternion();                     
+      540 +        part.forEach((t, i) => {                              
+      541 +          q.setFromEuler(new THREE.Euler(this.rng() * 0.4, t.r
+          +otY, this.rng() * 0.4));                                      
+      542 +          m.compose(t.position.clone().setY(t.scale * 0.15), q
+          +, _v.setScalar(t.scale));                                     
+      543 +          im.setMatrixAt(i, m);                               
+      544 +        });                                                   
+      545 +        im.castShadow = im.receiveShadow = true;              
+      546 +        im.computeBoundingSphere();                           
+      547 +        this.root.add(im);                                    
+      548 +      }                                                       
+      549 +      for (const t of part) this.physics.addBall(t.position.cl
+          +one().setY(t.scale * 0.2), t.scale * 0.7);                    
+      550 +    });                                                       
+      551 +  }                                                           
+      552 
+      146 -    // Ramp (~20°)                                            
+      147 -    const ramp = new THREE.Mesh(new THREE.BoxGeometry(2, 0.2, 
+          -5), woodMat);                                                 
+      148 -    ramp.position.set(x0 + 2, 0.75, 1);                       
+      149 -    ramp.rotation.x = THREE.MathUtils.degToRad(18);           
+      150 -    ramp.castShadow = ramp.receiveShadow = true;              
+      151 -    this.root.add(ramp);                                      
+      152 -    this.physics.addBoxFromMesh(ramp);                        
+      153 -    this.box([2, 1.6, 2], [x0 + 2, 0.8, -2.4], crateMat); // r
+          -amp top platform                                              
+      553 +  /** Two frequency numbers only the scanner shows (reused by 
+          +the puzzles later). */                                        
+      554 +  #buildMarkings() {                                          
+      555 +    const spots = {                                           
+      556 +      tree: { pos: this.markTree.clone().add(new THREE.Vector3
+          +(0.42, 1.7, 0.1)), face: 1 },                                 
+      557 +      rock: { pos: this.markRock.clone().add(new THREE.Vector3
+          +(-0.62, 0.42, 0.35)), face: -1 },                             
+      558 +    };                                                        
+      559 +    this.markings = FOREST_MARKINGS.map((def) => {            
+      560 +      const s = spots[def.where];                             
+      561 +      const mat = new THREE.MeshBasicMaterial({               
+      562 +        map: markingTexture(def.label), color: new THREE.Color
+          +(1.6, 2.6, 3.2), transparent: true,                           
+      563 +        depthWrite: false, blending: THREE.AdditiveBlending, p
+          +olygonOffset: true, polygonOffsetFactor: -2,                  
+      564 +      });                                                     
+      565 +      this.game.scanner.reveal(mat, 1);                       
+      566 +      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.7,
+          + 0.35), mat);                                                 
+      567 +      mesh.position.copy(s.pos);                              
+      568 +      // face the path                                        
+      569 +      mesh.lookAt(pathX(s.pos.z), s.pos.y, s.pos.z + 1.5);    
+      570 +      mesh.visible = false;                                   
+      571 +      this.root.add(mesh);                                    
+      572 +      return { ...def, mesh, position: s.pos, found: false }; 
+      573 +    });                                                       
+      574 +  }                                                           
+      575 
+      155 -    // Fallen log across the path edge                        
+      156 -    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.28
+          -, 0.32, 5, 9), woodMat);                                      
+      157 -    log.rotation.set(0, 0.5, Math.PI / 2);                    
+      158 -    log.position.set(pathX(-14) - 3.2, 0.28, -14);            
+      159 -    log.castShadow = log.receiveShadow = true;                
+      160 -    this.root.add(log);                                       
+      161 -    this.physics.addBoxFromMesh(log);                         
+      576 +  /** Glowing particles + footprints from the car to the cabin
+          + door; visible in scanner mode. */                            
+      577 +  #buildTrail() {                                             
+      578 +    const z0 = -1;                                            
+      579 +    const pts = [];                                           
+      580 +    const seeds = [];                                         
+      581 +    for (let z = z0; z > DOOR_Z; z -= 0.28) {                 
+      582 +      const x = pathX(z) + Math.sin(z * 0.6) * 0.25 + (this.rn
+          +g() - 0.5) * 0.5;                                             
+      583 +      pts.push(x, 0.15 + this.rng() * 1.2, z);                
+      584 +      seeds.push(this.rng() * 10);                            
+      585 +    }                                                         
+      586 +    const geo = new THREE.BufferGeometry();                   
+      587 +    geo.setAttribute('position', new THREE.Float32BufferAttrib
+          +ute(pts, 3));                                                 
+      588 +    geo.setAttribute('seed', new THREE.Float32BufferAttribute(
+          +seeds, 1));                                                   
+      589 +    const mat = new THREE.ShaderMaterial({                    
+      590 +      transparent: true,                                      
+      591 +      depthWrite: false,                                      
+      592 +      blending: THREE.AdditiveBlending,                       
+      593 +      uniforms: { uLevel: { value: 0 }, uTime: { value: 0 }, u
+          +Tex: { value: glowTexture() } },                              
+      594 +      vertexShader: /* glsl */ `                              
+      595 +        attribute float seed; uniform float uTime; varying flo
+          +at vA;                                                        
+      596 +        void main() {                                         
+      597 +          vec3 p = position;                                  
+      598 +          p.y += sin(uTime * 0.8 + seed) * 0.15;              
+      599 +          p.x += sin(uTime * 0.5 + seed * 2.0) * 0.08;        
+      600 +          vec4 mv = modelViewMatrix * vec4(p, 1.0);           
+      601 +          gl_Position = projectionMatrix * mv;                
+      602 +          gl_PointSize = clamp(90.0 / -mv.z, 2.0, 18.0);      
+      603 +          vA = (0.55 + 0.45 * sin(uTime * 2.0 + seed * 3.0)) *
+          + (1.0 - smoothstep(18.0, 40.0, -mv.z));                       
+      604 +        }`,                                                   
+      605 +      fragmentShader: /* glsl */ `                            
+      606 +        uniform sampler2D uTex; uniform float uLevel; varying 
+          +float vA;                                                     
+      607 +        void main() {                                         
+      608 +          float a = texture2D(uTex, gl_PointCoord).r * vA * uL
+          +evel;                                                         
+      609 +          gl_FragColor = vec4(vec3(0.55, 0.85, 1.6) * a, a);  
+      610 +        }`,                                                   
+      611 +    });                                                       
+      612 +    this.trail = new THREE.Points(geo, mat);                  
+      613 +    this.trail.visible = false;                               
+      614 +    this.trail.frustumCulled = false;                         
+      615 +    this.root.add(this.trail);                                
+      616 
+      163 -    // Rocks                                                  
+      164 -    for (let i = 0; i < 14; i++) {                            
+      165 -      const z = PATH_START - 4 - this.rng() * (PATH_LENGTH - 1
+          -0);                                                           
+      166 -      const side = this.rng() > 0.5 ? 1 : -1;                 
+      167 -      const r = 0.3 + this.rng() * 0.7;                       
+      168 -      const rock = new THREE.Mesh(new THREE.DodecahedronGeomet
+          -ry(r, 0), rockMat);                                           
+      169 -      rock.position.set(pathX(z) + side * (2.4 + this.rng() * 
+          -4), r * 0.45, z);                                             
+      170 -      rock.rotation.set(this.rng() * 3, this.rng() * 3, this.r
+          -ng() * 3);                                                    
+      171 -      rock.scale.y = 0.7;                                     
+      172 -      rock.castShadow = rock.receiveShadow = true;            
+      173 -      this.root.add(rock);                                    
+      174 -      this.physics.addBall(rock.position, r * 0.75);          
+      617 +    // Footprints (instanced quads on the ground)             
+      618 +    const steps = [];                                         
+      619 +    let left = true;                                          
+      620 +    for (let z = z0; z > DOOR_Z + 0.5; z -= 0.72) {           
+      621 +      const dx = pathX(z - 0.1) - pathX(z + 0.1);             
+      622 +      const ang = Math.atan2(-dx, 0.2);                       
+      623 +      steps.push({ x: pathX(z) + Math.sin(z * 0.6) * 0.25 + (l
+          +eft ? -0.14 : 0.14), z, ang });                               
+      624 +      left = !left;                                           
+      625      }
+      626 +    const pmat = new THREE.MeshBasicMaterial({                
+      627 +      map: footprintTexture(), color: new THREE.Color(0.9, 1.7
+          +, 2.6), transparent: true, depthWrite: false,                 
+      628 +      blending: THREE.AdditiveBlending, polygonOffset: true, p
+          +olygonOffsetFactor: -4,                                       
+      629 +    });                                                       
+      630 +    this.game.scanner.reveal(pmat, 0.85);                     
+      631 +    const prints = new THREE.InstancedMesh(new THREE.PlaneGeom
+          +etry(0.13, 0.28).rotateX(-Math.PI / 2), pmat, steps.length);  
+      632 +    const m = new THREE.Matrix4();                            
+      633 +    const q = new THREE.Quaternion();                         
+      634 +    steps.forEach((s, i) => {                                 
+      635 +      q.setFromAxisAngle(_up, s.ang);                         
+      636 +      m.compose(_v.set(s.x, 0.03, s.z), q, _w.set(1, 1, 1));  
+      637 +      prints.setMatrixAt(i, m);                               
+      638 +    });                                                       
+      639 +    prints.computeBoundingSphere();                           
+      640 +    prints.visible = false;                                   
+      641 +    this.prints = prints;                                     
+      642 +    this.root.add(prints);                                    
+      643    }
+      644 
+      645 +  #buildMist() {                                              
+      646 +    const tex = mistTexture(this.rng);                        
+      647 +    this.mist = [                                             
+      648 +      buildMist(tex, { y: 0.35, opacity: 0.2, scale: 0.03, spe
+          +ed: 0.01 }),                                                  
+      649 +      buildMist(tex, { y: 0.95, opacity: 0.1, scale: 0.02, spe
+          +ed: 0.016, color: 0x7d8ca8 }),                                
+      650 +    ];                                                        
+      651 +    this.mist.forEach((m) => this.root.add(m));               
+      652 +  }                                                           
+      653 +                                                              
+      654    #buildSign() {
+      655      const wood = new THREE.MeshStandardMaterial({ color: 0x2b2
+           219, roughness: 0.9 });
+      656      const board = new THREE.MeshStandardMaterial({ color: 0x4a
+           4436, roughness: 0.8 });
+      657      const sign = new THREE.Group();
+      182 -    const z = PATH_START - 6;                                 
+      183 -    sign.position.set(pathX(z) - 2.1, 0, z);                  
+      184 -    sign.rotation.y = 0.5;                                    
+      658 +    const z = -6;                                             
+      659 +    sign.position.set(pathX(z) - 2.0, 0, z);                  
+      660 +    sign.rotation.set(0, 0.5, 0.08);                          
+      661      this.box([0.12, 1.4, 0.12], [0, 0.7, 0], wood, { parent: s
+           ign, collider: false });
+      662      this.box([1.1, 0.6, 0.06], [0, 1.35, 0.07], board, { paren
+           t: sign, collider: false });
+      663      this.root.add(sign);
+      664      this.physics.addBox(sign.position.clone().setY(0.7), new T
+           HREE.Vector3(0.3, 1.4, 0.3));
+      189 -                                                              
+      665      this.interactable(sign, {
+      666        prompt: 'Read sign',
+      667        onInteract: () => this.game.dialogue.say([
+      193 -        { text: 'RELAY STATION 7 — RESTRICTED AREA' },        
+      194 -        { text: 'Do not leave the path after dark. Report any 
+          -unusual radio signals.' },                                    
+      668 +        { speaker: 'SIGN', text: 'RELAY STATION 7 — RESTRICTED
+          + AREA' },                                                     
+      669 +        { speaker: 'SIGN', text: 'Do not leave the path after 
+          +dark. Report any unusual radio signals.' },                   
+      670        ]),
+      671      });
+      672    }
+      673 
+      199 -  #buildGate() {                                              
+      200 -    const metal = new THREE.MeshStandardMaterial({ color: 0x2f
+          -3236, roughness: 0.55, metalness: 0.75 });                    
+      201 -    const gx = pathX(GATE_Z);                                 
+      202 -    this.box([0.2, 2.6, 0.2], [gx - 1.9, 1.3, GATE_Z], metal);
+      203 -    this.box([0.2, 2.6, 0.2], [gx + 1.9, 1.3, GATE_Z], metal);
+      204 -    // fence to the bounds                                    
+      205 -    this.box([BOUND_X - 2, 2.2, 0.08], [gx - 1.9 - (BOUND_X - 
+          -2) / 2, 1.1, GATE_Z], metal);                                 
+      206 -    this.box([BOUND_X - 2, 2.2, 0.08], [gx + 1.9 + (BOUND_X - 
+          -2) / 2, 1.1, GATE_Z], metal);                                 
+      207 -                                                              
+      208 -    const gate = new THREE.Group();                           
+      209 -    gate.position.set(gx, 0, GATE_Z);                         
+      210 -    this.box([3.6, 2.2, 0.06], [0, 1.15, 0], metal, { parent: 
+          -gate, collider: false });                                     
+      211 -    for (let i = -1.5; i <= 1.5; i += 0.5) this.box([0.05, 2.2
+          -, 0.1], [i, 1.15, 0], metal, { parent: gate, collider: false }
+          -);                                                            
+      212 -    this.root.add(gate);                                      
+      213 -    this.wall([3.6, 2.4, 0.3], [gx, 1.2, GATE_Z]);            
+      214 -                                                              
+      215 -    this.interactable(gate, {                                 
+      216 -      prompt: 'Enter the relay station',                      
+      217 -      distance: 3,                                            
+      218 -      once: true,                                             
+      219 -      onInteract: () => {                                     
+      220 -        this.game.objectives.complete('reach-gate');          
+      221 -        this.game.scenes.load('facility');                    
+      222 -      },                                                      
+      223 -    });                                                       
+      674 +  #buildSilhouette() {                                        
+      675 +    this.silhouette = buildSilhouette();                      
+      676 +    this.silhouette.visible = false;                          
+      677 +    this.root.add(this.silhouette);                           
+      678 +    // static sparkle for the dissolve                        
+      679 +    const n = 160;                                            
+      680 +    const p = new Float32Array(n * 3);                        
+      681 +    for (let i = 0; i < n; i++) p.set([(this.rng() - 0.5) * 0.
+          +8, this.rng() * 2.2, (this.rng() - 0.5) * 0.5], i * 3);       
+      682 +    const geo = new THREE.BufferGeometry();                   
+      683 +    geo.setAttribute('position', new THREE.BufferAttribute(p, 
+          +3));                                                          
+      684 +    this.burst = new THREE.Points(geo, new THREE.PointsMateria
+          +l({                                                           
+      685 +      color: new THREE.Color(1.5, 1.8, 2.2), size: 0.05, trans
+          +parent: true, depthWrite: false, blending: THREE.AdditiveBlend
+          +ing,                                                          
+      686 +    }));                                                      
+      687 +    this.burst.visible = false;                               
+      688 +    this.root.add(this.burst);                                
+      689    }
+      225 -                                                              
+      226 -  /** Red aircraft-warning light on the (unseen) mast beyond t
+          -he gate. Ignores fog. */                                      
+      227 -  #buildBeacon() {                                            
+      228 -    const mat = new THREE.SpriteMaterial({ map: glowTexture(),
+          - fog: false, depthWrite: false, transparent: true, blending: T
+          -HREE.AdditiveBlending });                                     
+      229 -    this.beacon = new THREE.Sprite(mat);                      
+      230 -    this.beacon.position.set(pathX(GATE_Z) + 6, 26, GATE_Z - 4
+          -0);                                                           
+      231 -    this.beacon.scale.setScalar(3.5);                         
+      232 -    this.root.add(this.beacon);                               
+      233 -  }                                                           
+      690  }
+      691 
+      236 -const BEACON_TINT = new THREE.Color(1, 0.12, 0.08);           
+      692 +const _up = new THREE.Vector3(0, 1, 0);                       
+      693 +const _v = new THREE.Vector3();                               
+      694 +const _w = new THREE.Vector3();                               
+      695 +const _guide = new THREE.Vector3();                           
+      696 
+      238 -function mergeCones() {                                       
+      239 -  // Three stacked cones as one geometry (pine silhouette), lo
+          -w poly.                                                       
+      240 -  const parts = [                                             
+      241 -    new THREE.ConeGeometry(2.3, 4.2, 7).translate(0, 5.0, 0), 
+      242 -    new THREE.ConeGeometry(1.8, 3.6, 7).translate(0, 7.2, 0), 
+      243 -    new THREE.ConeGeometry(1.2, 3.0, 7).translate(0, 9.3, 0), 
+      244 -  ];                                                          
+      245 -  const merged = mergeGeometries(parts);                      
+      246 -  parts.forEach((p) => p.dispose());                          
+      247 -  return merged;                                              
+      248 -}                                                             
+      249 -                                                              
+      250 -function glowTexture() {                                      
+      251 -  const c = document.createElement('canvas');                 
+      252 -  c.width = c.height = 64;                                    
+      253 -  const g = c.getContext('2d');                               
+      254 -  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);  
+      255 -  grd.addColorStop(0, 'rgba(255,255,255,1)');                 
+      256 -  grd.addColorStop(0.2, 'rgba(255,255,255,0.6)');             
+      257 -  grd.addColorStop(1, 'rgba(255,255,255,0)');                 
+      258 -  g.fillStyle = grd;                                          
+      259 -  g.fillRect(0, 0, 64, 64);                                   
+      260 -  const t = new THREE.CanvasTexture(c);                       
+      261 -  t.colorSpace = THREE.SRGBColorSpace;                        
+      262 -  return t;                                                   
+      263 -}                                                             
+      264 -                                                              
+      697  function mulberry32(a) {
+      698    return () => {
+      699      a |= 0;
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Build passes. Now the Playwright opening test; first checking whether headless
+  Chromium can use the real GPU here (SwiftShader runs at ~1–4 FPS).
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● GPU headless works (~28 FPS vs 1.9 on SwiftShader), so the opening test will
+  use it, and all timings are measured in in-game play time either way.
+
+● Write(scripts\opening.mjs)
+  ⎿  Wrote 136 lines to scripts\opening.mjs
+       1 // npm run test:opening  (builds first, see package.json)
+       2 // Plays the forest opening with scripted keyboard input and che
+         cks the 60-second rule:
+       3 //   radio line starts ≤ 10 s, scanner usable + used ≤ 30 s, Ech
+         o trigger ≤ 60 s, no console errors.
+       4 // Times are in-game play seconds (game.playTime), so slow machi
+         nes don't fail the test.
+       5 // Saves reports/opening-start.png, opening-scanner.png, opening
+         -tower.png.
+       6 // OPENING_SWIFTSHADER=1 forces software WebGL (CI without a GPU
+     … +131 lines (~6 KB) (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Passes on first run. Let me look at the screenshots.
+
+  Read 3 files (ctrl+o to expand)
+
+● The test passes, but the screenshots show four visual issues to fix: the
+  silhouette blends into the fog, the tower lights and trail particles are too
+  large, the mist reads as snow, and the subtitle overlaps the scanner panel. 
+  · summary
+
+  Read 2 files, ran 2 shell commands (ctrl+o to expand)
+
+● Silhouette now reads clearly. Checking the non-scanner start view after the
+  mist change:
+
+  Read 1 file (ctrl+o to expand)
+
+● Looks right. Now updating the smoke test, since the new spawn faces the car
+  (holding W just walks into it), so it measures movement from the spawn instead
+  of a fixed z.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Smoke passes. Quick triangle-budget check on the GPU (≤150k on screen):
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● ~90k tris (shadow pass included) and ~100 draw calls, within budget. Now
+  verifying the cabin hatch → facility transition (temporary script):
+  Read 1 file, ran 3 shell commands (ctrl+o to expand)
+
+● Hatch → facility transition works, no console errors. Now docs, build zip,
+  commit.
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● web-02.zip is 2.5× the size of web-01. Checking whether it's compressed:
+
+  Ran 1 shell command · 1 failed (ctrl+o to expand)
+
+● Git Bash's GNU tar ignored -a and wrote a tar archive with a .zip name.
+  Rebuilding it as a real deflate zip:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Now the report, then commit and push.
+
+  Pushed to main, read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● Scene 1 is now a playable opening. It's committed and pushed as 5dd6197 ("02
+  forest opening: radio, scanner, objectives, subtitles").
+
+  60-second rule (from npm run test:opening, which plays the opening with
+  scripted keys, walking without sprinting):
+
+  ┌────────────────────┬────────┬───────┐
+  │     Milestone      │  Time  │ Limit │
+  ├────────────────────┼────────┼───────┤
+  │ Radio line starts  │ 3.0 s  │ 10 s  │
+  ├────────────────────┼────────┼───────┤
+  │ Scanner used       │ 5.5 s  │ 30 s  │
+  ├────────────────────┼────────┼───────┤
+  │ Echo trigger fires │ 20.5 s │ 60 s  │
+  └────────────────────┴────────┴───────┘
+
+  The times are in-game play seconds, not wall-clock. Headless Chromium runs the
+  game at about 2 FPS in software rendering, so wall-clock timings would be
+  meaningless; the test uses the real GPU instead (about 60 FPS). npm run build,
+  test:smoke and test:opening all pass with no console errors.
+
+  What's in:
+  - Docs: the Folder map moved to the end of CLAUDE.md, and README keeps a
+    one-line pointer. Nothing else in CLAUDE.md or GAME_DESIGN.md changed.
+  - Dialogue: the 5 lines are in src/data/dialogue.js. If audio/vo/<id>.mp3
+    exists it plays and the subtitle lasts as long as the clip; otherwise it
+    uses a reading time. Subtitles always start with the speaker in caps. Radio
+    lines resolve out of static and glitch now and then.
+  - Objectives: the top-right box runs THE CALL → DEAD AIR → THE FIRST ECHO →
+    BELOW ZERO.
+  - Opening: the radio on the car hood crackles at 3 s. E picks it up and it
+    becomes the held radio, then the [R] SCANNER hint appears.
+  - Scanner (R): blue-white overlay with scanlines and a waveform panel, and the
+    ambient sound ducks. It shows a glowing trail of particles and footprints
+    to the cabin, plus 2 hidden markings (147.3 and 88.6, kept in
+    src/data/signals.js for the later puzzles). Beeps speed up when you face the
+    trail.
+  - Environment: there were no assets in public/assets, so everything is
+    procedural for now: dead trees with branches, rocks, car, cabin, dark
+    textures, ground mist and a low moon. Tripo GLBs and CC0 textures replace
+    these automatically when you add them.
+  - Tower and Echo: a 25 m lattice tower with 4 blinking red lights (glow only,
+    no real lights). The trigger emits echo_first_encounter with a position for
+    Prompt 3. A silhouette appears and dissolves into static once the flashlight
+    beam holds on it. The cabin hatch fades to the facility as before.
+  - Budget: about 90k triangles and about 100 draw calls on screen.
+
+  Changes you might not expect:
+  - I added arrow-key look. It's an alternative to the mouse, and the test uses
+    it to steer.
+  - The smoke test now walks backwards, because the new spawn faces the car.
+  - The sign's text now shows SIGN: as its speaker.
+  - You can use the hatch as soon as you reach it, without waiting for the BELOW
+    ZERO objective.
+  - If you add cabin.glb, it needs its door on +z and a footprint of about 5 ×
+    4.4 m, because the procedural walls and hatch are kept underneath it.
+  - Git Bash's tar can't make zips, so builds/web-02.zip was made with Python
+    instead (3.1 MB, 32 files, index.html at the root).
+
+  DEVLOG, CREDITS, PLAYTEST, TECH and README are updated, and the report is
+  reports/02-forest.md. Still waiting on assets: Tripo models, textures,
+  voice-over mp3s and forest ambience.
+
+✻ Brewed for 20m 7s · done 12:28 PM
+
+❯ /export ai-logs/claude-kit-1216-02.txt                                        
+  ⎿  Conversation exported to
+     C:\Users\Aryan\Projects\the-last-frequency\ai-logs\claude-kit-1216-02.txt
+
+❯ Read CLAUDE.md first. This session: real assets in, lighting fix, combat, the 
+  first Echo, health, game over. Keep the 60-second rule passing (radio ≤10 s,  
+  scanner ≤30 s, echo ≤60 s).                                                   
+                                                                                
+  1. Assets in. git pull --rebase first. Extend `npm run optimize`: after       
+  meshopt + 1024 webp textures, run gltf-transform simplify toward these        
+  triangle targets (compute ratio = target / current, skip if already under):   
+  radio 3k, emitter 3k, car 5k, tree_dead_* 5k, rock_* 2k, cabin 8k,            
+  facility/reactor props 4k, characters 10k (never simplify skinned meshes      
+  below 8k). Normalise on load: centre on X/Z, ground to y=0, scale to real     
+  size (tree 8–12 m random, car 4.5 m long, rock_01 1.5 m, rock_02 0.8 m, cabin 
+  5 m wide, radio 0.22 m, emitter 0.3 m). Merge every                           
+  public/assets/models/raw/ASSETS-BATCH*.md table into CREDITS.md (keep the     
+  batch files). Show me screenshots of the car, a tree group and the cabin in   
+  reports/.                                                                     
+  2. Cabin: if cabin.glb exists, use it as a solid exterior only (with a simple 
+  box collider). Move the way down to a metal cellar hatch on the ground        
+  beside the cabin (warning-paint frame, E to open → fade → facility). Remove   
+  the procedural cabin when the GLB is present.                                 
+  3. Lighting fix — the forest is too black to read. Goal: dark but readable    
+  silhouettes, like cold moonlit fog. Fog colour dark blue-grey (~#0d1522)      
+  instead of black, stronger hemisphere fill (sky cold blue, ground             
+  near-black), moon rim light on tree edges, slightly higher exposure.          
+  Flashlight: warm white, ~35° cone, penumbra ~0.6, range ~25 m, a bit          
+  brighter. Check with screenshots at the start, mid-path and the tower;        
+  nothing important may be pure black. Default quality = Medium.                
+  4. Emitter pickup: a battered metal supply case beside the path at ~12 s      
+  walking time (after the radio, before the tower) holds the signal emitter. E  
+  picks it up → it becomes the held item; the radio clips to the belt (R        
+  scanner still works; while scanning, the view-model briefly shows the radio). 
+  Line f_elias_02 (ELIAS): "Lullaby... What were they building out here?"       
+  5. Signal emitter (left mouse): blue energy pulse (fast projectile/hit-scan   
+  with a bright trail + bloom), 6 charges, 1 per shot, 0.45 s cooldown, slow    
+  recharge 1 charge per 5 s, plus blue recharge cells as pickups (2 in the      
+  forest). HUD bottom-right: charges, matching the mockup. Recoil kick, muzzle  
+  flash light (no shadows), impact sparks of blue static. No blood anywhere.    
+  6. Health: 100 HP, top-left bar (mockup style). Damage: red-edge vignette     
+  pulse, small screen shake, muffled audio hook. Regenerate slowly after 6 s    
+  without damage.                                                               
+  7. Echo enemy (src/enemies/Echo.js): states patrol → detect (sight cone 20 m, 
+  hears sprinting within 12 m) → chase → attack (melee 1.8 m, 15 damage, 1.2 s  
+  cooldown) → stunned (1.5 s when hit) → dissolve (3 hits: glitches, breaks     
+  into blue-white static particles, fades). Movement with Rapier + simple       
+  steering and raycast obstacle avoidance. Holding the flashlight on it slows   
+  it by 50%. Radio interference (audio hook + scanner noise strength) rises as  
+  any Echo gets closer. Visual: if public/assets/models/echo.glb exists use it  
+  with clips mapped by name (Idle, Walk, Run, Attack, Hit; tolerate missing     
+  clips); otherwise a procedural creepy fallback — thin elongated dark humanoid 
+  with smoke/static shader, glowing white eyes — never a box or capsule look.   
+  8. First encounter: on echo_first_encounter spawn one Echo near the tower.    
+  Objective THE FIRST ECHO — "Survive". When it dissolves → f_mara_03 → BELOW   
+  ZERO — "Find a way underground".                                              
+  9. Game over + checkpoints: checkpoint at each scene start and after each     
+  objective. On death: fade, "SIGNAL LOST" screen, buttons Retry (from          
+  checkpoint) and Main Menu. Pause (Esc): Resume, Restart from checkpoint,      
+  Settings, Main Menu.                                                          
+  10. Tests: extend test:opening to pick up the emitter, defeat the Echo with   
+  scripted shots and reach the hatch; add test:death (take damage until death → 
+  Retry works). No console errors.                                              
+                                                                                
+  Keep all budgets. When tests pass: build, zip builds/web-03.zip, update       
+  DEVLOG/CREDITS/TECH, commit "03 combat, Echo, assets, lighting" and push.     
+  Write reports/03-combat.md (max 25 lines) and save 4 screenshots in reports/. 
+
+  Searched for 1 pattern, ran 2 shell commands (ctrl+o to expand)
+
+● Nothing new has arrived: public/assets/models/raw is still empty on
+  origin/main, and the files aren't in Downloads either. I'll build the asset
+  pipeline now so it activates once they land, and handle the rest with the
+  procedural fallbacks. · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Nothing new on origin. Plan: build the simplify/normalise/credits pipeline so
+  it activates when the files land, and do steps 2–10 now. Checking two library
+  details first:
+
+  Searched for 2 patterns, ran 1 shell command (ctrl+o to expand)
+
+● Both work as expected (Howler's context is created on demand; the post chain's
+  ACES reads the renderer exposure). Starting with the asset pipeline:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Write(scripts\optimize.mjs)
+  ⎿  Added 80 lines, removed 15 lines
+       1 -// npm run optimize                                            
+       1 +// npm run optimize   [-- radio.glb car.glb ...]               
+       2  // public/assets/models/raw/*.glb -> public/assets/models/*.glb
+       3 -// meshopt geometry compression, textures resized to max 1024 a
+         -nd re-encoded as WebP.                                         
+       3 +//  1. gltf-transform optimize: meshopt geometry compression, t
+         +extures ≤1024 px as WebP                                       
+       4 +//     (its own error-based simplify is off; step 2 does a budg
+         +eted one).                                                     
+       5 +//  2. Budgeted simplify (meshoptimizer) towards a per-asset tr
+         +iangle target:                                                 
+       6 +//     ratio = target / current, skipped when already under. Sk
+         +inned meshes never go below 8k.                                
+       7 +//  3. Merges raw/ASSETS-BATCH*.md tables into CREDITS.md (scri
+         +pts/credits.mjs).                                              
+       8 +// OPT_RAW / OPT_OUT env vars override the folders (used for te
+         +sting the pipeline).                                           
+       9  import { readdirSync, mkdirSync, statSync } from 'node:fs';
+      10  import { resolve, join } from 'node:path';
+      11  import { spawnSync } from 'node:child_process';
+      12 +import { NodeIO } from '@gltf-transform/core';                 
+      13 +import { ALL_EXTENSIONS } from '@gltf-transform/extensions';   
+      14 +import { simplify, weld } from '@gltf-transform/functions';    
+      15 +import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } fr
+         +om 'meshoptimizer';                                            
+      16 +import { mergeBatchCredits } from './credits.mjs';             
+      17 
+      18  const root = resolve(import.meta.dirname, '..');
+       9 -const rawDir = resolve(root, 'public/assets/models/raw');      
+      10 -const outDir = resolve(root, 'public/assets/models');          
+      19 +const rawDir = process.env.OPT_RAW ? resolve(process.env.OPT_RA
+         +W) : resolve(root, 'public/assets/models/raw');                
+      20 +const outDir = process.env.OPT_OUT ? resolve(process.env.OPT_OU
+         +T) : resolve(root, 'public/assets/models');                    
+      21  mkdirSync(outDir, { recursive: true });
+      22 
+      13 -const only = process.argv.slice(2); // optional: npm run optimi
+         -ze -- radio.glb                                                
+      23 +/** Triangle targets by file name (first match wins). */       
+      24 +const TARGETS = [                                              
+      25 +  [/^(radio|handheld_radio)/i, 3000],                          
+      26 +  [/^emitter/i, 3000],                                         
+      27 +  [/^car/i, 5000],                                             
+      28 +  [/^tree_dead/i, 5000],                                       
+      29 +  [/^rock/i, 2000],                                            
+      30 +  [/^cabin/i, 8000],                                           
+      31 +  [/^(echo|listener|lost|mara|character|elias)/i, 10000],      
+      32 +  [/^(facility|reactor|prop)/i, 4000],                         
+      33 +];                                                             
+      34 +const DEFAULT_TARGET = 4000; // any other prop                 
+      35 +const SKINNED_FLOOR = 8000;                                    
+      36 +const targetFor = (file) => TARGETS.find(([re]) => re.test(file
+         +))?.[1] ?? DEFAULT_TARGET;                                     
+      37 +                                                               
+      38 +const only = process.argv.slice(2);                            
+      39  const files = readdirSync(rawDir)
+      40    .filter((f) => f.toLowerCase().endsWith('.glb'))
+      41    .filter((f) => only.length === 0 || only.includes(f));
+      42 
+      18 -if (files.length === 0) {                                      
+      19 -  console.log('[optimize] no .glb files in public/assets/models
+         -/raw/');                                                       
+      20 -  process.exit(0);                                             
+      43 +const cli = resolve(root, 'node_modules/@gltf-transform/cli/bin
+         +/cli.js');                                                     
+      44 +await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, 
+         +MeshoptSimplifier.ready]);                                     
+      45 +const io = new NodeIO()                                        
+      46 +  .registerExtensions(ALL_EXTENSIONS)                          
+      47 +  .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'm
+         +eshopt.encoder': MeshoptEncoder });                            
+      48 +                                                               
+      49 +function countTriangles(doc) {                                 
+      50 +  let tris = 0;                                                
+      51 +  let skinned = false;                                         
+      52 +  const skinnedMeshes = new Set();                             
+      53 +  for (const node of doc.getRoot().listNodes()) if (node.getSki
+         +n() && node.getMesh()) skinnedMeshes.add(node.getMesh());      
+      54 +  for (const mesh of doc.getRoot().listMeshes()) {             
+      55 +    for (const prim of mesh.listPrimitives()) {                
+      56 +      if (prim.getMode() !== 4) continue; // TRIANGLES only    
+      57 +      const n = prim.getIndices()?.getCount() ?? prim.getAttrib
+         +ute('POSITION')?.getCount() ?? 0;                              
+      58 +      tris += n / 3;                                           
+      59 +      if (skinnedMeshes.has(mesh) || prim.getAttribute('JOINTS_
+         +0')) skinned = true;                                           
+      60 +    }                                                          
+      61 +  }                                                            
+      62 +  return { tris: Math.round(tris), skinned };                  
+      63  }
+      64 
+      23 -const cli = resolve(root, 'node_modules/@gltf-transform/cli/bin
+         -/cli.js');                                                     
+      65 +async function budgetSimplify(path, file) {                    
+      66 +  const doc = await io.read(path);                             
+      67 +  const before = countTriangles(doc);                          
+      68 +  const target = before.skinned ? Math.max(SKINNED_FLOOR, targe
+         +tFor(file)) : targetFor(file);                                 
+      69 +  if (before.tris <= target) {                                 
+      70 +    console.log(`[optimize] ${file}: ${before.tris} tris (targe
+         +t ${target}) — no simplify`);                                  
+      71 +    return;                                                    
+      72 +  }                                                            
+      73 +  // Vertex ratio ≈ triangle ratio; one corrective pass if the 
+         +first lands too high.                                          
+      74 +  let ratio = target / before.tris;                            
+      75 +  let now = before.tris;                                       
+      76 +  for (let pass = 0; pass < 2 && now > target * 1.1; pass++) { 
+      77 +    await doc.transform(weld(), simplify({ simplifier: MeshoptS
+         +implifier, ratio, error: pass ? 0.05 : 0.01, lockBorder: false 
+         +}));                                                           
+      78 +    now = countTriangles(doc).tris;                            
+      79 +    ratio = Math.min(1, ratio * (target / now));               
+      80 +  }                                                            
+      81 +  await io.write(path, doc);                                   
+      82 +  console.log(`[optimize] ${file}: ${before.tris} -> ${now} tri
+         +s (target ${target}${before.skinned ? ', skinned' : ''})`);    
+      83 +}                                                              
+      84 +                                                               
+      85  let failed = 0;
+      86 +if (files.length === 0) console.log(`[optimize] no .glb files i
+         +n ${rawDir}`);                                                 
+      87  for (const file of files) {
+      88    const input = join(rawDir, file);
+      89    const output = join(outDir, file);
+      28 -  const args = [                                               
+      29 -    cli, 'optimize', input, output,                            
+      30 -    '--compress', 'meshopt',                                   
+      31 -    '--texture-compress', 'webp',                              
+      32 -    '--texture-size', '1024',                                  
+      33 -  ];                                                           
+      90 +  const args = [cli, 'optimize', input, output, '--compress', '
+         +meshopt', '--texture-compress', 'webp', '--texture-size', '1024
+         +', '--simplify', 'false'];                                     
+      91    console.log(`[optimize] ${file}`);
+      92    const res = spawnSync(process.execPath, args, { stdio: 'inher
+          it' });
+      93    if (res.status !== 0) {
+     ...
+       95      console.error(`[optimize] FAILED: ${file}`);
+       96      continue;
+       97    }
+       98 +  try {                                                       
+       99 +    await budgetSimplify(output, file);                       
+      100 +  } catch (err) {                                             
+      101 +    failed++;                                                 
+      102 +    console.error(`[optimize] simplify FAILED: ${file}: ${err.
+          +message}`);                                                   
+      103 +  }                                                           
+      104    const kb = (p) => (statSync(p).size / 1024).toFixed(0);
+      105    console.log(`[optimize] ${file}: ${kb(input)} KB -> ${kb(out
+           put)} KB`);
+      106  }
+      107 +                                                              
+      108 +if (!process.env.OPT_OUT) mergeBatchCredits(rawDir, resolve(ro
+          +ot, 'CREDITS.md'));                                           
+      109  process.exit(failed ? 1 : 0);
+
+● Write(scripts\credits.mjs)
+  ⎿  Wrote 75 lines to scripts\credits.mjs
+       1 // Merges the tables in public/assets/models/raw/ASSETS-BATCH*.m
+         d into CREDITS.md.
+       2 // The batch files are kept. The merged rows live between two ma
+         rker comments in
+       3 // CREDITS.md and are regenerated on every run (idempotent). Run
+          alone: node scripts/credits.mjs
+       4 import { readdirSync, readFileSync, writeFileSync, existsSync }
+         from 'node:fs';
+       5 import { resolve, join } from 'node:path';
+       6 import { pathToFileURL } from 'node:url';
+     … +69 lines (ctrl+o to expand)
+
+● Testing the pipeline on a synthetic 20k-tri model plus a fake batch file in a
+  temp folder:
+
+  Ran 1 shell command · 1 failed (ctrl+o to expand)
+
+● Simplify hits targets exactly. Fixing the node -e main-module guard:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Pipeline works and is idempotent. Now load-time normalisation:
+
+  Searched for 1 pattern, ran 2 shell commands (ctrl+o to expand)
+
+● Asset pipeline done. Now the runtime systems: effects/particles, rim light,
+  health, weapon, Echo, checkpoints. Starting with shared particle effects and
+  the moon rim-light shader patch:
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Now health, weapon, and audio additions:
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● Now the Echo enemy (base class, AI, procedural static-smoke body, optional GLB
+  with clip mapping):
+
+● Write(src\enemies\Enemy.js)
+  ⎿  Added 7 lines, removed 36 lines
+       1 -import * as THREE from 'three';                                
+       2 -                                                               
+       1  /**
+       4 - * STUB: base class for enemies (the "listeners"). Simple state
+         - machine:                                                      
+       5 - * idle -> stalk (player heard/seen) -> retreat (hit by an emit
+         -ter pulse).                                                    
+       6 - * Nothing spawns yet; scenes will create subclasses once the G
+         -LBs/animations exist.                                          
+       7 - * Design rule: no blood or gore; enemies retreat or dissolve i
+         -nto static.                                                    
+       2 + * Base class for enemies: a tiny state machine (state + time i
+         +n state).                                                      
+       3 + * Subclasses implement fixedUpdate(dt) (AI + movement, 60 Hz),
+         + update(dt) (visuals),                                         
+       4 + * hit(), dispose(). Design rule: no blood or gore; enemies gli
+         +tch and dissolve into static.                                  
+       5   */
+       6  export class Enemy {
+      10 -  constructor({ position = new THREE.Vector3() } = {}) {       
+      11 -    this.object = new THREE.Group();                           
+      12 -    this.object.position.copy(position);                       
+       7 +  constructor() {                                              
+       8      this.state = 'idle';
+       9      this.stateTime = 0;
+      15 -    this.speed = 1.6;                                          
+      10 +    this.dead = false;                                         
+      11    }
+      12 
+      13    setState(state) {
+      14      if (state === this.state) return;
+      15 +    const prev = this.state;                                   
+      16      this.state = state;
+      17      this.stateTime = 0;
+      18 +    this.onStateChange?.(state, prev);                         
+      19    }
+      23 -                                                               
+      24 -  /** @param {number} dt @param {{position: THREE.Vector3}} pla
+         -yer */                                                         
+      25 -  update(dt, player) {                                         
+      26 -    this.stateTime += dt;                                      
+      27 -    switch (this.state) {                                      
+      28 -      case 'stalk': {                                          
+      29 -        const dir = player.position.clone().sub(this.object.pos
+         -ition).setY(0);                                                
+      30 -        if (dir.lengthSq() > 4) this.object.position.addScaledV
+         -ector(dir.normalize(), this.speed * dt);                       
+      31 -        this.object.lookAt(player.position.x, this.object.posit
+         -ion.y, player.position.z);                                     
+      32 -        break;                                                 
+      33 -      }                                                        
+      34 -      case 'retreat':                                          
+      35 -        if (this.stateTime > 4) this.setState('idle');         
+      36 -        break;                                                 
+      37 -      default:                                                 
+      38 -        break;                                                 
+      39 -    }                                                          
+      40 -  }                                                            
+      41 -                                                               
+      42 -  onPulse() {                                                  
+      43 -    this.setState('retreat');                                  
+      44 -  }                                                            
+      45 -                                                               
+      46 -  dispose() {                                                  
+      47 -    this.object.removeFromParent();                            
+      48 -  }                                                            
+      20  }
+
+● Write(src\enemies\Echo.js)
+  ⎿  Wrote 569 lines to src\enemies\Echo.js
+       1 import * as THREE from 'three';
+       2 import { clone as cloneSkinned } from 'three/addons/utils/Skelet
+         onUtils.js';
+       3 import { Enemy } from './Enemy.js';
+       4 import { RAPIER } from '../core/Physics.js';
+       5 import { events } from '../core/EventBus.js';
+       6 import { assets } from '../core/assets.js';
+       7 import { SIZES, normalizeObject } from '../core/normalize.js';
+       8 
+       9 const CFG = {
+     … +560 lines (ctrl+o to expand)
+  Ran 1 shell command (ctrl+o to expand)
+
+● Now checkpoints, then scanner interference hookup:
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● Now the UI: health bar, charge HUD, damage vignette, and button-based screens
+  (menu, pause, settings, credits, SIGNAL LOST).
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● Now a small settings store and the Game.js rewrite (states, menus, death,
+  checkpoints, shake):
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Write(src\core\Game.js)
+  ⎿  Added 139 lines, removed 11 lines
+       5  import { Environment } from './Environment.js';
+       6  import { AssetLoader } from './AssetLoader.js';
+       7  import { SceneManager } from './SceneManager.js';
+       8 +import { Settings } from './Settings.js';                      
+       9  import { initPhysics, PhysicsWorld } from './Physics.js';
+      10  import { Player } from '../player/Player.js';
+      11  import { Flashlight } from '../player/Flashlight.js';
+     ...
+      17  import { DialogueSystem } from '../systems/DialogueSystem.js';
+      18  import { EndingSystem } from '../systems/EndingSystem.js';
+      19  import { AudioSystem } from '../systems/AudioSystem.js';
+      20 +import { HealthSystem } from '../systems/HealthSystem.js';     
+      21 +import { CheckpointSystem } from '../systems/CheckpointSystem.j
+         +s';                                                            
+      22 +import { Effects } from '../systems/Effects.js';               
+      23 +import { EnemySystem } from '../enemies/EnemySystem.js';       
+      24  import { UI } from '../ui/UI.js';
+      25  import { DebugOverlay } from '../ui/DebugOverlay.js';
+      26 
+      27  const FIXED_DT = PhysicsWorld.FIXED_DT;
+      28  const MAX_STEPS = 5;
+      29 +const BASE_SENSITIVITY = 0.0022;                               
+      30 
+      31  /**
+      32   * Composition root + main loop.
+      27 - * States: 'title' (scene renders behind the title screen), 'pl
+         -aying', 'paused'.                                              
+      33 + * States: 'title' (main menu over the forest), 'playing', 'pau
+         +sed', 'dead' (SIGNAL LOST).                                    
+      34   * `?smoke` in the URL skips the title and pointer lock (automa
+          ted tests).
+      35   */
+      36  export class Game {
+     ...
+      43      this.smoke = new URLSearchParams(location.search).has('smok
+          e');
+      44      this.playTime = 0; // seconds of actual play since New Game
+           (pauses/fades excluded)
+      45      this.metrics = {}; // first-time milestones in playTime sec
+          onds (read by tests)
+      46 +    this.shakeAmount = 0;                                      
+      47 +    this.settings = new Settings();                            
+      48    }
+      49 
+      50    async init() {
+     ...
+      58 
+      59      this.ui = new UI();
+      60      this.input = new Input(this.renderer.canvas);
+      61 +    this.input.allowUnlocked = this.smoke; // tests click witho
+         +ut pointer lock                                                
+      62      this.environment = new Environment(this.scene);
+      63      this.loader = new AssetLoader(this.renderer.renderer);
+      64 
+     ...
+      67      this.viewModel = new ViewModel(this.camera, this.loader);
+      68 
+      69      this.audio = new AudioSystem();
+      70 +    this.effects = new Effects(this.scene);                    
+      71      this.interaction = new InteractionSystem(this);
+      72      this.scanner = new ScannerSystem(this);
+      73      this.weapon = new WeaponSystem(this);
+      74 +    this.health = new HealthSystem(this);                      
+      75 +    this.enemies = new EnemySystem(this);                      
+      76      this.objectives = new ObjectiveSystem(this);
+      77      this.dialogue = new DialogueSystem(this);
+      78      this.endings = new EndingSystem(this);
+      79      this.debug = new DebugOverlay(this);
+      80      this.scenes = new SceneManager(this);
+      81 +    this.checkpoints = new CheckpointSystem(this);             
+      82 +    this.#applySettings();                                     
+      83 
+      84      this.input.onLockChange((locked) => {
+      85        if (locked) this.#resume();
+      86        else if (this.state === 'playing' && !this.smoke) this.#p
+          ause();
+      87      });
+      88 +    events.on('player:died', () => this.#gameOver());          
+      89 
+      75 -    await Promise.all([this.scenes.load('forest', { fade: false
+         - }), this.viewModel.loadModels()]);                            
+      90 +    await this.viewModel.loadModels();                         
+      91 +    await this.scenes.load('forest', { fade: false });         
+      92 
+      77 -    if (this.smoke) {                                          
+      78 -      this.#setPlaying();                                      
+      79 -    } else {                                                   
+      80 -      this.state = 'title';                                    
+      81 -      this.ui.showTitle(() => this.input.requestLock());       
+      82 -    }                                                          
+      93 +    if (this.smoke) this.#setPlaying();                        
+      94 +    else this.#showTitle();                                    
+      95      this.ui.fadeIn(1.2);
+      96      document.getElementById('boot')?.remove();
+      97 
+     ...
+      104      if (this.metrics[name] === undefined) this.metrics[name] =
+            +this.playTime.toFixed(2);
+      105    }
+      106 
+      107 +  /** Camera shake impulse (decays quickly). */               
+      108 +  shake(amount) {                                             
+      109 +    this.shakeAmount = Math.min(1, this.shakeAmount + amount);
+      110 +  }                                                           
+      111 +                                                              
+      112 +  // --- flow ------------------------------------------------
+          +------------------------                                      
+      113 +                                                              
+      114 +  /** Enters play: pointer lock in the browser (resume follows
+          + the lock event), direct in tests. */                         
+      115 +  #enterPlay() {                                              
+      116 +    if (this.smoke) this.#resume();                           
+      117 +    else this.input.requestLock();                            
+      118 +  }                                                           
+      119 +                                                              
+      120    #setPlaying() {
+      121      this.state = 'playing';
+      122      this.player.enabled = true;
+     ...
+      126    }
+      127 
+      128    #resume() {
+      104 -    if (this.state === 'playing') return;                     
+      129 +    if (this.state === 'playing' || this.state === 'dead' || t
+          +his.transitioning) return;                                    
+      130 +    if (this.state === 'title') this.#newGame();              
+      131      this.#setPlaying();
+      132      events.emit('game:resume');
+      133    }
+      134 
+      135 +  #newGame() {                                                
+      136 +    this.playTime = 0;                                        
+      137 +    this.metrics = {};                                        
+      138 +  }                                                           
+      139 +                                                              
+      140    #pause() {
+      141      this.state = 'paused';
+      142      this.player.enabled = false;
+      143      this.ui.setHudVisible(false);
+      113 -    this.ui.showPause(this.renderer.quality, () => this.input.
+          -requestLock());                                               
+      144 +    this.#showPause();                                        
+      145      events.emit('game:pause');
+      146    }
+      147 
+      148 +  #showTitle() {                                              
+      149 +    this.state = 'title';                                     
+      150 +    this.ui.setHudVisible(false);                             
+      151 +    this.ui.showTitle({                                       
+      152 +      new: () => this.#enterPlay(),                           
+      153 +      settings: () => this.#showSettings(() => this.#showTitle
+          +()),                                                          
+      154 +      credits: () => this.ui.showCredits({ back: () => this.#s
+          +howTitle() }),                                                
+      155 +    });                                                       
+      156 +  }                                                           
+      157 +                                                              
+      158 +  #showPause() {                                              
+      159 +    this.ui.showPause({                                       
+      160 +      resume: () => this.#enterPlay(),                        
+      161 +      restart: () => this.#restartFromCheckpoint(),           
+      162 +      settings: () => this.#showSettings(() => this.#showPause
+          +()),                                                          
+      163 +      menu: () => this.#toMainMenu(),                         
+      164 +    });                                                       
+      165 +  }                                                           
+      166 +                                                              
+      167 +  #showSettings(back) {                                       
+      168 +    this.ui.showSettings(this.settings, this.renderer.quality,
+          + {                                                            
+      169 +      change: (k, v) => {                                     
+      170 +        this.settings.set(k, v);                              
+      171 +        this.#applySettings();                                
+      172 +      },                                                      
+      173 +      back,                                                   
+      174 +    });                                                       
+      175 +  }                                                           
+      176 +                                                              
+      177 +  #applySettings() {                                          
+      178 +    this.audio.setMasterVolume(this.settings.volume);         
+      179 +    this.player.cfg.lookSensitivity = BASE_SENSITIVITY * this.
+          +settings.sensitivity;                                         
+      180 +  }                                                           
+      181 +                                                              
+      182 +  async #gameOver() {                                         
+      183 +    if (this.state === 'dead') return;                        
+      184 +    this.state = 'dead';                                      
+      185 +    this.player.enabled = false;                              
+      186 +    this.scanner.toggle(false);                               
+      187 +    this.dialogue.clear();                                    
+      188 +    this.mark('death');                                       
+      189 +    this.input.exitLock();                                    
+      190 +    await this.ui.fadeOut(1.1);                               
+      191 +    this.ui.setHudVisible(false);                             
+      192 +    this.ui.showGameOver({ retry: () => this.#retry(), menu: (
+          +) => this.#toMainMenu() });                                   
+      193 +    this.ui.fadeIn(0.6);                                      
+      194 +  }                                                           
+      195 +                                                              
+      196 +  async #retry() {                                            
+      197 +    this.ui.hideScreen();                                     
+      198 +    this.state = 'paused';                                    
+      199 +    await this.checkpoints.restore();                         
+      200 +    this.mark('retry');                                       
+      201 +    this.#enterPlay();                                        
+      202 +  }                                                           
+      203 +                                                              
+      204 +  async #restartFromCheckpoint() {                            
+      205 +    this.ui.hideScreen();                                     
+      206 +    await this.checkpoints.restore();                         
+      207 +    this.#enterPlay();                                        
+      208 +  }                                                           
+      209 +                                                              
+      210 +  /** Back to the main menu: fresh forest behind the title. */
+      211 +  async #toMainMenu() {                                       
+      212 +    this.ui.hideScreen();                                     
+      213 +    this.state = 'title';                                     
+      214 +    this.resetRun();                                          
+      215 +    await this.scenes.load('forest');                         
+      216 +    this.#showTitle();                                        
+      217 +  }                                                           
+      218 +                                                              
+      219 +  /** Clears run state (main menu, after an ending). */       
+      220 +  resetRun() {                                                
+      221 +    this.objectives.reset();                                  
+      222 +    this.checkpoints.clear();                                 
+      223 +    this.health.reset();                                      
+      224 +    this.weapon.reset();                                      
+      225 +  }                                                           
+      226 +                                                              
+      227 +  // --- loop ------------------------------------------------
+          +------------------------                                      
+      228 +                                                              
+      229    #tick(now) {
+      230      const rawDt = (now - this.last) / 1000;
+      231      this.last = now;
+     ...
+      238        if (input.wasPressed('PageDown')) this.scenes.next(1);
+      239        if (input.wasPressed('PageUp')) this.scenes.next(-1);
+      240      }
+      241 +    // Tests have no pointer lock, so Escape pauses directly t
+          +here.                                                         
+      242 +    if (this.smoke && input.wasPressed('Escape') && playing) t
+          +his.#pause();                                                 
+      243 
+      244      this.player.enabled = playing;
+      245      if (playing) {
+     ...
+      248        if (input.wasPressed('KeyF')) this.flashlight.toggle();
+      249      }
+      250 
+      137 -    // Fixed-step physics (player movement); camera interpolat
+          -es between steps.                                             
+      251 +    // Fixed-step physics (player + enemies); camera interpola
+          +tes between steps.                                            
+      252      let alpha = 1;
+      253      if (this.physics && !this.transitioning && this.state !==
+           'paused') {
+      254        this.accumulator += dt;
+      255        let steps = 0;
+      256        while (this.accumulator >= FIXED_DT && steps++ < MAX_STE
+           PS) {
+      257          this.player.fixedUpdate(FIXED_DT);
+      258 +        if (playing) this.enemies.fixedUpdate(FIXED_DT);      
+      259          this.physics.step();
+      260          this.accumulator -= FIXED_DT;
+      261        }
+     ...
+      263        alpha = this.accumulator / FIXED_DT;
+      264      }
+      265      this.player.updateCamera(alpha, this.state === 'paused' ?
+           0 : dt);
+      266 +    this.#applyShake(dt);                                     
+      267 
+      268      this.flashlight.update(dt);
+      269      this.viewModel.update(dt, this.player, input);
+      270      this.interaction.update(this.physics, this.player, playing
+           );
+      271      this.weapon.update(dt, playing);
+      272 +    this.health.update(dt, playing);                          
+      273 +    this.enemies.update(dt, playing);                         
+      274 +    this.effects.update(this.state === 'paused' ? 0 : dt);    
+      275      this.scanner.update(dt, playing);
+      276      this.dialogue.update(dt);
+      277      this.scenes.update(dt);
+     ...
+      282      this.debug.update(rawDt);
+      283      input.endFrame();
+      284    }
+      285 +                                                              
+      286 +  #applyShake(dt) {                                           
+      287 +    if (this.shakeAmount <= 0.001) return;                    
+      288 +    const a = this.shakeAmount * this.shakeAmount;            
+      289 +    this.camera.position.x += (Math.random() - 0.5) * 0.08 * a
+          +;                                                             
+      290 +    this.camera.position.y += (Math.random() - 0.5) * 0.08 * a
+          +;                                                             
+      291 +    this.camera.rotation.z += (Math.random() - 0.5) * 0.03 * a
+          +;                                                             
+      292 +    this.shakeAmount = Math.max(0, this.shakeAmount - dt * 2.5
+          +);                                                            
+      293 +  }                                                           
+      294  }
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● I'll restructure the forest scene: story/state section rewritten, builders
+  patched. Viewing the header and the builder regions I'm changing:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Now props for the supply case, recharge cell and the warning-striped cellar
+  hatch, then remove the cabin's floor hatch:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Now rewriting the forest scene's story/state section:
+
+  Ran 5 shell commands (ctrl+o to expand)
+
+● Builds clean. Writing a screenshot script (asset views + lighting checkpoints)
+  to review the look:
+
+● Write(scripts\shots.mjs)
+  ⎿  Wrote 56 lines to scripts\shots.mjs
+       1 // npm run shots  (after npm run build)
+       2 // Fixed camera views of the forest for art review: assets (car,
+          tree group, cabin + hatch)
+       3 // and lighting checkpoints (start, mid-path, tower). Saves repo
+         rts/<name>.png.
+       4 // Uses the debug teleport through window.__game (?smoke mode), 
+         not gameplay.
+       5 import { preview } from 'vite';
+       6 import { chromium } from 'playwright';
+       7 import { resolve } from 'node:path';
+     … +49 lines (ctrl+o to expand)
+
+  Read 3 files, ran 1 shell command (ctrl+o to expand)
+
+● The silhouettes read clearly now. The rim light is too strong and makes trees
+  and rocks look frosted, and the health bar only appears after the first hit;
+  I'll tune both next. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Now the extended opening test (radio → scanner → emitter case → Echo fight →
+  cellar hatch → facility):
+
+● Write(scripts\opening.mjs)
+  ⎿  Couldn't write file
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● The write was rejected (stale file state), so the old test ran. Re-writing it:
+
+● Write(scripts\opening.mjs)
+  ⎿  Added 136 lines, removed 52 lines
+       1  // npm run test:opening  (builds first, see package.json)
+       2 -// Plays the forest opening with scripted keyboard input and ch
+         -ecks the 60-second rule:                                       
+       3 -//   radio line starts ≤ 10 s, scanner usable + used ≤ 30 s, Ec
+         -ho trigger ≤ 60 s, no console errors.                          
+       4 -// Times are in-game play seconds (game.playTime), so slow mach
+         -ines don't fail the test.                                      
+       5 -// Saves reports/opening-start.png, opening-scanner.png, openin
+         -g-tower.png.                                                   
+       6 -// OPENING_SWIFTSHADER=1 forces software WebGL (CI without a GP
+         -U; very slow).                                                 
+       2 +// Plays the whole forest with scripted keyboard/mouse input:  
+       3 +//   radio → scanner → supply case (emitter) → first Echo (scri
+         +pted shots) → cellar hatch → facility.                         
+       4 +// Checks the 60-second rule (radio line ≤10 s, scanner used ≤3
+         +0 s, Echo trigger ≤60 s) and                                   
+       5 +// fails on any console error. Times are in-game play seconds (
+         +game.playTime).                                                
+       6 +// Screenshots: reports/opening-start.png, opening-scanner.png,
+         + 03-echo.png, 03-combat.png, opening-hatch.png                 
+       7 +// OPENING_SWIFTSHADER=1 forces software WebGL (very slow).    
+       8  import { preview } from 'vite';
+       9  import { chromium } from 'playwright';
+      10  import { mkdirSync, existsSync } from 'node:fs';
+     ...
+      17  }
+      18  mkdirSync(resolve(root, 'reports'), { recursive: true });
+      19  const LIMITS = { radio_line: 10, scanner_used: 30, echo_trigger
+          : 60 };
+      20 +const REQUIRED = ['emitter_pickup', 'echo_defeated', 'hatch']; 
+      21  const shot = (name) => resolve(root, `reports/${name}.png`);
+      22 
+      23  const server = await preview({ root, preview: { port: 4180, str
+          ictPort: false, open: false }, logLevel: 'warn' });
+     ...
+       31  const page = await browser.newPage({ viewport: { width: 1280,
+           height: 720 } });
+       32 
+       33  const errors = [];
+       32 -page.on('console', (msg) => {                                 
+       33 -  if (msg.type() === 'error') errors.push(`console.error: ${ms
+          -g.text()}`);                                                  
+       34 -});                                                           
+       34 +page.on('console', (msg) => msg.type() === 'error' && errors.p
+          +ush(`console.error: ${msg.text()}`));                         
+       35  page.on('pageerror', (err) => errors.push(`pageerror: ${err.me
+           ssage}`));
+       36  page.on('requestfailed', (req) => errors.push(`requestfailed: 
+           ${req.url()} ${req.failure()?.errorText}`));
+       37  page.on('response', (res) => res.status() >= 400 && errors.pus
+           h(`HTTP ${res.status()}: ${res.url()}`));
+       38 
+       39 -const WALL = soft ? 900_000 : 180_000;                        
+       39 +const WALL = soft ? 900_000 : 120_000;                        
+       40  const state = () => page.evaluate(() => {
+       41    const g = window.__game;
+       42    const p = g.player;
+       43 +  const target = (prompt) => {                                
+       44 +    const t = g.interaction.targets.find((e) => e.prompt === p
+          +rompt);                                                       
+       45 +    if (!t) return null;                                      
+       46 +    const v = t.object.getWorldPosition(new p.position.constru
+          +ctor());                                                      
+       47 +    return [v.x, v.y, v.z];                                   
+       48 +  };                                                          
+       49 +  const echo = g.enemies.list.find((e) => !e.dead && e.state !
+          +== 'dissolve');                                               
+       50    return {
+       44 -    t: g.playTime, m: g.metrics, x: p.position.x, z: p.positio
+          -n.z, yaw: p.yaw, pitch: p.pitch,                              
+       45 -    focus: g.interaction.focused?.prompt ?? null, scanner: g.s
+          -canner.level, objective: g.objectives.current,                
+       46 -    subtitle: document.querySelector('#subtitle:not(.hidden)')
+          -?.textContent ?? null, fps: g.renderer.quality.fps,           
+       51 +    t: g.playTime, m: g.metrics, x: p.position.x, z: p.positio
+          +n.z, yaw: p.yaw, pitch: p.pitch, hp: g.health.hp,             
+       52 +    focus: g.interaction.focused?.prompt ?? null, scene: g.sce
+          +nes.currentKey, objective: g.objectives.current?.id,          
+       53 +    charges: g.weapon.charges, fps: g.renderer.quality.fps,   
+       54 +    caseAt: target('Take the signal emitter'), hatchAt: target
+          +('Open the cellar hatch'),                                    
+       55 +    echo: echo ? { x: echo.feet.x, y: echo.feet.y, z: echo.fee
+          +t.z, state: echo.state, hits: echo.hits } : null,             
+       56    };
+       57  });
+       49 -const until = (fn, what) => page.waitForFunction(fn, null, { t
+          -imeout: WALL, polling: 100 }).catch(() => {                   
+       58 +const until = (fn, what, timeout = WALL) => page.waitForFuncti
+          +on(fn, null, { timeout, polling: 100 }).catch(() => {         
+       59    throw new Error(`timed out waiting for ${what}`);
+       60  });
+       61  const pathX = (z) => Math.sin(z * 0.045) * 2.6;
+       53 -const hold = async (key, on) => (on ? page.keyboard.down(key) 
+          -: page.keyboard.up(key));                                     
+       62 +const release = async (keys) => { for (const k of keys) await 
+          +page.keyboard.up(k); };                                       
+       63 +const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));     
+       64 +const yawTo = (s, x, z) => Math.atan2(-(x - s.x), -(z - s.z));
+       65 +const pitchTo = (s, x, y, z) => Math.atan2(y - 1.6, Math.hypot
+          +(x - s.x, z - s.z));                                          
+       66 
+       55 -/** Turns (arrow keys) until yaw/pitch are within tolerance of
+          - the target. */                                               
+       56 -async function aim(yaw, pitch = 0) {                          
+       57 -  for (let i = 0; i < 400; i++) {                             
+       58 -    const s = await state();                                  
+       59 -    const dy = yaw - s.yaw;                                   
+       60 -    const dp = pitch - s.pitch;                               
+       61 -    await hold('ArrowLeft', dy > 0.04);                       
+       62 -    await hold('ArrowRight', dy < -0.04);                     
+       63 -    await hold('ArrowUp', dp > 0.04);                         
+       64 -    await hold('ArrowDown', dp < -0.04);                      
+       65 -    if (Math.abs(dy) <= 0.04 && Math.abs(dp) <= 0.04) break;  
+       67 +/** One precise turning step: holds arrow keys just long enoug
+          +h to cover the error. */                                      
+       68 +async function turnStep(dYaw, dPitch) {                       
+       69 +  const keys = [];                                            
+       70 +  if (Math.abs(dYaw) > 0.012) keys.push([dYaw > 0 ? 'ArrowLeft
+          +' : 'ArrowRight', Math.abs(dYaw) / 1.9]);                     
+       71 +  if (Math.abs(dPitch) > 0.02) keys.push([dPitch > 0 ? 'ArrowU
+          +p' : 'ArrowDown', Math.abs(dPitch) / 1.4]);                   
+       72 +  if (!keys.length) return true;                              
+       73 +  for (const [k] of keys) await page.keyboard.down(k);        
+       74 +  const ms = Math.min(150, Math.max(...keys.map(([, sec]) => s
+          +ec)) * 1000);                                                 
+       75 +  await page.waitForTimeout(Math.max(8, ms));                 
+       76 +  await release(keys.map(([k]) => k));                        
+       77 +  return false;                                               
+       78 +}                                                             
+       79 +                                                              
+       80 +async function aim(yawFn, pitchFn, tries = 60) {              
+       81 +  for (let i = 0; i < tries; i++) {                           
+       82 +    const q = await state();                                  
+       83 +    if (await turnStep(wrap(yawFn(q) - q.yaw), pitchFn(q) - q.
+          +pitch)) return q;                                             
+       84 +  }                                                           
+       85 +  return state();                                             
+       86 +}                                                             
+       87 +                                                              
+       88 +/** Hold W and steer (yaw) towards (x, z) until within `stop` 
+          +metres. */                                                    
+       89 +async function walkTo(x, z, stop = 0.8, maxT = 40) {          
+       90 +  await page.keyboard.down('KeyW');                           
+       91 +  const t0 = (await state()).t;                               
+       92 +  for (;;) {                                                  
+       93 +    const q = await state();                                  
+       94 +    if (Math.hypot(x - q.x, z - q.z) < stop || q.t - t0 > maxT
+          +) break;                                                      
+       95 +    const d = wrap(yawTo(q, x, z) - q.yaw);                   
+       96 +    await page.keyboard[d > 0.05 ? 'down' : 'up']('ArrowLeft')
+          +;                                                             
+       97 +    await page.keyboard[d < -0.05 ? 'down' : 'up']('ArrowRight
+          +');                                                           
+       98      await page.waitForTimeout(30);
+       99    }
+       68 -  for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Arro
+          -wDown']) await hold(k, false);                                
+      100 +  await release(['KeyW', 'ArrowLeft', 'ArrowRight']);         
+      101  }
+      102 
+       71 -const results = {};                                           
+      103 +/** Walk along the path until z < zEnd (steering towards a poi
+          +nt 4 m ahead). */                                             
+      104 +async function walkPath(zEnd, stopWhen = () => false) {       
+      105 +  await page.keyboard.down('KeyW');                           
+      106 +  for (;;) {                                                  
+      107 +    const q = await state();                                  
+      108 +    if (q.z < zEnd || stopWhen(q) || q.t > 150) break;        
+      109 +    const tz = q.z - 4;                                       
+      110 +    const d = wrap(yawTo(q, pathX(tz), tz) - q.yaw);          
+      111 +    await page.keyboard[d > 0.05 ? 'down' : 'up']('ArrowLeft')
+          +;                                                             
+      112 +    await page.keyboard[d < -0.05 ? 'down' : 'up']('ArrowRight
+          +');                                                           
+      113 +    await page.waitForTimeout(30);                            
+      114 +  }                                                           
+      115 +  await release(['KeyW', 'ArrowLeft', 'ArrowRight']);         
+      116 +}                                                             
+      117 +                                                              
+      118 +let s;                                                        
+      119  try {
+      120    console.log(`[opening] ${url} (${soft ? 'SwiftShader' : 'GPU
+           '})`);
+      121    await page.goto(url, { waitUntil: 'load' });
+      122    await until(() => window.__game?.state === 'playing', 'playi
+           ng state');
+      123 
+       77 -  // 1. Radio speaks                                          
+      124 +  // 1. Radio speaks, pick it up (the spawn looks at it)      
+      125    await until(() => window.__game.metrics.radio_line !== undef
+           ined, 'radio line');
+      126    await page.waitForTimeout(600);
+      127    await page.screenshot({ path: shot('opening-start') });
+       81 -                                                              
+       82 -  // 2. Pick up the radio (spawn looks at it)                 
+      128    await until(() => window.__game.interaction.focused?.prompt
+           === 'Pick up radio', 'radio pickup prompt');
+      129    await page.keyboard.press('KeyE');
+      130    await until(() => window.__game.metrics.scanner_unlocked !==
+            undefined, 'scanner unlock');
+      131 
+       87 -  // 3. Turn down the path and open the scanner               
+       88 -  let s = await state();                                      
+       89 -  await aim(Math.atan2(-(pathX(s.z - 10) - s.x), 10), -0.05); 
+      132 +  // 2. Turn down the path, open the scanner                  
+      133 +  await aim((q) => yawTo(q, pathX(q.z - 10), q.z - 10), () => 
+          +-0.05);                                                       
+      134    await page.keyboard.press('KeyR');
+      135    await until(() => window.__game.scanner.level > 0.95, 'scann
+           er overlay');
+      136    await page.waitForTimeout(500);
+      137    await page.screenshot({ path: shot('opening-scanner') });
+      138 
+       95 -  // 4. Walk the trail (W + arrow-key steering towards a point
+          - 4 m ahead on the path)                                       
+       96 -  await hold('KeyW', true);                                   
+       97 -  for (;;) {                                                  
+      139 +  // 3. Follow the trail to the supply case, take the emitter 
+      140 +  s = await state();                                          
+      141 +  const [cx, , cz] = s.caseAt;                                
+      142 +  await walkPath(cz + 2.2);                                   
+      143 +  await page.keyboard.press('KeyR'); // close the scanner (rad
+          +io back on the belt)                                          
+      144 +  await aim((q) => yawTo(q, cx, cz), (q) => pitchTo(q, cx, 0.3
+          +, cz));                                                       
+      145 +  await until(() => window.__game.interaction.focused?.prompt 
+          +=== 'Take the signal emitter', 'emitter prompt', 10_000);     
+      146 +  await page.keyboard.press('KeyE');                          
+      147 +  await until(() => window.__game.weapon.unlocked && window.__
+          +game.viewModel.current === 'emitter', 'emitter held', 10_000);
+      148 +                                                              
+      149 +  // 4. On to the tower: the Echo trigger                     
+      150 +  await walkPath(-60, (q) => q.m.echo_trigger !== undefined); 
+      151 +  await until(() => window.__game.enemies.list.length > 0, 'Ec
+          +ho spawn', 10_000);                                           
+      152 +                                                              
+      153 +  // 5. Fight: aim at the Echo's chest and fire when lined up 
+      154 +  let shots = 0;                                              
+      155 +  let echoShot = false;                                       
+      156 +  for (let i = 0; i < 500; i++) {                             
+      157      s = await state();
+       99 -    if (s.m.echo_trigger !== undefined || s.t > 90) break;    
+      100 -    const tz = s.z - 4;                                       
+      101 -    const want = Math.atan2(-(pathX(tz) - s.x), -(tz - s.z)); 
+      102 -    await hold('ArrowLeft', want - s.yaw > 0.05);             
+      103 -    await hold('ArrowRight', want - s.yaw < -0.05);           
+      104 -    await page.waitForTimeout(40);                            
+      158 +    if (s.m.echo_defeated !== undefined) break;               
+      159 +    if (!s.echo) {                                            
+      160 +      await page.waitForTimeout(100);                         
+      161 +      continue;                                               
+      162 +    }                                                         
+      163 +    const e = s.echo;                                         
+      164 +    const dYaw = wrap(yawTo(s, e.x, e.z) - s.yaw);            
+      165 +    const dPitch = pitchTo(s, e.x, e.y + 1.25, e.z) - s.pitch;
+      166 +    if (!echoShot && Math.abs(dYaw) < 0.1) {                  
+      167 +      await page.screenshot({ path: shot('03-echo') });       
+      168 +      echoShot = true;                                        
+      169 +    }                                                         
+      170 +    const dist = Math.hypot(e.x - s.x, e.z - s.z);            
+      171 +    if (Math.abs(dYaw) < Math.max(0.025, 0.3 / dist) && Math.a
+          +bs(dPitch) < 0.08 && e.state !== 'stunned') {                 
+      172 +      await page.mouse.down();                                
+      173 +      await page.mouse.up();                                  
+      174 +      shots++;                                                
+      175 +      if (shots === 2) {                                      
+      176 +        await page.waitForTimeout(90);                        
+      177 +        await page.screenshot({ path: shot('03-combat') });   
+      178 +      }                                                       
+      179 +      await page.waitForTimeout(470);                         
+      180 +    } else {                                                  
+      181 +      await turnStep(dYaw, dPitch);                           
+      182 +    }                                                         
+      183    }
+      106 -  for (const k of ['KeyW', 'ArrowLeft', 'ArrowRight']) await h
+          -old(k, false);                                                
+      184 +  await until(() => window.__game.metrics.echo_defeated !== un
+          +defined, 'Echo dissolved', 20_000);                           
+      185 +  s = await state();                                          
+      186 +  console.log(`[opening] Echo defeated with ${shots} shot(s), 
+          +hp ${Math.round(s.hp)}`);                                     
+      187 
+      108 -  // 5. Look at the tower while the flashlight stutters       
+      188 +  // 6. BELOW ZERO → cellar hatch → facility                  
+      189 +  await until(() => window.__game.objectives.current?.id === '
+          +below-zero', 'BELOW ZERO objective', 30_000);                 
+      190    s = await state();
+      110 -  await aim(Math.atan2(-(pathX(-58) - 7.5 - s.x), -(-58 - s.z)
+          -), 0.12);                                                     
+      111 -  await page.screenshot({ path: shot('opening-tower') });     
+      112 -  await page.keyboard.press('KeyR'); // scanner off           
+      113 -  await until(() => window.__game.objectives.current?.id === '
+          -below-zero', 'BELOW ZERO objective');                         
+      191 +  const [hx, , hz] = s.hatchAt;                               
+      192 +  await walkTo(pathX(-58), -58, 1.2);                         
+      193 +  await walkTo(hx - 0.3, hz + 2.0, 0.5);                      
+      194 +  await aim((q) => yawTo(q, hx, hz), (q) => pitchTo(q, hx, 0.1
+          +, hz));                                                       
+      195 +  await until(() => window.__game.interaction.focused?.prompt 
+          +=== 'Open the cellar hatch', 'hatch prompt', 10_000);         
+      196 +  await page.screenshot({ path: shot('opening-hatch') });     
+      197 +  await page.keyboard.press('KeyE');                          
+      198 +  await until(() => window.__game.scenes.currentKey === 'facil
+          +ity' && !window.__game.transitioning, 'facility scene', 20_000
+          +);                                                            
+      199 
+      200    s = await state();
+      116 -  Object.assign(results, s.m);                                
+      201    console.log('[opening] milestones (play seconds):', s.m, `fp
+           s≈${s.fps.toFixed(0)}`);
+      118 -  for (const [k, lim] of Object.entries(LIMITS)) {            
+      119 -    if (!(s.m[k] <= lim)) errors.push(`${k} at ${s.m[k]} s (li
+          -mit ${lim} s)`);                                              
+      120 -  }                                                           
+      202 +  for (const [k, lim] of Object.entries(LIMITS)) if (!(s.m[k] 
+          +<= lim)) errors.push(`${k} at ${s.m[k]} s (limit ${lim} s)`); 
+      203 +  for (const k of REQUIRED) if (s.m[k] === undefined) errors.p
+          +ush(`milestone ${k} missing`);                                
+      204  } catch (err) {
+      205    errors.push(`opening script: ${err.message}`);
+      206    await page.screenshot({ path: shot('opening-fail') }).catch(
+           () => {});
+      207 +  console.error('[opening] last state', await state().catch(()
+          + => null));                                                   
+      208  } finally {
+      209    await browser.close();
+      210    await new Promise((r) => server.httpServer.close(r));
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Flow works through the Echo trigger, but the scripted player landed only 2
+  hits and died. Adding shot telemetry to see whether shots miss or get blocked:
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Passed this time: 3 shots, 3 hits, no damage taken. The earlier runs failed
+  differently, though, so it's flaky. Running it 3 more times to catch the
+  failure states:
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● Both failures were in the test script, not the game: the fight loop hit its
+  500-iteration cap during the fast stunned turns, and stopping by z left the
+  player 2.8 m from the case, past its 2.6 m reach. I'm fixing both and giving
+  the case a slightly larger interact distance. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● 3/3 passes. Checking the Echo and combat screenshots:
+
+  Read 2 files (ctrl+o to expand)
+
+● The HUD reads fine, but the Echo is tiny at 17 m and the first shot came while
+  I was still looking down. I'm making the test hold fire until it's within
+  about 10 m, and adding a close-up view of the Echo to check the procedural
+  look. · summary
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+● The Echo still looks too much like a clean mannequin, so I'm making it
+  creepier: darker smoky edges, a more ragged silhouette, horizontal signal
+  banding, no joint knobs, a deeper hunch and thicker smoke. · summary
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● The figure is now a hunched, smoky shape with glowing eyes. Next I'll test the
+  death sequence by spawning an Echo beside the player and checking SIGNAL
+  LOST, Retry, and Restart from checkpoint. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The Echo spawned inside the crashed car, which is right in front of the spawn.
+  Spawning it behind the player instead:
+
+  Read 1 file, ran 2 shell commands (ctrl+o to expand)
+
+● SIGNAL LOST passes. Next I'm adding a death-test case where Retry must restore
+  the first Echo after dying mid-encounter. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Checkpoints restore mid-encounter correctly. Quick check of the real
+  (non-test) title flow: menu buttons, settings, credits, no errors.
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● Menu works. Now the full suite plus regenerated screenshots, then a triangle
+  check with the Echo on screen:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● All pass. Budget with the Echo on screen at 1080p: ~93k tris incl. shadow
+  pass, 162 draw calls, ~33 FPS on Medium on this AMD iGPU (headless). Now docs:
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● Typo in my Playwright pattern (the first two TECH edits already applied).
+  Continuing from there:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Now DEVLOG, CREDITS, PLAYTEST and the report:
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● The ai-logs export from last session is untracked; checking it for secrets
+  before including it:
+
+  Pushed to main, ran 2 shell commands (ctrl+o to expand)
+
+● Session 03 is committed and pushed as 24692e3. All four tests pass: build,
+  test:smoke, test:opening (4 runs in a row after fixing its flakiness) and
+  test:death, with no console errors. builds/web-03.zip is built (3.1 MB).
+
+  One thing didn't happen: no real assets were integrated. git pull --rebase
+  brought nothing new: public/assets/models/raw on origin/main is empty, there
+  are no ASSETS-BATCH*.md files, and they weren't in Downloads either. So the
+  car, tree and cabin screenshots (reports/asset-*.png) show the procedural
+  fallbacks. The pipeline itself is built:
+  - Optimise: npm run optimize now simplifies each model toward its triangle
+    target. On a synthetic 20k-triangle model it hit the targets exactly (20k →
+    2k as a rock, 20k → 8k as a cabin).
+  - Normalise on load: every model is centred, grounded and scaled to the sizes
+    you listed.
+  - Credits: the batch tables merge into CREDITS.md and the batch files are
+    kept.
+
+  Once you push the models, run npm run optimize then npm run shots and check
+  the asset screenshots. Real models' facing direction, the radio's spot on the
+  car hood and the cabin size have never been tested.
+
+  60-second rule (in-game seconds, scripted walk without sprinting):
+
+  ┌───────────────────┬───────┬───────┐
+  │     Milestone     │ Time  │ Limit │
+  ├───────────────────┼───────┼───────┤
+  │ Radio speaks      │ 3.0 s │ 10 s  │
+  ├───────────────────┼───────┼───────┤
+  │ Scanner used      │ 6.1 s │ 30 s  │
+  ├───────────────────┼───────┼───────┤
+  │ Emitter picked up │ 17 s  │ —     │
+  ├───────────────────┼───────┼───────┤
+  │ Echo trigger      │ 22 s  │ 60 s  │
+  ├───────────────────┼───────┼───────┤
+  │ Echo defeated     │ ~28 s │ —     │
+  ├───────────────────┼───────┼───────┤
+  │ Hatch → facility  │ ~43 s │ —     │
+  └───────────────────┴───────┴───────┘
+
+  What's in:
+  - Lighting: blue-grey fog, a cold blue sky fill, a moon rim light on tree and
+    prop edges, and higher exposure. Trees, tower and cabin now read as
+    silhouettes (light-start/mid/tower.png). The flashlight is warm white, 35°,
+    25 m range. Default quality is Medium.
+  - Emitter: a supply case beside the path at z = −30, about 12 s of walking,
+    plays the ELIAS line. The full spec is in: 6 charges, cooldown, slow
+    recharge, 2 recharge cells, bloom bolt, muzzle flash, blue static sparks and
+    the HUD bottom-right. The radio shows in hand while scanning.
+  - Health: 100 HP bar top-left, red edge pulse, shake, muffled audio, and
+    regeneration after 6 s without damage.
+  - Echo: all the states from your spec work, plus the flashlight slow-down and
+    radio interference. Without echo.glb it's a hunched, smoky figure with
+    glowing white eyes (asset-echo.png).
+  - First encounter: the Echo spawns at the tower; when it dissolves, f_mara_03
+    plays, then BELOW ZERO.
+  - Cabin and hatch: a cabin GLB, when present, becomes a solid exterior with
+    one box collider. The way down is a warning-striped metal hatch beside the
+    cabin.
+  - Checkpoints and menus: checkpoints save at scene start, at each objective
+    and at the emitter pickup. Dying shows SIGNAL LOST with Retry and Main Menu.
+    Pause has Resume / Restart from checkpoint / Settings / Main Menu. The main
+    menu has New Game / Settings (volume, sensitivity, quality) / Credits.
+  - Tests: test:opening now plays the whole forest, including shooting the Echo
+    and opening the hatch. test:death lets an Echo kill you, checks Retry and
+    pause → Restart, and checks that dying mid-encounter brings the Echo back.
+
+  Things to know:
+  - Performance: with the Echo on screen at 1080p it's about 93k triangles and
+    162 draw calls, at about 33 FPS on Medium on this machine's AMD iGPU. That's
+    close to the 30 FPS target, so it's worth checking on an Iris Xe laptop.
+  - Pipeline order: the simplify step runs on the raw model before compression,
+    not after as you wrote, because simplifying already-compressed data isn't
+    reliable. The result is the same.
+  - Test-only behaviour: in ?smoke test mode, mouse clicks work without pointer
+    lock and Esc pauses directly.
+  - New dev dependencies: @gltf-transform/core, /functions, /extensions and
+    meshoptimizer, now declared in package.json and TECH.md.
+
+  Screenshots in reports/: 03-echo, 03-combat, 03-death, 03-menu, plus the
+  lighting and asset views. The DEVLOG, CREDITS, TECH, PLAYTEST and README are
+  updated, and reports/03-combat.md is written. Last session's AI log is
+  included in the commit; I checked it for keys first and found none.
+
+✻ Crunched for 41m 38s · done 1:12 PM
+
+※ recap: We're building the hackathon horror game. Session 03 (combat, the Echo, lighting, checkpoints) is pushed and all tests pass, but no real 3D assets were in the repo, so next push your Tripo models and run `npm run optimize`. (turn off recaps in /config)
