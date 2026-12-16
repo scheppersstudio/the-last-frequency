@@ -27,10 +27,9 @@ How we worked is described in [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md).
 | `claude-personal-1216-01.txt` | Personal, Opus 5.5 | 10 | Budget switch noted in the DEVLOG; forest clarity: hood radio, flashlight, crate, relay station |
 | `claude-personal-1216-02.txt` | Personal, Opus 5.5 | A2 | Audio fixes: click-to-start screen, footsteps audible, full coverage test, ambience |
 | `claude-personal-1216-03.txt` | Personal, Opus 5.5 | A2 + A2b + 11A | Session A2 again (longer export), A2b footsteps cut from walking takes, 11A story, objectives, easier puzzle, 29 voice lines |
+| `claude-personal-1216-04.txt` | Personal, Opus 5.5 | 14S | Overnight polish: forest graphics, held items, audio mix, full-run test, judge docs, itch build check |
 | `claude-personal-1216-51.txt` | Personal, Opus 5.5 | 09 | Combat expansion: ground spawns, the hatch lock waves, THE DEEP tunnel, Resonance Cannon, boss |
 
-Not exported yet: **13G** (teammate's facility and reactor graphics pass) and **14S** (the overnight
-polish session: forest graphics, held items, audio mix, full-run test, judge docs, itch build check).
-Add them as `claude-*-1217-*.txt` when they are exported.
+Not exported yet: **13G** (teammate's facility and reactor graphics pass). Add it as `claude-*-*.txt` when it is exported.
 
 Note: some logs show local file paths from the machines they ran on. No keys or tokens are in any log.
