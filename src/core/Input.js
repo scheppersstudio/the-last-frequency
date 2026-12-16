@@ -30,7 +30,7 @@ export class Input {
       this.mouseDY += clamp(e.movementY);
     });
     document.addEventListener('mousedown', (e) => {
-      if (this.locked) this.pressed.add('Mouse' + e.button);
+      if (this.locked || this.allowUnlocked) this.pressed.add('Mouse' + e.button);
     });
 
     document.addEventListener('pointerlockchange', () => {

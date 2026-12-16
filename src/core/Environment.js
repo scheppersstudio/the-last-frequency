@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { events } from './EventBus.js';
+import { RIM } from './rim.js';
 
 const SHADOW_HALF_EXTENT = 18; // metres: tight frustum around the player
 const SKY_DISTANCE = 420;
@@ -51,7 +52,7 @@ export class Environment {
       fogColor: 0x070a10, fogDensity: 0.045,
       moonIntensity: 0.9, moonColor: 0x9fb4ff,
       hemiIntensity: 0.35, hemiSky: 0x2a3450, hemiGround: 0x0a0806,
-      sky: true, moonDir: [-0.42, 0.4, -0.8],
+      sky: true, moonDir: [-0.42, 0.4, -0.8], rimStrength: 0, rimColor: 0x9fb8e8,
       ...env,
     };
     this.moonDir.set(...e.moonDir).normalize();
@@ -68,6 +69,8 @@ export class Environment {
     this.hemi.color.set(e.hemiSky);
     this.hemi.groundColor.set(e.hemiGround);
     this.sky.visible = e.sky;
+    RIM.uRimStrength.value = e.rimStrength;
+    RIM.uRimColor.value.set(e.rimColor);
   }
 
   setShadowMapSize(size) {
@@ -95,6 +98,8 @@ export class Environment {
     this.moonLight.target.updateMatrixWorld();
 
     this.sky.position.copy(camera.position);
+    camera.updateMatrixWorld();
+    RIM.uRimDir.value.copy(this.moonDir).transformDirection(camera.matrixWorldInverse);
   }
 
   #makeMoon() {

@@ -11,4 +11,8 @@ Status: open · fixed · won't fix.
 | 2026-12-16 | Claude Code (automated screenshot review) | web-02 (pre-release) | Echo silhouette invisible: it was fogged to the same colour as the night sky | major | fixed |
 | 2026-12-16 | Claude Code (automated screenshot review) | web-02 (pre-release) | Ground mist too bright (read as snow); tower light glows and trail particles oversized | minor | fixed |
 | 2026-12-16 | Claude Code (automated screenshot review) | web-02 (pre-release) | Subtitles overlapped the scanner waveform panel | minor | fixed |
+| 2026-12-16 | Claude Code (automated screenshot review) | web-03 (pre-release) | Forest too black to read: trees and the tower vanished into black fog | major | fixed |
+| 2026-12-16 | Claude Code (automated screenshot review) | web-03 (pre-release) | Moon rim light too strong: trees and rocks looked frosted | minor | fixed |
+| 2026-12-16 | Claude Code (automated screenshot review) | web-03 (pre-release) | Procedural Echo read as a clean mannequin, not a creature | major | fixed |
+| 2026-12-16 | Claude Code (scripted run-through) | web-03 (pre-release) | Supply case prompt out of reach when approached from the path edge (2.8 m) | minor | fixed |
 

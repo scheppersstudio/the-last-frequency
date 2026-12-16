@@ -39,6 +39,7 @@ export class AudioSystem {
     events.on('game:pause', () => {
       this.ambience?.pause();
       this.stopHum();
+      this.setInterference(0);
     });
     events.on('game:resume', () => this.ambience && !this.ambience.playing() && this.ambience.play());
   }
@@ -96,11 +97,22 @@ export class AudioSystem {
 
   #ctx() {
     if (!this.ctx) {
+      // Share Howler's context so one low-pass (damage muffle) covers files + synth.
+      Howler.volume();
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return null;
-      this.ctx = new AC();
+      const shared = Howler.usingWebAudio && Howler.ctx;
+      if (!shared && !AC) return null;
+      this.ctx = shared ? Howler.ctx : new AC();
+      this.lowpass = this.ctx.createBiquadFilter();
+      this.lowpass.type = 'lowpass';
+      this.lowpass.frequency.value = 20000;
+      this.lowpass.connect(this.ctx.destination);
+      if (shared && Howler.masterGain) {
+        Howler.masterGain.disconnect();
+        Howler.masterGain.connect(this.lowpass);
+      }
       this.out = this.ctx.createGain();
-      this.out.connect(this.ctx.destination);
+      this.out.connect(this.lowpass);
       const len = this.ctx.sampleRate * 2;
       this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const d = this.noiseBuf.getChannelData(0);
@@ -148,6 +160,80 @@ export class AudioSystem {
     src.connect(bp).connect(g).connect(this.out);
     src.start(t, Math.random());
     src.stop(t + duration + 0.05);
+  }
+
+  /** Damage hook: everything goes muffled for a moment, then clears. */
+  muffle(seconds = 0.8) {
+    const ctx = this.#ctx();
+    if (!ctx) return;
+    const f = this.lowpass.frequency;
+    const t = ctx.currentTime;
+    f.cancelScheduledValues(t);
+    f.setValueAtTime(650, t);
+    f.exponentialRampToValueAtTime(20000, t + seconds);
+  }
+
+  /** Emitter shot: falling saw sweep + a crack of static. */
+  zap() {
+    const ctx = this.#ctx();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(1900, t);
+    osc.frequency.exponentialRampToValueAtTime(260, t + 0.18);
+    g.gain.setValueAtTime(0.11, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    osc.connect(g).connect(this.out);
+    osc.start(t);
+    osc.stop(t + 0.22);
+    this.staticBurst(0.12, 0.12, 4000);
+  }
+
+  /** Echo noticing you: a detuned, bending shriek through static. */
+  screech(volume = 0.12) {
+    const ctx = this.#ctx();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (const [f0, f1] of [[620, 1450], [655, 1380]]) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(f0, t);
+      osc.frequency.exponentialRampToValueAtTime(f1, t + 0.5);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(volume * 0.35, t + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+      osc.connect(g).connect(this.out);
+      osc.start(t);
+      osc.stop(t + 0.65);
+    }
+    this.staticBurst(0.6, volume * 1.5, 1600);
+  }
+
+  /** Radio interference from nearby Echoes, 0..1 (called every frame). */
+  setInterference(level) {
+    if (level < 0.01 && !this.interf) return;
+    const ctx = this.#ctx();
+    if (!ctx) return;
+    if (!this.interf) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      src.loop = true;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 2400;
+      bp.Q.value = 1.4;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      src.connect(bp).connect(g).connect(this.out);
+      src.start();
+      this.interf = { src, g, bp };
+    }
+    const flutter = 0.55 + 0.45 * Math.random();
+    this.interf.g.gain.setTargetAtTime(level * level * 0.1 * flutter, ctx.currentTime, 0.04);
+    this.interf.bp.frequency.setTargetAtTime(1800 + level * 1600, ctx.currentTime, 0.1);
   }
 
   /** Low static bed while the scanner is open. */

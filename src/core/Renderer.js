@@ -71,8 +71,9 @@ export class Renderer {
   }
 
   /** 0..1 scanner overlay strength. */
-  setScannerLevel(v) {
+  setScannerLevel(v, interference = 0) {
     this.scannerFx.level = v;
+    this.scannerFx.interference = interference;
     this.scannerPass.enabled = v > 0.002;
   }
 

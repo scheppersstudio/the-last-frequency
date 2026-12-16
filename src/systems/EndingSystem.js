@@ -20,10 +20,10 @@ export class EndingSystem {
     const ending = ENDINGS[id] ?? { title: 'END', text: '' };
     this.reached = id;
     events.emit('ending:reached', { id });
-    const { ui, scenes, objectives } = this.game;
+    const { ui, scenes } = this.game;
     await ui.fadeOut(1.5);
     await ui.showCard(ending.title, ending.text, 5);
-    objectives.reset();
+    this.game.resetRun();
     this.reached = null;
     await scenes.load('forest');
   }

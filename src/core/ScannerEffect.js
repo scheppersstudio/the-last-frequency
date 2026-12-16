@@ -4,12 +4,13 @@ import { Effect, EffectAttribute } from 'postprocessing';
 const frag = /* glsl */ `
 uniform float uLevel;
 uniform float uTime;
+uniform float uInterf;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
   // occasional horizontal glitch band
-  float band = step(0.985, hash(vec2(floor(uv.y * 40.0), floor(uTime * 12.0))));
+  float band = step(0.985 - uInterf * 0.12, hash(vec2(floor(uv.y * 40.0), floor(uTime * 12.0))));
   vec2 st = uv + vec2(band * 0.006 * uLevel, 0.0);
   float off = (0.0018 + 0.0022 * length(uv - 0.5)) * uLevel;
   vec3 c;
@@ -24,7 +25,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   float scan = 0.88 + 0.12 * sin(gl_FragCoord.y * 1.9 + uTime * 6.0);
   float roll = 0.96 + 0.04 * sin(uv.y * 9.0 - uTime * 2.3);
   c *= mix(1.0, scan * roll, uLevel);
-  c += (hash(uv * 512.0 + uTime) - 0.5) * 0.03 * uLevel;
+  c += (hash(uv * 512.0 + uTime) - 0.5) * (0.03 + uInterf * 0.12) * uLevel;
 
   // edge glow
   vec2 e = abs(uv - 0.5) * 2.0;
@@ -39,7 +40,7 @@ export class ScannerEffect extends Effect {
   constructor() {
     super('ScannerEffect', frag, {
       attributes: EffectAttribute.CONVOLUTION,
-      uniforms: new Map([['uLevel', new Uniform(0)], ['uTime', new Uniform(0)]]),
+      uniforms: new Map([['uLevel', new Uniform(0)], ['uTime', new Uniform(0)], ['uInterf', new Uniform(0)]]),
     });
   }
 
@@ -49,6 +50,10 @@ export class ScannerEffect extends Effect {
 
   set level(v) {
     this.uniforms.get('uLevel').value = v;
+  }
+
+  set interference(v) {
+    this.uniforms.get('uInterf').value = v;
   }
 
   update(renderer, inputBuffer, dt) {

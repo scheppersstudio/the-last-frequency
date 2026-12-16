@@ -21,7 +21,8 @@ export class SceneManager {
     this.busy = false;
   }
 
-  async load(key, { fade = true } = {}) {
+  /** opts: fade, state (checkpoint scene state), spawn (override), afterStart() */
+  async load(key, { fade = true, state = null, spawn = null, afterStart = null } = {}) {
     if (this.busy || !REGISTRY[key]) return false;
     const g = this.game;
     this.busy = true;
@@ -34,10 +35,12 @@ export class SceneManager {
     const SceneClass = await REGISTRY[key]();
     g.physics = new PhysicsWorld();
     const scene = new SceneClass(g);
-    await scene.load();
+    await scene.load(state);
+    if (spawn) scene.spawn = spawn;
     g.scene.add(scene.root);
 
     g.environment.configure(scene.env);
+    g.renderer.renderer.toneMappingExposure = scene.env.exposure ?? 1;
     g.player.attach(g.physics, scene.spawn);
     g.player.surface = scene.surface;
     g.audio.setAmbience(scene.ambience ?? null);
@@ -48,10 +51,12 @@ export class SceneManager {
     this.currentKey = key;
     g.renderer.quality.resetWindow(3);
     events.emit('scene:loaded', { key, scene });
-    scene.start?.();
+    scene.start?.(state);
+    afterStart?.();
 
     g.transitioning = false;
     this.busy = false;
+    g.checkpoints.save();
     if (fade) await g.ui.fadeIn(0.9);
     return true;
   }
@@ -71,6 +76,8 @@ export class SceneManager {
     g.interaction.clear();
     g.scanner.clear();
     g.dialogue.clear();
+    g.enemies.clear();
+    g.effects.clear();
     if (this.current) {
       this.current.dispose();
       this.current = null;

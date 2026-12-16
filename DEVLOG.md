@@ -77,3 +77,32 @@
   - A cabin GLB keeps the procedural colliders and hatch.
   - Sign text now names a speaker (`SIGN:`).
 
+## 2026-12-16 · Session 03: combat, Echo, assets, lighting
+
+- **Goal:** Get the real assets in, fix the lighting, and add combat, the first Echo, health, game over and checkpoints, while keeping the 60-second rule.
+- **Built:**
+  - Asset pipeline: `npm run optimize` now runs meshopt + 1024 px WebP, then a budgeted meshoptimizer simplify. The ratio is target ÷ current and the step is skipped when a model is already under. Targets: radio/emitter 3k, car 5k, trees 5k, rocks 2k, cabin 8k, props 4k, characters 10k (skinned never below 8k). `scripts/credits.mjs` merges `raw/ASSETS-BATCH*.md` tables into a regenerated block in CREDITS.md and keeps the batch files. On load, `src/core/normalize.js` centres every GLB on X/Z, grounds it at y=0 and scales it to real size (tree 8–12 m random, car 4.5 m, rocks 1.5/0.8 m, cabin 5 m wide, radio 0.22 m, emitter 0.3 m, Echo 2.3 m).
+  - Cabin: `cabin.glb` becomes a solid exterior with one box collider, and the procedural cabin is skipped when the GLB is present. The way down is now a metal cellar hatch with a warning-stripe frame on the ground beside the cabin.
+  - Lighting: fog #0d1522, hemisphere fill 1.15 (cold blue sky, near-black ground), moon 1.05 and exposure 1.3. A shared moon rim-light shader patch (`core/rim.js`) adds fresnel edges, strongest when backlit, to trees, rocks, tower, car, cabin and case. Flashlight: warm white, 35° cone, penumbra 0.6, 25 m range, brighter. Medium stays the default quality.
+  - Emitter: a battered supply case at z=-30 (about 12 s of walking) holds it, with f_elias_02. The radio clips to the belt and the view-model shows it while scanning. Left mouse fires a hit-scan pulse; a visible bolt (HDR core + trail, bloom) resolves the hit on arrival. 6 charges, 0.45 s cooldown, +1 every 5 s, 2 recharge cells (+3 each). Charges HUD bottom-right, recoil kick, pre-allocated muzzle-flash light (no shadows) and blue static impact sparks (`systems/Effects.js`, one pooled draw call).
+  - Health: 100 HP bar top-left. Damage gives a red edge vignette pulse, screen shake and a muffle (low-pass on Howler's master bus, which the synth sounds share now). Regenerates after 6 s without damage.
+  - Echo (`enemies/Echo.js`): patrol → detect (20 m sight cone with line of sight, hears sprinting within 12 m) → chase → attack (1.8 m, 15 dmg, 1.2 s cycle) → stunned (1.5 s per hit) → dissolve (3 hits: glitch, static particles, discard-noise fade). Rapier character controller with 3-ray obstacle avoidance. The flashlight beam halves its speed. `echo.glb` is used when present, with clips mapped by name (missing ones are fine). Otherwise a procedural hunched, thin humanoid: long arms and fingers, smoke/static shader (ragged edges, scan bands, speckle, vertex glitch), smoke wisps and glowing white eyes. Nearby Echoes raise radio interference (audio + scanner noise and glitch).
+  - First encounter: the tower trigger emits `echo_first_encounter` and the forest spawns the Echo there. When it dissolves: f_mara_03 → BELOW ZERO.
+  - Checkpoints (`systems/CheckpointSystem.js`): saved at every scene start, every new objective and the emitter pickup. Each holds the scene state (`getState()`/`start(state)`), objectives, position and emitter state. Death fades to SIGNAL LOST (Retry / Main Menu). Pause has Resume / Restart from checkpoint / Settings / Main Menu. The main menu has New Game / Settings (volume, mouse sensitivity, quality, saved) / Credits.
+  - Tests: `test:opening` plays radio → scanner → case → Echo fight (scripted shots) → hatch → facility. `test:death` covers an Echo kill → SIGNAL LOST → Retry, Esc → Restart, and a mid-encounter death that respawns the Echo. `npm run shots` saves the review views.
+- **Results:** radio 3.0 s, scanner used 6.1 s, emitter 17 s, Echo trigger 22 s, Echo defeated about 28 s, hatch about 43 s (play time). About 93k triangles incl. shadows and 162 draw calls with the Echo on screen at 1080p.
+- **Tools/models:** Claude Code via Amazon Bedrock, Claude Opus 5.5.
+- **Problems:**
+  - `git pull` brought no assets: `models/raw` is still empty and there are no ASSETS-BATCH files, so every screenshot shows the procedural fallbacks.
+  - The first lighting pass rim-lit trees and rocks so strongly they read as frosted.
+  - The first Echo looked like a clean mannequin.
+  - The opening test was flaky: its fight loop was capped by iteration count, and it stopped 2.8 m from the case (interact range 2.6 m).
+  - The death test's Echo spawned inside the car.
+- **Fixes:** Rim 0.9 → 0.42. Echo: no joint knobs, deeper hunch, darker fresnel, scan bands, thicker smoke. Test: time-based fight loop, walk up to the case, case reach 2.9 m. Death test spawns the Echo behind the player. The opening test passed 4 runs in a row after the fix.
+- **Decisions:**
+  - The simplify step runs on the raw model before meshopt quantisation (the CLI's own error-based simplify is off). Compression has to be the last step.
+  - The hit is resolved when the bolt arrives, so what you see matches what happens.
+  - Enemy AI runs in the fixed 60 Hz step.
+  - In `?smoke` mode, mouse clicks register without pointer lock and Esc pauses directly.
+  - The cellar hatch is always used, with or without the cabin GLB.
+

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { assets } from '../core/assets.js';
+import { SIZES, scaleFor } from '../core/normalize.js';
 
 /**
  * Bottom-right handheld item anchor (radio / emitter). Starts with simple placeholder
@@ -7,8 +8,8 @@ import { assets } from '../core/assets.js';
  * automatically (scaled to fit the anchor).
  */
 const ITEMS = {
-  radio: { files: ['assets/models/radio.glb', 'assets/models/handheld_radio.glb'], size: 0.24 },
-  emitter: { files: ['assets/models/emitter.glb', 'assets/models/emitter_device.glb'], size: 0.3 },
+  radio: { files: ['assets/models/radio.glb', 'assets/models/handheld_radio.glb'], spec: SIZES.radio },
+  emitter: { files: ['assets/models/emitter.glb', 'assets/models/emitter_device.glb'], spec: SIZES.emitter },
 };
 
 export class ViewModel {
@@ -41,7 +42,7 @@ export class ViewModel {
       const gltf = await this.loader.tryGLB(file);
       if (!gltf) return;
       const model = gltf.scene.clone(true);
-      fitToSize(model, def.size);
+      fitToSize(model, def.spec);
       model.traverse((o) => {
         if (o.isMesh) {
           o.castShadow = false;
@@ -109,10 +110,10 @@ export class ViewModel {
   }
 }
 
-function fitToSize(model, size) {
+function fitToSize(model, spec) {
   const box = new THREE.Box3().setFromObject(model);
   const dim = box.getSize(new THREE.Vector3());
-  const s = size / Math.max(dim.x, dim.y, dim.z, 1e-4);
+  const s = scaleFor(dim, spec);
   model.scale.multiplyScalar(s);
   const centre = box.getCenter(new THREE.Vector3()).multiplyScalar(s);
   model.position.sub(centre);

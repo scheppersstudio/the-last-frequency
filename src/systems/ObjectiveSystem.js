@@ -29,6 +29,17 @@ export class ObjectiveSystem {
     events.emit('objective:complete', { id });
   }
 
+  snapshot() {
+    return { current: this.current ? { ...this.current } : null, completed: [...this.completed] };
+  }
+
+  /** Restores a snapshot silently (no events). */
+  restore(snap) {
+    this.completed = new Set(snap?.completed ?? []);
+    this.current = snap?.current ?? null;
+    this.ui.setObjective(this.current?.text ?? null, this.current?.title ?? '');
+  }
+
   /** New run (after an ending). */
   reset() {
     this.completed.clear();

@@ -9,8 +9,9 @@ import { events } from '../core/EventBus.js';
 export class Flashlight {
   constructor(camera) {
     this.on = true;
-    this.maxIntensity = 90;
-    this.light = new THREE.SpotLight(0xfff1dc, this.maxIntensity, 36, THREE.MathUtils.degToRad(26), 0.7, 1.45);
+    // Warm white, ~35° cone, soft edge, ~25 m reach.
+    this.maxIntensity = 115;
+    this.light = new THREE.SpotLight(0xffe6c4, this.maxIntensity, 25, THREE.MathUtils.degToRad(35), 0.6, 1.35);
     this.light.castShadow = false;
     // In front of the view-model so the cone never blows out the handheld item.
     this.light.position.set(0.12, -0.08, -0.65);

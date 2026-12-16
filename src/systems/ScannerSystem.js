@@ -30,6 +30,7 @@ export class ScannerSystem {
     this.level = 0; // smoothed 0..1 visibility of the overlay / revealed objects
     this.beepTimer = 0;
     this.time = 0;
+    this.interference = 0; // 0..1, set by EnemySystem (nearby Echoes)
   }
 
   addSource(position, { id, range = 25, frequency = 0 } = {}) {
@@ -73,13 +74,13 @@ export class ScannerSystem {
     const target = this.active ? 1 : 0;
     this.level += (target - this.level) * Math.min(1, dt * (this.active ? 6 : 9));
     if (Math.abs(this.level - target) < 0.002) this.level = target;
-    this.renderer.setScannerLevel(this.level);
+    this.renderer.setScannerLevel(this.level, this.interference);
     for (const r of this.reveals) r.material.opacity = r.base * this.level;
 
     this.#measure();
     if (!this.active) return;
 
-    this.ui.drawWave(this.strength, this.time);
+    this.ui.drawWave(this.strength, this.time, this.interference);
     if (!playing) return;
     // Beep: 1.1 s apart when facing away, ~0.12 s when looking straight down the signal.
     this.beepTimer -= dt;
@@ -113,6 +114,7 @@ export class ScannerSystem {
         }
       }
     }
+    best *= 1 - this.interference * 0.7; // Echoes drown the signal
     this.strength += (best - this.strength) * 0.15;
     this.nearest = bestSrc;
     events.emit('scanner:signal', { strength: this.strength, source: bestSrc });

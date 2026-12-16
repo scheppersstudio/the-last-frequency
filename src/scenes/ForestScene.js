@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import { BaseScene } from './BaseScene.js';
 import { events } from '../core/EventBus.js';
+import { addRim } from '../core/rim.js';
+import { SIZES, pickSize } from '../core/normalize.js';
+import { Echo } from '../enemies/Echo.js';
 import { FOREST_MARKINGS } from '../data/signals.js';
 import {
   deadTreeGeometry, rockGeometry, towerGeometry, towerLightPositions, buildCar, buildCabin,
-  buildSilhouette, buildMist, instancedFromGLB, fitGLB,
+  buildMist, instancedFromGLB, fitGLB, buildCellarHatch, buildSupplyCase, buildRechargeCell,
 } from './forest/props.js';
 import {
   groundTextures, pathTextures, barkTextures, plankTextures, glowTexture, footprintTexture,
@@ -23,20 +26,28 @@ const RADIO_DELAY = 3; // seconds after New Game before the radio switches on
 export const pathX = (z) => Math.sin(z * 0.045) * 2.6;
 const CABIN_X = pathX(DOOR_Z) - 0.9; // door (offset +0.9 in the cabin) lines up with the path
 const TOWER_X = pathX(TOWER_Z) - 7.5;
+const ECHO_POS = new THREE.Vector3(TOWER_X + 2.2, 0, TOWER_Z - 3);
+const CASE_Z = -30; // ≈12 s of walking from the car
+const CELLAR_POS = new THREE.Vector3(CABIN_X + 4.1, 0, CABIN_Z + 1.4); // beside the cabin
 
 /**
  * Scene 1 — THE DEAD FOREST. Opening beats (60-second rule):
  *  0 s fade in beside the crashed car · 3 s radio on the hood crackles (MARA) · E picks it
  *  up (ELIAS, MARA: "Press R") · R scanner reveals the trail + 2 markings (UNKNOWN whisper)
- *  · trail leads ~50 m to the comm tower → 'echo_first_encounter' + silhouette · MARA
- *  points to the cabin · E on the floor hatch → facility.
+ *  · supply case (~12 s walk) holds the signal emitter (ELIAS) · comm tower trigger →
+ *  'echo_first_encounter' spawns the first Echo · when it dissolves MARA points to the
+ *  cellar hatch beside the cabin · E on the hatch → facility.
+ * getState()/start(state) let checkpoints restore any point of this.
  */
 export class ForestScene extends BaseScene {
   constructor(game) {
     super(game);
+    // Cold moonlit fog: dark but readable silhouettes, nothing important pure black.
     this.env = {
-      fogColor: 0x070a12, fogDensity: 0.042, moonIntensity: 0.7, hemiIntensity: 0.42,
+      fogColor: 0x0d1522, fogDensity: 0.034, moonIntensity: 1.05, moonColor: 0xaec4ff,
+      hemiIntensity: 1.15, hemiSky: 0x4a5f88, hemiGround: 0x050608,
       moonDir: [-0.22, 0.16, -0.96], // low moon ahead, behind the tower
+      rimStrength: 0.42, rimColor: 0x8fa6d6, exposure: 1.3,
     };
     this.surface = 'dirt';
     this.ambience = 'forest_ambience';
@@ -44,6 +55,8 @@ export class ForestScene extends BaseScene {
     this.clock = 0;
     this.stage = 'wait'; // radio: wait → crackle → pickedUp
     this.echoFired = false;
+    this.echoState = 'none'; // none → active → defeated
+    this.emitterTaken = false;
     this.offs = [];
   }
 
@@ -54,6 +67,7 @@ export class ForestScene extends BaseScene {
       loader.pbrMaterial('forest_ground', { color: 0xffffff, roughness: 0.97, metalness: 0 }, [40, 40]),
       loader.pbrMaterial('forest_path', { color: 0xffffff, roughness: 0.93, metalness: 0 }, [2, 24]),
       this.#loadModels(),
+      Echo.preload(loader),
     ]);
     this.models = models;
     if (!groundMat.map) Object.assign(groundMat, groundTextures(this.rng, [40, 40]), { bumpScale: 2 });
@@ -63,6 +77,7 @@ export class ForestScene extends BaseScene {
     this.barkMat = await loader.pbrMaterial('bark', { color: 0xffffff, roughness: 0.95, metalness: 0 }, [2, 3]);
     if (!this.barkMat.map) Object.assign(this.barkMat, barkTextures(this.rng), { bumpScale: 3 });
     this.barkMat.color.set(0x9a948c);
+    addRim(this.barkMat);
 
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), groundMat);
     ground.rotation.x = -Math.PI / 2;
@@ -81,7 +96,8 @@ export class ForestScene extends BaseScene {
     this.#buildTrail();
     this.#buildMist();
     this.#buildSign();
-    this.#buildSilhouette();
+    this.#buildCase();
+    this.#buildCells();
 
     // Invisible bounds keep the player in the playable strip.
     const len = PATH_START - CABIN_Z + 14;
@@ -99,16 +115,46 @@ export class ForestScene extends BaseScene {
     return Object.fromEntries(names.map((n, i) => [n, res[i]]));
   }
 
-  start() {
+  /** state: null for a new game, or a checkpoint from getState(). */
+  start(state) {
     const g = this.game;
-    g.objectives.set('the-call', 'Find the source of the signal', 'THE CALL');
     g.viewModel.setHidden(true);
     g.scanner.unlocked = false;
+    g.weapon.lock();
+    g.viewModel.equip('radio', true);
     g.scanner.setGuide(() => this.#guidePoint());
     this.offs.push(
       events.on('dialogue:line', (l) => l.id === 'f_mara_01' && g.mark('radio_line')),
       events.on('scanner:toggle', ({ active }) => active && this.#onScannerUsed()),
+      events.on('echo_first_encounter', ({ position }) => this.#spawnEcho(position)),
+      events.on('enemy:dissolved', ({ enemy }) => enemy === this.echo && this.#afterEcho()),
     );
+    if (!state) {
+      g.objectives.set('the-call', 'Find the source of the signal', 'THE CALL');
+      return;
+    }
+    // Restore from a checkpoint (objectives are restored by the CheckpointSystem).
+    if (state.radio) this.#takeRadio(true);
+    if (state.emitter) this.#takeEmitter(true);
+    this.scannerUsed = !!state.scannerUsed;
+    state.cells?.forEach((taken, i) => taken && this.#takeCell(this.cells[i], true));
+    for (const m of this.markings) m.found = state.markings?.includes(m.id) ?? false;
+    if (state.echo !== 'none') {
+      this.echoFired = true;
+      this.echoState = state.echo;
+      if (state.echo === 'active') this.#spawnEcho(ECHO_POS);
+    }
+  }
+
+  getState() {
+    return {
+      radio: this.stage === 'pickedUp',
+      emitter: this.emitterTaken,
+      scannerUsed: !!this.scannerUsed,
+      cells: this.cells.map((c) => c.taken),
+      markings: this.markings.filter((m) => m.found).map((m) => m.id),
+      echo: this.echoState,
+    };
   }
 
   update(dt) {
@@ -140,9 +186,15 @@ export class ForestScene extends BaseScene {
     this.radioLight.intensity = radioOn ? 0.9 * flick : 0;
     this.radioScreen.emissiveIntensity = radioOn ? 0.4 + 2.2 * flick : 0.05;
 
-    // Echo trigger
     if (!this.echoFired && live && g.player.position.z < ECHO_TRIGGER_Z) this.#triggerEcho();
-    if (live) this.#updateSilhouette(dt);
+
+    // Recharge cells: bob, spin, auto-pickup when walked over.
+    for (const c of this.cells) {
+      if (c.taken) continue;
+      c.mesh.position.y = 0.35 + Math.sin(t * 2 + c.phase) * 0.06;
+      c.mesh.rotation.y = t * 1.2;
+      if (live && g.weapon.unlocked && g.player.position.distanceTo(_v.copy(c.mesh.position).setY(0)) < 1.4) this.#takeCell(c);
+    }
 
     // Aviation lights: two slow pulses, the mid pair offset by half a cycle.
     this.towerLights.forEach((l, i) => {
@@ -174,19 +226,22 @@ export class ForestScene extends BaseScene {
     const g = this.game;
     g.viewModel.setHidden(false);
     g.scanner.unlocked = true;
+    g.weapon.unlocked = true;
     g.ui.setHint(null);
     super.dispose();
   }
 
   // --- story beats -----------------------------------------------------------------
 
-  #pickUpRadio() {
+  #takeRadio(silent = false) {
     const g = this.game;
     this.stage = 'pickedUp';
     this.radioProp.visible = false;
+    if (this.radioPick) g.interaction.unregister(this.radioPick);
     g.viewModel.setHidden(false);
     g.viewModel.equip('radio', true);
     g.scanner.unlocked = true;
+    if (silent) return;
     g.mark('radio_pickup');
     g.mark('scanner_unlocked');
     g.objectives.complete('the-call');
@@ -197,6 +252,34 @@ export class ForestScene extends BaseScene {
         if (!this.scannerUsed) g.ui.setHint('[R] SCANNER');
       },
     });
+  }
+
+  #takeEmitter(silent = false) {
+    const g = this.game;
+    this.emitterTaken = true;
+    this.caseEmitter.visible = false;
+    this.caseLid.rotation.x = -1.9;
+    if (this.casePick) g.interaction.unregister(this.casePick);
+    g.viewModel.setHidden(false);
+    g.weapon.unlock();
+    if (silent) return;
+    g.mark('emitter_pickup');
+    g.audio.staticBurst(0.25, 0.1, 5000);
+    g.ui.toast('SIGNAL EMITTER · [LMB] FIRE');
+    g.dialogue.play('f_elias_02');
+    g.checkpoints.save();
+  }
+
+  #takeCell(c, silent = false) {
+    c.taken = true;
+    c.mesh.visible = false;
+    if (silent) return;
+    const g = this.game;
+    g.weapon.addCharges(3);
+    g.effects.burst(c.mesh.position, { count: 20, speed: 1.8, life: 0.5 });
+    g.audio.beep(1800, 0.12, 0.12);
+    g.ui.toast('RECHARGE CELL · +3');
+    g.mark(`cell_${this.cells.indexOf(c)}`);
   }
 
   #onScannerUsed() {
@@ -211,80 +294,35 @@ export class ForestScene extends BaseScene {
   #triggerEcho() {
     const g = this.game;
     this.echoFired = true;
+    this.echoState = 'active';
     g.mark('echo_trigger');
-    const pos = new THREE.Vector3(TOWER_X + 2.2, 0, TOWER_Z - 3);
-    events.emit('echo_first_encounter', { position: pos });
+    g.flashlight.flicker = 1.2; // the light stutters as it arrives
+    g.audio.staticBurst(0.9, 0.22, 600);
+    events.emit('echo_first_encounter', { position: ECHO_POS.clone() });
     g.objectives.complete('dead-air');
     g.objectives.set('first-echo', 'Survive', 'THE FIRST ECHO');
-    // The flashlight stutters, and something is standing under the tower.
-    g.flashlight.flicker = 1.6;
-    g.audio.staticBurst(0.9, 0.22, 600);
-    this.silhouette.position.copy(pos);
-    this.silhouette.visible = true;
-    this.silhouetteState = { age: 0, lit: 0, dissolve: -1 };
+  }
+
+  #spawnEcho(position) {
+    if (this.echo && !this.echo.dead) return;
+    const p = this.game.player.position;
+    const yaw = Math.atan2(p.x - position.x, p.z - position.z); // facing the player
+    this.echo = this.game.enemies.spawnEcho({ position, yaw, patrolRadius: 4 });
   }
 
   #afterEcho() {
     const g = this.game;
+    this.echoState = 'defeated';
+    g.mark('echo_defeated');
+    g.objectives.complete('first-echo');
     g.dialogue.play('f_mara_03', {
-      onEnd: () => {
-        g.objectives.complete('first-echo');
-        g.objectives.set('below-zero', 'Find a way underground', 'BELOW ZERO');
-      },
+      onEnd: () => g.objectives.set('below-zero', 'Find a way underground', 'BELOW ZERO'),
     });
-  }
-
-  #updateSilhouette(dt) {
-    const s = this.silhouetteState;
-    if (!s) return;
-    const g = this.game;
-    s.age += dt;
-    const mat = this.silhouette.userData.material;
-    if (s.dissolve < 0) {
-      // Vanishes once the (steady) flashlight beam has been on it for a moment.
-      const fl = g.flashlight;
-      const chest = _v.copy(this.silhouette.position).setY(1.4);
-      const to = chest.sub(g.camera.position);
-      const d = to.length();
-      const fwd = g.camera.getWorldDirection(_w);
-      const lit = fl.on && fl.flicker <= 0 && fl.level > 0.8 && d < 34 && to.normalize().dot(fwd) > Math.cos(THREE.MathUtils.degToRad(20));
-      s.lit = lit ? s.lit + dt : 0;
-      this.silhouette.rotation.y = Math.atan2(g.camera.position.x - this.silhouette.position.x, g.camera.position.z - this.silhouette.position.z);
-      if (s.lit > 0.5 || s.age > 8) {
-        s.dissolve = 0;
-        g.audio.staticBurst(0.5, 0.3, 3500);
-        this.#staticBurst(this.silhouette.position);
-      }
-    } else {
-      s.dissolve += dt;
-      const k = s.dissolve / 0.5;
-      mat.opacity = Math.max(0, 0.96 * (1 - k)) * (Math.random() > 0.3 ? 1 : 0.2);
-      this.silhouette.children.at(-1).material.opacity = Math.max(0, 1 - k);
-      this.silhouette.scale.set(1 + k * 0.15 * Math.random(), 1, 1);
-      if (k >= 1) {
-        this.silhouette.visible = false;
-        this.silhouetteState = null;
-        this.#afterEcho();
-      }
-    }
-    if (this.burst) {
-      this.burst.userData.age += dt;
-      const a = this.burst.userData.age;
-      this.burst.material.opacity = Math.max(0, 1 - a / 0.9);
-      this.burst.scale.setScalar(1 + a * 1.5);
-      if (a > 0.9) this.burst.visible = false;
-    }
-  }
-
-  /** Static "dissolve" sparkle where the silhouette stood (no gore: just signal noise). */
-  #staticBurst(pos) {
-    this.burst.position.copy(pos);
-    this.burst.visible = true;
-    this.burst.userData.age = 0;
   }
 
   /** Point on the trail ~8 m ahead of the player: what the scanner beeps towards. */
   #guidePoint() {
+    if (this.game.player.position.z < DOOR_Z + 6) return _guide.copy(this.hatchPos).setY(1);
     const z = Math.max(DOOR_Z, Math.min(PATH_START, this.game.player.position.z - 8));
     return _guide.set(pathX(z), 1, z);
   }
@@ -333,7 +371,7 @@ export class ForestScene extends BaseScene {
     car.rotation.set(0.035, carRot, -0.03); // nose dipped into the ditch
     let hoodLocal;
     if (this.models.car) {
-      const m = fitGLB(this.models.car, 4.4);
+      const m = fitGLB(this.models.car, SIZES.car);
       car.add(m);
       hoodLocal = new THREE.Vector3(-0.42, 1.0, -1.3);
       this.root.add(car);
@@ -342,7 +380,7 @@ export class ForestScene extends BaseScene {
       const rc = new THREE.Raycaster(car.localToWorld(hoodLocal.clone().setY(4)), new THREE.Vector3(0, -1, 0));
       const hit = rc.intersectObject(m, true)[0];
       if (hit) hoodLocal = car.worldToLocal(hit.point.clone());
-      this.physics.addBox(car.localToWorld(new THREE.Vector3(0, 0.7, 0)), new THREE.Vector3(1.8, 1.4, 4.3),
+      this.physics.addBox(car.localToWorld(new THREE.Vector3(0, 0.7, 0)), new THREE.Vector3(1.8, 1.4, 4.5),
         new THREE.Quaternion().setFromEuler(car.rotation));
     } else {
       const c = buildCar();
@@ -354,6 +392,7 @@ export class ForestScene extends BaseScene {
       this.physics.addBox(car.localToWorld(new THREE.Vector3(0, 1.2, 0.35)), new THREE.Vector3(1.6, 0.6, 2.1),
         new THREE.Quaternion().setFromEuler(car.rotation));
     }
+    car.traverse((o) => o.isMesh && o.material?.isMeshStandardMaterial && addRim(o.material));
     // the tree it hit
     this.crashTree = car.localToWorld(new THREE.Vector3(0.1, 0, -2.75));
     this.crashTree.y = 0;
@@ -382,7 +421,7 @@ export class ForestScene extends BaseScene {
     const pick = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.6, 0.55), new THREE.MeshBasicMaterial({ visible: false }));
     pick.position.copy(radio.position).add(new THREE.Vector3(0, 0.15, 0));
     car.add(pick);
-    this.interactable(pick, { prompt: 'Pick up radio', once: true, distance: 2.4, onInteract: () => this.#pickUpRadio() });
+    this.radioPick = this.interactable(pick, { prompt: 'Pick up radio', once: true, distance: 2.4, onInteract: () => this.#takeRadio() });
 
     // Spawn beside the hood, looking down at the radio.
     car.updateMatrixWorld(true);
@@ -400,24 +439,35 @@ export class ForestScene extends BaseScene {
   }
 
   #buildCabin() {
-    const wood = new THREE.MeshStandardMaterial({ color: 0xa89a8a, roughness: 0.92, metalness: 0 });
-    Object.assign(wood, plankTextures(this.rng, [1.5, 1]), { bumpScale: 1.5 });
-    const metal = new THREE.MeshStandardMaterial({ color: 0x2d3034, roughness: 0.5, metalness: 0.75 });
-    const c = buildCabin(wood, metal);
-    c.group.position.set(CABIN_X, 0, CABIN_Z);
+    const metal = addRim(new THREE.MeshStandardMaterial({ color: 0x2d3034, roughness: 0.5, metalness: 0.75 }));
     if (this.models.cabin) {
-      // GLB replaces the visuals; colliders + hatch stay (door expected on +z, 5 × 4.4 m footprint).
-      c.group.children.filter((o) => o !== c.hatch).forEach((o) => (o.visible = false));
-      const m = fitGLB(this.models.cabin, 5.2);
-      c.group.add(m);
+      // GLB: solid exterior only, one box collider from its bounds (no interior).
+      const cabin = fitGLB(this.models.cabin, SIZES.cabin);
+      cabin.position.set(CABIN_X, 0, CABIN_Z);
+      cabin.traverse((o) => o.isMesh && o.material?.isMeshStandardMaterial && addRim(o.material));
+      this.root.add(cabin);
+      cabin.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(cabin);
+      this.physics.addBox(box.getCenter(new THREE.Vector3()), box.getSize(new THREE.Vector3()));
+    } else {
+      const wood = addRim(new THREE.MeshStandardMaterial({ color: 0xa89a8a, roughness: 0.92, metalness: 0 }));
+      Object.assign(wood, plankTextures(this.rng, [1.5, 1]), { bumpScale: 1.5 });
+      const c = buildCabin(wood, metal);
+      c.group.position.set(CABIN_X, 0, CABIN_Z);
+      this.root.add(c.group);
+      c.group.updateMatrixWorld(true);
+      c.colliders.forEach((m) => this.physics.addBoxFromMesh(m));
     }
-    this.root.add(c.group);
-    c.group.updateMatrixWorld(true);
-    c.colliders.forEach((m) => this.physics.addBoxFromMesh(m));
 
-    this.interactable(c.hatch, {
-      prompt: 'Open the hatch',
-      distance: 2.6,
+    // The way down: metal cellar hatch in the ground beside the cabin.
+    const hatch = buildCellarHatch(metal);
+    hatch.position.copy(CELLAR_POS);
+    hatch.rotation.y = 0.15;
+    this.root.add(hatch);
+    this.hatchPos = CELLAR_POS.clone();
+    this.interactable(hatch, {
+      prompt: 'Open the cellar hatch',
+      distance: 2.8,
       once: true,
       onInteract: () => {
         const g = this.game;
@@ -430,7 +480,7 @@ export class ForestScene extends BaseScene {
   }
 
   #buildTower() {
-    const steel = new THREE.MeshStandardMaterial({ color: 0x3a3e44, roughness: 0.55, metalness: 0.75 });
+    const steel = addRim(new THREE.MeshStandardMaterial({ color: 0x3a3e44, roughness: 0.55, metalness: 0.75 }));
     const tower = new THREE.Mesh(towerGeometry(25), steel);
     tower.position.set(TOWER_X, 0, TOWER_Z);
     tower.rotation.y = 0.3;
@@ -497,7 +547,9 @@ export class ForestScene extends BaseScene {
     lists.forEach((list, v) => {
       const gltf = this.models[variants[v]];
       if (gltf) {
-        this.root.add(instancedFromGLB(gltf, list, 9));
+        // real height 8–12 m per tree
+        const sized = list.map((t) => ({ ...t, scale: pickSize(SIZES.tree, this.rng) }));
+        this.root.add(instancedFromGLB(gltf, sized, SIZES.tree, 1));
         return;
       }
       const geo = deadTreeGeometry(this.rng, 8 + v * 1.2);
@@ -531,9 +583,13 @@ export class ForestScene extends BaseScene {
     halves.forEach((part, v) => {
       const gltf = this.models[`rock_0${v + 1}`];
       if (gltf) {
-        this.root.add(instancedFromGLB(gltf, part, 1.1));
+        const spec = SIZES[`rock_0${v + 1}`];
+        const sized = part.map((t) => ({ ...t, scale: THREE.MathUtils.clamp(t.scale / 0.6, 0.6, 1.7) }));
+        this.root.add(instancedFromGLB(gltf, sized, spec));
+        for (const t of sized) this.physics.addBall(t.position.clone().setY(spec.maxDim * 0.2 * t.scale), spec.maxDim * 0.4 * t.scale);
+        return;
       } else {
-        const mat = new THREE.MeshStandardMaterial({ color: v ? 0x2c2e31 : 0x34322e, roughness: 0.92, flatShading: true });
+        const mat = addRim(new THREE.MeshStandardMaterial({ color: v ? 0x2e3033 : 0x35322d, roughness: 0.92, flatShading: true }));
         Object.assign(mat, { bumpMap: this.barkMat.bumpMap, bumpScale: 0.6 });
         const im = new THREE.InstancedMesh(rockGeometry(this.rng, 1), mat, part.length);
         const m = new THREE.Matrix4();
@@ -672,30 +728,61 @@ export class ForestScene extends BaseScene {
     });
   }
 
-  #buildSilhouette() {
-    this.silhouette = buildSilhouette();
-    this.silhouette.visible = false;
-    // Dim fog glow behind it so the black shape reads against the night.
+  /** Supply case beside the path holding the signal emitter. */
+  #buildCase() {
+    const c = buildSupplyCase(this.rng);
+    const z = CASE_Z;
+    c.group.position.set(pathX(z) - 1.85, 0, z);
+    c.group.rotation.set(0, Math.PI / 2 - 0.25, 0.03); // lid hinge away from the path
+    c.materials.forEach(addRim);
+    const emitter = this.game.viewModel.items.emitter.clone(true);
+    emitter.visible = true;
+    emitter.traverse((o) => {
+      if (o.isMesh) o.material = o.material.clone();
+    });
+    emitter.position.copy(c.slot);
+    emitter.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+    c.group.add(emitter);
+    this.root.add(c.group);
+    this.caseEmitter = emitter;
+    this.caseLid = c.lid;
+    this.physics.addBox(c.group.position.clone().setY(0.2), new THREE.Vector3(0.6, 0.4, 0.95));
+    // faint blue glow so it reads in the dark
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: glowTexture(), color: new THREE.Color(0.16, 0.22, 0.34), fog: false, depthWrite: false,
-      transparent: true, blending: THREE.AdditiveBlending,
+      map: glowTexture(), color: new THREE.Color(0.15, 0.35, 0.7), depthWrite: false, transparent: true, blending: THREE.AdditiveBlending,
     }));
-    glow.position.set(0, 1.4, -2.5);
-    glow.scale.set(7, 5, 1);
-    glow.renderOrder = -1;
-    this.silhouette.add(glow);
-    this.root.add(this.silhouette);
-    // static sparkle for the dissolve
-    const n = 160;
-    const p = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) p.set([(this.rng() - 0.5) * 0.8, this.rng() * 2.2, (this.rng() - 0.5) * 0.5], i * 3);
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    this.burst = new THREE.Points(geo, new THREE.PointsMaterial({
-      color: new THREE.Color(1.5, 1.8, 2.2), size: 0.05, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    }));
-    this.burst.visible = false;
-    this.root.add(this.burst);
+    glow.position.set(0, 0.45, 0);
+    glow.scale.setScalar(1.3);
+    c.group.add(glow);
+    this.caseGlow = glow;
+    const pick = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.7, 0.7), new THREE.MeshBasicMaterial({ visible: false }));
+    pick.position.y = 0.3;
+    c.group.add(pick);
+    this.casePick = this.interactable(pick, {
+      prompt: 'Take the signal emitter', distance: 2.9, once: true,
+      onInteract: () => {
+        this.caseGlow.visible = false;
+        this.#takeEmitter();
+      },
+    });
+  }
+
+  /** Two blue recharge cells: one past the case, one on the way to the cabin. */
+  #buildCells() {
+    const spots = [new THREE.Vector3(pathX(-37) + 0.5, 0, -37), new THREE.Vector3(pathX(-55) - 0.9, 0, -55)];
+    const glowTex = glowTexture();
+    this.cells = spots.map((p, i) => {
+      const mesh = buildRechargeCell();
+      mesh.position.copy(p).setY(0.35);
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTex, color: new THREE.Color(0.3, 0.7, 1.6), depthWrite: false, transparent: true, blending: THREE.AdditiveBlending,
+      }));
+      glow.position.y = 0.15;
+      glow.scale.setScalar(0.8);
+      mesh.add(glow);
+      this.root.add(mesh);
+      return { mesh, taken: false, phase: i * 2 };
+    });
   }
 }
 

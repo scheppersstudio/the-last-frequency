@@ -82,9 +82,9 @@ export class PhysicsWorld {
   }
 
   /** Ray cast; returns {distance, collider} or null. */
-  castRay(origin, dir, maxDist, excludeCollider = null) {
+  castRay(origin, dir, maxDist, excludeCollider = null, predicate = undefined) {
     const ray = new RAPIER.Ray(origin, dir);
-    const hit = this.world.castRay(ray, maxDist, true, undefined, undefined, excludeCollider ?? undefined);
+    const hit = this.world.castRay(ray, maxDist, true, undefined, undefined, excludeCollider ?? undefined, undefined, predicate);
     return hit ? { distance: hit.timeOfImpact, collider: hit.collider } : null;
   }
 

@@ -10,6 +10,7 @@ export const DIALOGUE = {
   f_elias_01: { speaker: 'ELIAS', radio: false, text: "Mara...? That's not possible." },
   f_mara_02: { speaker: 'MARA', radio: true, text: 'Follow the signal. Press R — the scanner shows what they hid.' },
   f_unknown_01: { speaker: 'UNKNOWN', radio: true, whisper: true, text: '...he can hear us...' },
+  f_elias_02: { speaker: 'ELIAS', radio: false, text: 'Lullaby... What were they building out here?' },
   f_mara_03: { speaker: 'MARA', radio: true, text: "The station. There's a way down under the cabin. Hurry — they hear the radio too." },
 };
 

@@ -12,6 +12,9 @@ export class UI {
       <div id="hint" class="hidden"></div>
       <div id="toast" class="hidden"></div>
       <div id="scanner" class="hidden"><div class="head"><span>SIGNAL SCANNER</span><span class="val">--</span></div><canvas width="240" height="64"></canvas></div>
+      <div id="health" class="hidden"><div class="label">VITALS</div><div class="bar"><i></i></div><span class="val">100</span></div>
+      <div id="charges" class="hidden"><div class="label">SIGNAL EMITTER</div><div class="row"><span class="num">6</span><span class="max">/ 6</span></div><div class="cells"></div></div>
+      <div id="damage"></div>
       <div id="subtitle" class="hidden"><span class="speaker"></span><span class="line"></span></div>`;
     this.el = {
       crosshair: root.querySelector('#crosshair'),
@@ -34,6 +37,7 @@ export class UI {
     this.el.crosshair.classList.toggle('hidden', !v);
     if (!v) this.el.prompt.classList.add('hidden');
     document.getElementById('ui').classList.toggle('hud-off', !v);
+    document.body.classList.toggle('hud-off', !v);
     this.hudVisible = v;
   }
 
@@ -115,7 +119,7 @@ export class UI {
   }
 
   /** Scanner waveform panel (bottom-left). strength 0..1. */
-  drawWave(strength, t) {
+  drawWave(strength, t, interference = 0) {
     const c = this.el.wave;
     const g = (this.waveCtx ??= c.getContext('2d'));
     const w = c.width;
@@ -136,7 +140,7 @@ export class UI {
     for (let x = 0; x <= w; x += 2) {
       const u = x / w;
       const clean = Math.sin(u * 18 + t * 7) * (0.6 + 0.4 * Math.sin(u * 3 - t * 1.3));
-      const noise = (Math.random() - 0.5) * (1 - strength) * 0.9;
+      const noise = (Math.random() - 0.5) * ((1 - strength) * 0.9 + interference * 2.2);
       const y = h / 2 + (clean * strength + noise * 0.7 + clean * 0.25) * amp;
       x === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
     }
@@ -145,6 +149,44 @@ export class UI {
     const v = Math.round(strength * 100);
     if (v !== this.lastScanVal) this.el.scanVal.textContent = `SIG ${String(v).padStart(3, '0')}%`;
     this.lastScanVal = v;
+  }
+
+  /** Top-left health bar, 0..1. */
+  setHealth(k) {
+    const el = (this.healthEl ??= document.getElementById('health'));
+    el.classList.remove('hidden');
+    el.querySelector('i').style.width = `${Math.round(k * 100)}%`;
+    el.querySelector('.val').textContent = Math.ceil(k * 100);
+    el.classList.toggle('low', k < 0.35);
+    document.getElementById('damage').style.setProperty('--low', k < 0.35 ? String((0.35 - k) * 1.6) : '0');
+  }
+
+  /** Bottom-right emitter charges. progress = recharge of the next cell (0..1). */
+  setCharges(visible, n, max, progress) {
+    const el = (this.chargeEl ??= document.getElementById('charges'));
+    el.classList.toggle('hidden', !visible);
+    if (!visible) return;
+    const key = `${n}/${max}/${Math.round(progress * 20)}`;
+    if (key === this.chargeKey) return;
+    this.chargeKey = key;
+    el.querySelector('.num').textContent = n;
+    el.querySelector('.max').textContent = `/ ${max}`;
+    const cells = el.querySelector('.cells');
+    if (cells.children.length !== max) cells.innerHTML = '<b><i></i></b>'.repeat(max);
+    [...cells.children].forEach((c, i) => {
+      c.className = i < n ? 'full' : '';
+      c.firstChild.style.width = i === n ? `${Math.round(progress * 100)}%` : '';
+    });
+    el.classList.toggle('empty', n === 0);
+  }
+
+  /** Red edge vignette pulse (0..1). */
+  damagePulse(k) {
+    const el = document.getElementById('damage');
+    el.style.setProperty('--hit', String(k));
+    el.classList.remove('pulse');
+    void el.offsetWidth;
+    el.classList.add('pulse');
   }
 
   /** Fade to black (resolves when fully black). */
@@ -175,23 +217,66 @@ export class UI {
     card.remove();
   }
 
-  /** Title screen; resolves on click. */
-  showTitle(onClick) {
+  // --- menus (buttons with data-a="<action>", handlers passed in) -----------------
+
+  /** Main menu: New Game / Settings / Credits. */
+  showTitle(h) {
     this.#showScreen(`
       <h1>THE LAST FREQUENCY</h1>
-      <p class="cta">CLICK TO BEGIN</p>
-      ${controlsHtml()}
-      <p style="font-size:14px">Headphones recommended.</p>`, onClick);
+      <div class="menu">
+        <button data-a="new">NEW GAME</button>
+        <button data-a="settings">SETTINGS</button>
+        <button data-a="credits">CREDITS</button>
+      </div>
+      <p style="font-size:14px">Headphones recommended.</p>`, h);
   }
 
-  showPause(quality, onResume) {
+  showPause(h) {
     this.#showScreen(`
       <h2>PAUSED</h2>
-      <p class="cta">CLICK TO RESUME</p>
-      ${controlsHtml()}
-      <div class="quality">QUALITY ${QUALITY_LEVELS.map((l) =>
-        `<button data-q="${l}" class="${l === quality.level ? 'active' : ''}">${QUALITY_PRESETS[l].label}</button>`).join('')}
-      </div>`, onResume);
+      <div class="menu">
+        <button data-a="resume">RESUME</button>
+        <button data-a="restart">RESTART FROM CHECKPOINT</button>
+        <button data-a="settings">SETTINGS</button>
+        <button data-a="menu">MAIN MENU</button>
+      </div>
+      ${controlsHtml()}`, h);
+  }
+
+  showGameOver(h) {
+    this.#showScreen(`
+      <h1 class="lost">SIGNAL LOST</h1>
+      <p>ELIAS: ...Mara...</p>
+      <div class="menu">
+        <button data-a="retry">RETRY</button>
+        <button data-a="menu">MAIN MENU</button>
+      </div>`, h, 'gameover');
+  }
+
+  showCredits(h) {
+    this.#showScreen(`
+      <h2>CREDITS</h2>
+      <p>A Siam University team · AI Game Making hackathon (Bangkok Bank × MIT Media Lab) 2026</p>
+      <p>Built with three.js · Rapier · postprocessing · howler.js · Rajdhani (OFL)</p>
+      <p>Code with Claude Code · 3D models with Tripo · voices with ElevenLabs</p>
+      <p>Full list: CREDITS.md</p>
+      <div class="menu"><button data-a="back">BACK</button></div>`, h);
+  }
+
+  /** settings: {volume, sensitivity}; onChange(key, value). */
+  showSettings(settings, quality, h) {
+    this.#showScreen(`
+      <h2>SETTINGS</h2>
+      <div class="settings">
+        <label>VOLUME <input type="range" data-s="volume" min="0" max="1" step="0.05" value="${settings.volume}"></label>
+        <label>MOUSE SENSITIVITY <input type="range" data-s="sensitivity" min="0.3" max="2.5" step="0.05" value="${settings.sensitivity}"></label>
+        <div class="quality">QUALITY ${QUALITY_LEVELS.map((l) =>
+          `<button data-q="${l}" class="${l === quality.level ? 'active' : ''}">${QUALITY_PRESETS[l].label}</button>`).join('')}</div>
+      </div>
+      <div class="menu"><button data-a="back">BACK</button></div>`, h);
+    this.screen.querySelectorAll('[data-s]').forEach((el) => {
+      el.addEventListener('input', () => h.change?.(el.dataset.s, Number(el.value)));
+    });
     this.screen.querySelectorAll('[data-q]').forEach((b) => {
       b.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -206,12 +291,17 @@ export class UI {
     this.screen = null;
   }
 
-  #showScreen(html, onClick) {
+  #showScreen(html, handlers = {}, cls = '') {
     this.hideScreen();
     const s = document.createElement('div');
-    s.className = 'screen';
+    s.className = `screen ${cls}`;
     s.innerHTML = html;
-    s.addEventListener('click', () => onClick?.());
+    s.querySelectorAll('[data-a]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handlers[b.dataset.a]?.();
+      });
+    });
     document.body.appendChild(s);
     this.screen = s;
   }
@@ -221,7 +311,7 @@ function controlsHtml() {
   return `<div class="controls">
     <b>WASD</b><span>move</span><b>Mouse</b><span>look</span><b>Shift</b><span>sprint</span>
     <b>Space</b><span>jump</span><b>E</b><span>interact</span><b>F</b><span>flashlight</span>
-    <b>R</b><span>radio scanner</span><b>Arrows</b><span>look (keyboard)</span>
+    <b>Left mouse</b><span>signal emitter</span><b>R</b><span>radio scanner</span><b>Arrows</b><span>look (keyboard)</span>
     <b>1 / 2</b><span>radio / emitter</span><b>Esc</b><span>pause</span></div>`;
 }
 

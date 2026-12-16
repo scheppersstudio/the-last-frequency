@@ -5,6 +5,7 @@ import { Renderer } from './Renderer.js';
 import { Environment } from './Environment.js';
 import { AssetLoader } from './AssetLoader.js';
 import { SceneManager } from './SceneManager.js';
+import { Settings } from './Settings.js';
 import { initPhysics, PhysicsWorld } from './Physics.js';
 import { Player } from '../player/Player.js';
 import { Flashlight } from '../player/Flashlight.js';
@@ -16,15 +17,20 @@ import { ObjectiveSystem } from '../systems/ObjectiveSystem.js';
 import { DialogueSystem } from '../systems/DialogueSystem.js';
 import { EndingSystem } from '../systems/EndingSystem.js';
 import { AudioSystem } from '../systems/AudioSystem.js';
+import { HealthSystem } from '../systems/HealthSystem.js';
+import { CheckpointSystem } from '../systems/CheckpointSystem.js';
+import { Effects } from '../systems/Effects.js';
+import { EnemySystem } from '../enemies/EnemySystem.js';
 import { UI } from '../ui/UI.js';
 import { DebugOverlay } from '../ui/DebugOverlay.js';
 
 const FIXED_DT = PhysicsWorld.FIXED_DT;
 const MAX_STEPS = 5;
+const BASE_SENSITIVITY = 0.0022;
 
 /**
  * Composition root + main loop.
- * States: 'title' (scene renders behind the title screen), 'playing', 'paused'.
+ * States: 'title' (main menu over the forest), 'playing', 'paused', 'dead' (SIGNAL LOST).
  * `?smoke` in the URL skips the title and pointer lock (automated tests).
  */
 export class Game {
@@ -37,6 +43,8 @@ export class Game {
     this.smoke = new URLSearchParams(location.search).has('smoke');
     this.playTime = 0; // seconds of actual play since New Game (pauses/fades excluded)
     this.metrics = {}; // first-time milestones in playTime seconds (read by tests)
+    this.shakeAmount = 0;
+    this.settings = new Settings();
   }
 
   async init() {
@@ -50,6 +58,7 @@ export class Game {
 
     this.ui = new UI();
     this.input = new Input(this.renderer.canvas);
+    this.input.allowUnlocked = this.smoke; // tests click without pointer lock
     this.environment = new Environment(this.scene);
     this.loader = new AssetLoader(this.renderer.renderer);
 
@@ -58,28 +67,32 @@ export class Game {
     this.viewModel = new ViewModel(this.camera, this.loader);
 
     this.audio = new AudioSystem();
+    this.effects = new Effects(this.scene);
     this.interaction = new InteractionSystem(this);
     this.scanner = new ScannerSystem(this);
     this.weapon = new WeaponSystem(this);
+    this.health = new HealthSystem(this);
+    this.enemies = new EnemySystem(this);
     this.objectives = new ObjectiveSystem(this);
     this.dialogue = new DialogueSystem(this);
     this.endings = new EndingSystem(this);
     this.debug = new DebugOverlay(this);
     this.scenes = new SceneManager(this);
+    this.checkpoints = new CheckpointSystem(this);
+    this.#applySettings();
+    this.health.reset();
 
     this.input.onLockChange((locked) => {
       if (locked) this.#resume();
       else if (this.state === 'playing' && !this.smoke) this.#pause();
     });
+    events.on('player:died', () => this.#gameOver());
 
-    await Promise.all([this.scenes.load('forest', { fade: false }), this.viewModel.loadModels()]);
+    await this.viewModel.loadModels();
+    await this.scenes.load('forest', { fade: false });
 
-    if (this.smoke) {
-      this.#setPlaying();
-    } else {
-      this.state = 'title';
-      this.ui.showTitle(() => this.input.requestLock());
-    }
+    if (this.smoke) this.#setPlaying();
+    else this.#showTitle();
     this.ui.fadeIn(1.2);
     document.getElementById('boot')?.remove();
 
@@ -92,6 +105,19 @@ export class Game {
     if (this.metrics[name] === undefined) this.metrics[name] = +this.playTime.toFixed(2);
   }
 
+  /** Camera shake impulse (decays quickly). */
+  shake(amount) {
+    this.shakeAmount = Math.min(1, this.shakeAmount + amount);
+  }
+
+  // --- flow ------------------------------------------------------------------------
+
+  /** Enters play: pointer lock in the browser (resume follows the lock event), direct in tests. */
+  #enterPlay() {
+    if (this.smoke) this.#resume();
+    else this.input.requestLock();
+  }
+
   #setPlaying() {
     this.state = 'playing';
     this.player.enabled = true;
@@ -101,18 +127,105 @@ export class Game {
   }
 
   #resume() {
-    if (this.state === 'playing') return;
+    if (this.state === 'playing' || this.state === 'dead' || this.transitioning) return;
+    if (this.state === 'title') this.#newGame();
     this.#setPlaying();
     events.emit('game:resume');
+  }
+
+  #newGame() {
+    this.playTime = 0;
+    this.metrics = {};
   }
 
   #pause() {
     this.state = 'paused';
     this.player.enabled = false;
     this.ui.setHudVisible(false);
-    this.ui.showPause(this.renderer.quality, () => this.input.requestLock());
+    this.#showPause();
     events.emit('game:pause');
   }
+
+  #showTitle() {
+    this.state = 'title';
+    this.ui.setHudVisible(false);
+    this.ui.showTitle({
+      new: () => this.#enterPlay(),
+      settings: () => this.#showSettings(() => this.#showTitle()),
+      credits: () => this.ui.showCredits({ back: () => this.#showTitle() }),
+    });
+  }
+
+  #showPause() {
+    this.ui.showPause({
+      resume: () => this.#enterPlay(),
+      restart: () => this.#restartFromCheckpoint(),
+      settings: () => this.#showSettings(() => this.#showPause()),
+      menu: () => this.#toMainMenu(),
+    });
+  }
+
+  #showSettings(back) {
+    this.ui.showSettings(this.settings, this.renderer.quality, {
+      change: (k, v) => {
+        this.settings.set(k, v);
+        this.#applySettings();
+      },
+      back,
+    });
+  }
+
+  #applySettings() {
+    this.audio.setMasterVolume(this.settings.volume);
+    this.player.cfg.lookSensitivity = BASE_SENSITIVITY * this.settings.sensitivity;
+  }
+
+  async #gameOver() {
+    if (this.state === 'dead') return;
+    this.state = 'dead';
+    this.player.enabled = false;
+    this.scanner.toggle(false);
+    this.dialogue.clear();
+    this.mark('death');
+    this.input.exitLock();
+    await this.ui.fadeOut(1.1);
+    this.ui.setHudVisible(false);
+    this.ui.showGameOver({ retry: () => this.#retry(), menu: () => this.#toMainMenu() });
+    this.ui.fadeIn(0.6);
+  }
+
+  async #retry() {
+    this.ui.hideScreen();
+    this.state = 'paused';
+    await this.checkpoints.restore();
+    this.mark('retry');
+    this.#enterPlay();
+  }
+
+  async #restartFromCheckpoint() {
+    this.ui.hideScreen();
+    await this.checkpoints.restore();
+    this.#enterPlay();
+  }
+
+  /** Back to the main menu: fresh forest behind the title. */
+  async #toMainMenu() {
+    this.ui.hideScreen();
+    this.state = 'title';
+    this.resetRun();
+    await this.scenes.load('forest');
+    this.#showTitle();
+  }
+
+  /** Clears run state (main menu, after an ending). */
+  resetRun() {
+    this.objectives.reset();
+    this.checkpoints.clear();
+    this.health.reset();
+    this.weapon.reset();
+  }
+
+  // --- loop ------------------------------------------------------------------------
 
   #tick(now) {
     const rawDt = (now - this.last) / 1000;
@@ -126,6 +239,8 @@ export class Game {
       if (input.wasPressed('PageDown')) this.scenes.next(1);
       if (input.wasPressed('PageUp')) this.scenes.next(-1);
     }
+    // Tests have no pointer lock, so Escape pauses directly there.
+    if (this.smoke && input.wasPressed('Escape') && playing) this.#pause();
 
     this.player.enabled = playing;
     if (playing) {
@@ -134,13 +249,14 @@ export class Game {
       if (input.wasPressed('KeyF')) this.flashlight.toggle();
     }
 
-    // Fixed-step physics (player movement); camera interpolates between steps.
+    // Fixed-step physics (player + enemies); camera interpolates between steps.
     let alpha = 1;
     if (this.physics && !this.transitioning && this.state !== 'paused') {
       this.accumulator += dt;
       let steps = 0;
       while (this.accumulator >= FIXED_DT && steps++ < MAX_STEPS) {
         this.player.fixedUpdate(FIXED_DT);
+        if (playing) this.enemies.fixedUpdate(FIXED_DT);
         this.physics.step();
         this.accumulator -= FIXED_DT;
       }
@@ -148,11 +264,15 @@ export class Game {
       alpha = this.accumulator / FIXED_DT;
     }
     this.player.updateCamera(alpha, this.state === 'paused' ? 0 : dt);
+    this.#applyShake(dt);
 
     this.flashlight.update(dt);
     this.viewModel.update(dt, this.player, input);
     this.interaction.update(this.physics, this.player, playing);
     this.weapon.update(dt, playing);
+    this.health.update(dt, playing);
+    this.enemies.update(dt, playing);
+    this.effects.update(this.state === 'paused' ? 0 : dt);
     this.scanner.update(dt, playing);
     this.dialogue.update(dt);
     this.scenes.update(dt);
@@ -162,5 +282,14 @@ export class Game {
     this.renderer.quality.sample(rawDt, !this.transitioning && this.state !== 'paused');
     this.debug.update(rawDt);
     input.endFrame();
+  }
+
+  #applyShake(dt) {
+    if (this.shakeAmount <= 0.001) return;
+    const a = this.shakeAmount * this.shakeAmount;
+    this.camera.position.x += (Math.random() - 0.5) * 0.08 * a;
+    this.camera.position.y += (Math.random() - 0.5) * 0.08 * a;
+    this.camera.rotation.z += (Math.random() - 0.5) * 0.03 * a;
+    this.shakeAmount = Math.max(0, this.shakeAmount - dt * 2.5);
   }
 }

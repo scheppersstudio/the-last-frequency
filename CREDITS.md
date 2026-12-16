@@ -11,4 +11,8 @@ Code libraries are listed in [TECH.md](TECH.md).
 | Forest props: dead trees, rocks, crashed car, cabin + hatch, lattice comm tower, Echo silhouette | Procedural, written in code (Claude Code) | Project's own | 2026-12-16 | Replaced automatically by Tripo GLBs when added |
 | Forest textures: soil, path, bark, planks, mist noise, footprints, frequency markings | Procedural canvas textures in code | Project's own | 2026-12-16 | Replaced by CC0 texture sets when added |
 | Radio crackle, scanner beeps, static | Synthesised at runtime with the Web Audio API | Project's own | 2026-12-16 | |
+| Echo (procedural fallback body, smoke/static shader), supply case, recharge cells, cellar hatch with warning stripes, emitter bolt + static sparks | Procedural, written in code (Claude Code) | Project's own | 2026-12-16 | Echo replaced by `echo.glb` when added |
+| Emitter zap, Echo shriek, radio interference, damage muffle | Synthesised at runtime with the Web Audio API | Project's own | 2026-12-16 | |
 
+<!-- asset-batches:start -->
+<!-- asset-batches:end -->

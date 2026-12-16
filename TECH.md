@@ -11,7 +11,7 @@
 
 | Library | Version | Licence | Used for |
 | --- | --- | --- | --- |
-| [three](https://threejs.org) | 0.187.0 | MIT | Rendering, GLTF/Draco/KTX2 loaders, meshopt decoder, BufferGeometryUtils |
+| [three](https://threejs.org) | 0.187.0 | MIT | Rendering, GLTF/Draco/KTX2 loaders, meshopt decoder, BufferGeometryUtils, SkeletonUtils (Echo GLB clones) |
 | [@dimforge/rapier3d-compat](https://rapier.rs) | 0.21.0 | Apache-2.0 | Physics, KinematicCharacterController |
 | [postprocessing](https://github.com/pmndrs/postprocessing) | 6.39.6 | Zlib | Bloom, ACES tone mapping, vignette, film grain, SMAA |
 | [howler](https://howlerjs.com) | 2.2.4 | MIT | Audio playback |
@@ -27,7 +27,9 @@ transcoder (Apache-2.0), meshoptimizer decoder (MIT).
 | --- | --- | --- | --- |
 | [Vite](https://vite.dev) | 8.4.4 | MIT | Dev server + production build (`base: './'`) |
 | [@gltf-transform/cli](https://gltf-transform.dev) | 4.5.1 | MIT | `npm run optimize` (meshopt, WebP, 1024 px textures) |
-| [Playwright](https://playwright.dev) | 1.66.0 | Apache-2.0 | `npm run test:smoke`, `npm run test:opening` (headless Chromium) |
+| [@gltf-transform/core](https://gltf-transform.dev), [functions](https://gltf-transform.dev/functions), [extensions](https://gltf-transform.dev/extensions) | 4.5.1 | MIT | `npm run optimize`: budgeted simplify step (read/write GLB, weld, simplify) |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) | 1.2.0 | MIT | Simplifier + meshopt encoder/decoder for the optimize script |
+| [Playwright](https://playwright.dev) | 1.66.0 | Apache-2.0 | `npm run test:smoke`, `test:opening`, `test:death`, `shots` (headless Chromium) |
 | Node.js | 24.x | MIT | Build tooling |
 
 ## AI tools
@@ -49,3 +51,4 @@ transcoder (Apache-2.0), meshoptimizer decoder (MIT).
 | Date | Change | Reason |
 | --- | --- | --- |
 | 2026-12-16 | None. Everything above matches the declared stack. | |
+| 2026-12-16 | Added dev dependencies @gltf-transform/core, /functions, /extensions and meshoptimizer (already installed as CLI sub-dependencies, now declared directly) | The optimize script imports them for the triangle-budget simplify step |

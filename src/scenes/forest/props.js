@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { normalizeMatrix, normalizeObject } from '../../core/normalize.js';
 
 /** Procedural forest props (fallbacks when no Tripo GLB exists) + GLB helpers. */
 
@@ -165,8 +166,8 @@ export function buildCar() {
 }
 
 /**
- * Station cabin: 5 × 4.4 m, door gap in the +z wall, hatch in the floor.
- * Returns {group, colliders: [[size, pos]], hatchPos (local), floorY}.
+ * Station cabin: 5 × 4.4 m, door gap in the +z wall, broken comms desk inside.
+ * Returns {group, colliders (meshes), size, doorX}.
  */
 export function buildCabin(wood, metal) {
   const g = new THREE.Group();
@@ -220,19 +221,7 @@ export function buildCabin(wood, metal) {
   led.position.set(-1.45, 1.2, -D / 2 + 0.6);
   g.add(led);
 
-  // floor hatch
-  const hatch = new THREE.Group();
-  hatch.position.set(-0.7, 0.145, 0.2);
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.03, 1.1), metal);
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.04, 0.95), new THREE.MeshStandardMaterial({ color: 0x3b3a35, roughness: 0.6, metalness: 0.7 }));
-  plate.position.y = 0.01;
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.015, 6, 12, Math.PI), metal);
-  handle.rotation.x = -Math.PI / 2;
-  handle.position.set(0.3, 0.035, 0);
-  hatch.add(frame, plate, handle);
-  for (const m of [frame, plate]) m.receiveShadow = true;
-  g.add(hatch);
-  return { group: g, colliders, hatch, size: [W, H, D], doorX };
+  return { group: g, colliders, size: [W, H, D], doorX };
 }
 
 /** Echo silhouette: tall, thin, too-long arms. Pure black, no detail. */
@@ -299,17 +288,12 @@ export function buildMist(texture, { y = 0.4, size = 90, color = 0x8a9ab5, opaci
 }
 
 /**
- * Instanced copies of a GLB, normalised so the model's height = targetHeight and its base
- * sits at y=0. transforms: [{position, rotY, scale}]. Returns a Group of InstancedMeshes.
+ * Instanced copies of a GLB, normalised by `spec` (see core/normalize.js SIZES) at `value`
+ * (e.g. height 1 m, then per-instance `scale` = real height). transforms: [{position, rotY, scale}].
  */
-export function instancedFromGLB(gltf, transforms, targetHeight) {
+export function instancedFromGLB(gltf, transforms, spec, value) {
   const src = gltf.scene;
-  src.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(src);
-  const size = box.getSize(new THREE.Vector3());
-  const k = targetHeight / Math.max(size.y, 1e-4);
-  const centre = box.getCenter(new THREE.Vector3());
-  const norm = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(-centre.x, -box.min.y, -centre.z));
+  const norm = normalizeMatrix(src, spec, value);
   const group = new THREE.Group();
   const inst = new THREE.Matrix4();
   src.traverse((o) => {
@@ -329,19 +313,137 @@ export function instancedFromGLB(gltf, transforms, targetHeight) {
   return group;
 }
 
-/** A single clone of a GLB normalised to fit `maxDim` metres (largest axis), base at y=0. */
-export function fitGLB(gltf, maxDim) {
+/** One clone of a GLB, centred on X/Z, grounded and scaled to real size (spec from SIZES). */
+export function fitGLB(gltf, spec, value) {
   const model = gltf.scene.clone(true);
   model.traverse((o) => {
-    if (o.isMesh) o.material = [o.material].flat().map((m) => m.clone()).at(0);
+    if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
   });
-  const box = new THREE.Box3().setFromObject(model);
-  const size = box.getSize(new THREE.Vector3());
-  const k = maxDim / Math.max(size.x, size.y, size.z, 1e-4);
-  const centre = box.getCenter(new THREE.Vector3());
-  model.scale.setScalar(k);
-  model.position.set(-centre.x * k, -box.min.y * k, -centre.z * k);
-  const wrap = new THREE.Group();
-  wrap.add(model);
-  return wrap;
+  return normalizeObject(model, spec, value);
+}
+
+/** Yellow/black warning stripes (canvas). */
+function stripeTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 16;
+  const g = c.getContext('2d');
+  g.fillStyle = '#c9a21c';
+  g.fillRect(0, 0, 128, 16);
+  g.fillStyle = '#111';
+  for (let x = -16; x < 144; x += 16) {
+    g.beginPath();
+    g.moveTo(x, 16);
+    g.lineTo(x + 8, 0);
+    g.lineTo(x + 16, 0);
+    g.lineTo(x + 8, 16);
+    g.fill();
+  }
+  // wear
+  for (let i = 0; i < 90; i++) {
+    g.fillStyle = `rgba(40,32,24,${Math.random() * 0.6})`;
+    g.fillRect(Math.random() * 128, Math.random() * 16, 1 + Math.random() * 4, 1 + Math.random() * 2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  return t;
+}
+
+/** Metal cellar hatch set into the ground: warning-painted frame, two steel leaves. */
+export function buildCellarHatch(metal) {
+  const g = new THREE.Group();
+  const stripes = stripeTexture();
+  const paint = new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.75, metalness: 0.3 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x4a4d50, roughness: 0.55, metalness: 0.8 });
+  const W = 1.5;
+  const frameT = 0.16;
+  const frame = (w, d, x, z, rot) => {
+    const geo = new THREE.BoxGeometry(w, 0.14, d);
+    const m = new THREE.Mesh(geo, paint);
+    m.position.set(x, 0.07, z);
+    m.rotation.y = rot;
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+  };
+  stripes.repeat.set(3, 1);
+  frame(W + frameT * 2, frameT, 0, -W / 2 - frameT / 2, 0);
+  frame(W + frameT * 2, frameT, 0, W / 2 + frameT / 2, 0);
+  frame(W, frameT, -W / 2 - frameT / 2, 0, Math.PI / 2);
+  frame(W, frameT, W / 2 + frameT / 2, 0, Math.PI / 2);
+  for (const x of [-W / 4, W / 4]) {
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(W / 2 - 0.02, 0.05, W), steel);
+    leaf.position.set(x, 0.1, 0);
+    leaf.castShadow = leaf.receiveShadow = true;
+    g.add(leaf);
+    // tread plate ribs
+    for (let z = -W / 2 + 0.12; z < W / 2; z += 0.18) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(W / 2 - 0.1, 0.012, 0.03), metal);
+      rib.position.set(x, 0.13, z);
+      g.add(rib);
+    }
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 6, 12, Math.PI), metal);
+    handle.rotation.x = -Math.PI / 2;
+    handle.position.set(x * 0.25, 0.13, 0);
+    g.add(handle);
+  }
+  return g;
+}
+
+/** Battered metal supply case with a hinged lid. Returns {group, lid, slot (local pos for the emitter)}. */
+export function buildSupplyCase(rng) {
+  const g = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({ color: 0x4b5248, roughness: 0.6, metalness: 0.7 });
+  const edge = new THREE.MeshStandardMaterial({ color: 0x2b2e30, roughness: 0.5, metalness: 0.8 });
+  const foam = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 1 });
+  const dent = (geo, k = 0.012) => {
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + (rng() - 0.5) * k, p.getY(i) + (rng() - 0.5) * k, p.getZ(i) + (rng() - 0.5) * k);
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const body = new THREE.Mesh(dent(new THREE.BoxGeometry(0.9, 0.3, 0.5, 6, 2, 4)), metal);
+  body.position.y = 0.15;
+  const inner = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.02, 0.44), foam);
+  inner.position.y = 0.29;
+  for (const x of [-0.46, 0.46]) {
+    const corner = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.32, 0.52), edge);
+    corner.position.set(x, 0.15, 0);
+    g.add(corner);
+  }
+  const lid = new THREE.Group();
+  lid.position.set(0, 0.3, -0.25); // hinge at the back
+  const lidMesh = new THREE.Mesh(dent(new THREE.BoxGeometry(0.9, 0.08, 0.5, 6, 1, 4)), metal);
+  lidMesh.position.set(0, 0.04, 0.25);
+  lid.add(lidMesh);
+  for (const x of [-0.25, 0.25]) {
+    const latch = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.02), edge);
+    latch.position.set(x, 0.0, 0.5);
+    lid.add(latch);
+  }
+  // stencilled stripe
+  const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.06), new THREE.MeshStandardMaterial({ color: 0xb8b090, roughness: 0.8 }));
+  stripe.rotation.x = -Math.PI / 2;
+  stripe.position.set(0, 0.081, 0.25);
+  lid.add(stripe);
+  lid.rotation.x = -0.12; // ajar
+  g.add(body, inner, lid);
+  for (const m of [body, lidMesh]) m.castShadow = m.receiveShadow = true;
+  return { group: g, lid, slot: new THREE.Vector3(0, 0.34, 0.02), materials: [metal, edge] };
+}
+
+/** Blue recharge cell: glass tube with a glowing core. */
+export function buildRechargeCell() {
+  const g = new THREE.Group();
+  const cap = new THREE.MeshStandardMaterial({ color: 0x2c3036, roughness: 0.4, metalness: 0.85 });
+  const core = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 1.8, 4.2) });
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.18, 10), core);
+  tube.position.y = 0.15;
+  for (const y of [0.05, 0.25]) {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.04, 10), cap);
+    c.position.y = y;
+    g.add(c);
+  }
+  g.add(tube);
+  return g;
 }
