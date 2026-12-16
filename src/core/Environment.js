@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { events } from './EventBus.js';
 import { RIM } from './rim.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
 const SHADOW_HALF_EXTENT = 18; // metres: tight frustum around the player
 const SKY_DISTANCE = 420;
@@ -41,6 +42,7 @@ export class Environment {
     this.sky.add(this.#makeStars(), (this.moonSprite = this.#makeMoon()));
     scene.add(this.sky);
 
+    this.skyEnv = null; // PMREM of the tinted sky dome (forest only)
     this._right = new THREE.Vector3();
     this._up = new THREE.Vector3();
     this._snapped = new THREE.Vector3();
@@ -52,7 +54,7 @@ export class Environment {
       fogColor: 0x070a10, fogDensity: 0.045,
       moonIntensity: 0.9, moonColor: 0x9fb4ff,
       hemiIntensity: 0.35, hemiSky: 0x2a3450, hemiGround: 0x0a0806,
-      sky: true, moonDir: [-0.42, 0.4, -0.8], rimStrength: 0, rimColor: 0x9fb8e8,
+      sky: true, hdri: false, skyBrightness: 0.2, skyTint: 0x8fb0ff, envIntensity: 0.1, moonDir: [-0.42, 0.4, -0.8], rimStrength: 0, rimColor: 0x9fb8e8,
       ...env,
     };
     this.moonDir.set(...e.moonDir).normalize();
@@ -69,8 +71,73 @@ export class Environment {
     this.hemi.color.set(e.hemiSky);
     this.hemi.groundColor.set(e.hemiGround);
     this.sky.visible = e.sky;
+    if (this.dome) {
+      const u = this.dome.material.uniforms;
+      this.dome.visible = e.hdri && e.sky;
+      u.uFog.value.set(e.fogColor);
+      u.uTint.value.set(e.skyTint);
+      u.uBright.value = e.skyBrightness;
+    }
+    // Environment lighting only where the night sky is the light source (changes behind a fade+warmup).
+    this.scene.environment = e.hdri ? this.skyEnv : null;
+    this.scene.environmentIntensity = e.envIntensity;
     RIM.uRimStrength.value = e.rimStrength;
     RIM.uRimColor.value.set(e.rimColor);
+  }
+
+  /**
+   * Night HDRI as a dark starry sky dome: dimmed, tinted cold blue and faded into the fog colour
+   * below ~16° so the HDRI's ground/horizon never shows. A PMREM of the same dome (so also tinted,
+   * no ground) is the scene environment at ~10 %.
+   */
+  async loadSky(renderer, url = 'assets/hdri/night.hdr') {
+    let tex;
+    try {
+      tex = await new HDRLoader().loadAsync(url);
+    } catch (err) {
+      console.warn('[env] night.hdr missing, plain sky', err?.message);
+      return;
+    }
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    const mat = new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, transparent: true, fog: false,
+      uniforms: {
+        uTex: { value: tex }, uBright: { value: 1 }, uTint: { value: new THREE.Color(0x8fb0ff) },
+        uFog: { value: new THREE.Color(0x070a10) },
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vDir;
+        void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uTex; uniform float uBright; uniform vec3 uTint, uFog;
+        varying vec3 vDir;
+        void main() {
+          vec3 d = normalize(vDir);
+          vec2 uv = vec2(atan(d.z, d.x) * 0.15915 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31831 + 0.5);
+          vec3 c = texture2D(uTex, uv).rgb;
+          float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+          c = mix(vec3(l), c, 0.25) * uTint * uBright; // mostly desaturated, cold
+          float h = smoothstep(0.2, 0.5, d.y); // HDRI mountains/horizon stay inside the fog band
+          gl_FragColor = vec4(mix(uFog, uFog + c, h), 1.0);
+        }`,
+    });
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(SKY_DISTANCE + 20, 32, 16), mat);
+    this.dome.renderOrder = -3;
+    this.dome.frustumCulled = false;
+    this.dome.visible = false;
+    this.sky.add(this.dome);
+
+    // Environment map: render the dome alone (full brightness; envIntensity scales it).
+    const envScene = new THREE.Scene();
+    const envDome = new THREE.Mesh(this.dome.geometry, mat.clone());
+    envDome.material.uniforms.uTex.value = tex;
+    envDome.material.uniforms.uBright.value = 1;
+    envDome.material.uniforms.uFog.value.set(0x0d1522);
+    envScene.add(envDome);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    this.skyEnv = pmrem.fromScene(envScene, 0.04, 0.1, 1000).texture;
+    pmrem.dispose();
+    envDome.material.dispose();
   }
 
   setShadowMapSize(size) {
@@ -103,15 +170,16 @@ export class Environment {
   }
 
   #makeMoon() {
-    const size = 128;
+    const size = 256;
     const c = document.createElement('canvas');
     c.width = c.height = size;
     const g = c.getContext('2d');
     const grd = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
     grd.addColorStop(0, 'rgba(255,255,255,1)');
-    grd.addColorStop(0.22, 'rgba(240,244,255,1)');
-    grd.addColorStop(0.27, 'rgba(160,180,230,0.35)');
-    grd.addColorStop(0.6, 'rgba(90,110,170,0.08)');
+    grd.addColorStop(0.13, 'rgba(236,242,255,1)');
+    grd.addColorStop(0.16, 'rgba(170,190,240,0.42)');
+    grd.addColorStop(0.32, 'rgba(110,135,200,0.14)');
+    grd.addColorStop(0.65, 'rgba(70,90,150,0.04)');
     grd.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = grd;
     g.fillRect(0, 0, size, size);
@@ -120,7 +188,7 @@ export class Environment {
     const mat = new THREE.SpriteMaterial({ map: tex, fog: false, depthWrite: false, transparent: true });
     mat.color.setScalar(2.6); // HDR so the disc blooms a little
     const sprite = new THREE.Sprite(mat);
-    sprite.scale.setScalar(70);
+    sprite.scale.setScalar(150); // disc ≈ 20 units, the rest is halo
     sprite.position.copy(this.moonDir).multiplyScalar(SKY_DISTANCE);
     sprite.renderOrder = -1;
     return sprite;

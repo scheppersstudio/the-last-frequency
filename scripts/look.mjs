@@ -1,0 +1,86 @@
+// npm run look -- <prefix>   (after npm run build)
+// Same 4 forest views (start, mid-path, tower, cabin) on Medium: saves reports/<prefix>-<view>.png
+// and prints draw calls / triangles / FPS per view + a breakdown of the heaviest draw sources.
+import { preview } from 'vite';
+import { chromium } from 'playwright';
+import { resolve } from 'node:path';
+
+const root = resolve(import.meta.dirname, '..');
+const prefix = process.argv[2] || 'look';
+const pathX = (z) => Math.sin(z * 0.045) * 2.6;
+const VIEWS = [
+  ['start', null, null],
+  ['mid', [pathX(-20), -20], [pathX(-34), 1.6, -34]],
+  ['tower', [pathX(-40), -40], [pathX(-58) - 7.5, 6, -58]],
+  ['cabin', [pathX(-58) + 2, -58], [pathX(-66) + 1, 1.2, -68]],
+];
+const server = await preview({ root, preview: { port: 4186, strictPort: false, open: false }, logLevel: 'warn' });
+const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+const errors = [];
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+page.on('pageerror', (e) => errors.push(e.message));
+await page.addInitScript(() => localStorage.setItem('tlf.quality', 'medium'));
+await page.goto(server.resolvedUrls.local[0] + '?smoke');
+await page.waitForFunction(() => window.__game?.state === 'playing');
+await page.waitForTimeout(3000);
+for (const [name, pos, look] of VIEWS) {
+  if (pos) {
+    await page.evaluate(([[x, z], [lx, ly, lz]]) => {
+      const g = window.__game, p = g.player;
+      p.currPos.set(x, 1.0, z); p.prevPos.copy(p.currPos); p.body.setTranslation(p.currPos, true);
+      p.yaw = Math.atan2(-(lx - x), -(lz - z));
+      p.pitch = Math.atan2(ly - 1.6, Math.hypot(lx - x, lz - z));
+      g.dialogue.clear();
+    }, [pos, look]);
+  }
+  await page.waitForTimeout(1200);
+  const s = await page.evaluate(() => new Promise((res) => {
+    const g = window.__game; let n = 0; const t0 = performance.now();
+    const tick = () => { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(tick); else {
+      const i = g.renderer.renderer.info.render;
+      res({ fps: n / ((performance.now() - t0) / 1000), draws: i.calls, tris: i.triangles });
+    } };
+    requestAnimationFrame(tick);
+  }));
+  console.log(`[look] ${name.padEnd(6)} draws ${s.draws}  tris ${(s.tris / 1000).toFixed(1)}k  fps ${s.fps.toFixed(1)}`);
+if (process.env.SPLIT) {
+    console.log(await page.evaluate(() => new Promise((res) => {
+      const g = window.__game; const r = g.renderer.renderer; const out = {};
+      const orig = r.render.bind(r);
+      r.render = (sc, cam) => { const c0 = r.info.render.calls; orig(sc, cam); const k = (sc.type || 'x') + ':' + (cam.type); out[k] = (out[k] || 0) + r.info.render.calls - c0; };
+      const sm = r.shadowMap; const origS = sm.render.bind(sm);
+      sm.render = (...a) => { const c0 = r.info.render.calls; origS(...a); out.shadow = (out.shadow || 0) + r.info.render.calls - c0; };
+      requestAnimationFrame(() => requestAnimationFrame(() => { r.render = orig; sm.render = origS; res(JSON.stringify(out)); }));
+    })));
+  }
+  if (process.env.FRUSTUM === name) console.log(await page.evaluate(() => {
+    const g = window.__game, T = g.player.position.constructor; const cam = g.camera; const out = {};
+    const fr = new (window.__THREE_Frustum || Object)();
+    g.scene.traverseVisible((o) => { if (!(o.isMesh || o.isPoints || o.isSprite)) return;
+      const p = new T(); o.getWorldPosition(p); const d = p.distanceTo(cam.position).toFixed(0);
+      const k = o.geometry?.type + '/' + o.material?.type + '/' + (o.parent?.name || o.parent?.type) + '/' + (o.parent?.parent?.name||o.parent?.parent?.type) + (o.isInstancedMesh ? '/inst' : '') + ' d' + (d > 40 ? '40+' : Math.round(d/10)*10);
+      out[k] = (out[k] || 0) + 1; });
+    return Object.entries(out).sort((a, b) => b[1] - a[1]).map(([k, v]) => v + ' ' + k).join('\n');
+  }));
+  await page.screenshot({ path: resolve(root, `reports/${prefix}-${name}.png`) });
+}
+if (process.env.TRIS) {
+  console.log(await page.evaluate(() => { const r = []; window.__game.scene.traverse((o) => { if (!o.isMesh || !o.geometry) return; const g = o.geometry; const t = (g.index ? g.index.count : g.attributes.position.count) / 3; const n = o.isInstancedMesh ? o.count : 1; r.push([Math.round(t * n), Math.round(t), n, o.name.slice(0, 30), o.castShadow, o.visible]); }); return r.sort((a, b) => b[0] - a[0]).slice(0, 15).map((x) => x.join("\t")).join("\n"); }));
+}
+if (process.env.BREAKDOWN) {
+  const list = await page.evaluate(() => {
+    const out = {};
+    window.__game.scene.traverseVisible((o) => {
+      if (!o.isMesh && !o.isPoints && !o.isSprite && !o.isLine) return;
+      const k = `${o.type}:${o.geometry?.type}:${o.material?.type}:${o.parent?.name || o.parent?.type}${o.castShadow ? ' [shadow]' : ''}`;
+      out[k] = (out[k] || 0) + 1;
+    });
+    return Object.entries(out).sort((a, b) => b[1] - a[1]).slice(0, 40);
+  });
+  console.log(list.map(([k, v]) => `${v}\t${k}`).join('\n'));
+}
+await browser.close();
+await new Promise((r) => server.httpServer.close(r));
+if (errors.length) { console.error('[look] console errors:', errors); process.exit(1); }
+process.exit(0);

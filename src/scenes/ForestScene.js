@@ -7,12 +7,14 @@ import { Echo } from '../enemies/Echo.js';
 import { FOREST_MARKINGS } from '../data/signals.js';
 import {
   deadTreeGeometry, rockGeometry, towerGeometry, towerLightPositions, buildCar, buildCabin,
-  buildMist, instancedFromGLB, fitGLB, buildCellarHatch, buildSupplyCase, buildRechargeCell,
+  buildMist, mergeStatic, fitGLB, buildCellarHatch, buildSupplyCase, buildRechargeCell,
 } from './forest/props.js';
 import {
   groundTextures, pathTextures, barkTextures, plankTextures, glowTexture, footprintTexture,
   markingTexture, mistTexture,
 } from './forest/textures.js';
+import { InstancedLOD } from './forest/lod.js';
+import { WIND, buildGrass, buildBranches, buildTowerFog, buildWindowGlow } from './forest/dressing.js';
 
 const PATH_START = 10; // path runs from +z to -z
 const DOOR_Z = -66; // cabin door (end of the path)
@@ -46,8 +48,9 @@ export class ForestScene extends BaseScene {
     this.env = {
       fogColor: 0x0d1522, fogDensity: 0.034, moonIntensity: 1.05, moonColor: 0xaec4ff,
       hemiIntensity: 1.15, hemiSky: 0x4a5f88, hemiGround: 0x050608,
-      moonDir: [-0.22, 0.16, -0.96], // low moon ahead, behind the tower
+      moonDir: [-0.22, 0.3, -0.93], // low moon ahead, just above the tree line
       rimStrength: 0.42, rimColor: 0x8fa6d6, exposure: 1.3,
+      hdri: true, skyBrightness: 0.2, skyTint: 0x3c4c70, envIntensity: 0.1,
     };
     this.surface = 'dirt';
     this.ambience = 'forest_ambience';
@@ -68,6 +71,7 @@ export class ForestScene extends BaseScene {
       loader.pbrMaterial('forest_path', { color: 0xffffff, roughness: 0.93, metalness: 0 }, [2, 24]),
       this.#loadModels(),
       Echo.preload(loader),
+      InstancedLOD.ready,
     ]);
     this.models = models;
     if (!groundMat.map) Object.assign(groundMat, groundTextures(this.rng, [40, 40]), { bumpScale: 2 });
@@ -98,6 +102,8 @@ export class ForestScene extends BaseScene {
     this.#buildSign();
     this.#buildCase();
     this.#buildCells();
+    this.#buildDressing();
+    this.#trimShadows();
 
     // Invisible bounds keep the player in the playable strip.
     const len = PATH_START - CABIN_Z + 14;
@@ -183,7 +189,19 @@ export class ForestScene extends BaseScene {
     if (this.crackle > 0) this.crackle -= dt;
     const radioOn = this.stage === 'crackle';
     const flick = this.crackle > 0 ? (Math.random() > 0.45 ? 1 : 0.1) : 0.55 + Math.sin(t * 3) * 0.1;
-    this.radioLight.intensity = radioOn ? 0.9 * flick : 0;
+    if (this.stage === 'pickedUp') {
+      // The radio no longer needs its light: the same PointLight becomes the cabin lamp
+      // (constant light count → no shader recompiles, no extra per-pixel cost).
+      if (this.radioLight.parent !== this.root) {
+        this.root.add(this.radioLight);
+        this.radioLight.position.copy(this.windowLightPos);
+        this.radioLight.color.set(0xffa860);
+        this.radioLight.distance = 6;
+      }
+      const lamp = 0.92 + Math.sin(t * 7.3) * 0.04 + Math.sin(t * 17.1) * 0.03;
+      this.radioLight.intensity = 2.2 * lamp;
+      this.windowGlow.material.color.setRGB(1.7 * lamp, 0.9 * lamp, 0.34 * lamp);
+    } else this.radioLight.intensity = radioOn ? 0.9 * flick : 0;
     this.radioScreen.emissiveIntensity = radioOn ? 0.4 + 2.2 * flick : 0.05;
 
     if (!this.echoFired && live && g.player.position.z < ECHO_TRIGGER_Z) this.#triggerEcho();
@@ -203,6 +221,9 @@ export class ForestScene extends BaseScene {
       l.material.color.setRGB(0.5 + on * 5, 0.02 + on * 0.25, 0.02 + on * 0.15);
       l.scale.setScalar(0.5 + on * 1.1);
     });
+    const pulse = Math.max(...this.towerLights.map((l) => l.scale.x - 0.5)) / 1.1;
+    this.towerGlow.material.opacity = 0.02 + pulse * 0.05;
+    WIND.uWind.value = t;
 
     // Scanner-revealed trail (points are a ShaderMaterial, driven here).
     const lvl = g.scanner.level;
@@ -212,6 +233,8 @@ export class ForestScene extends BaseScene {
     this.prints.visible = lvl > 0.01;
     for (const m of this.markings) m.mesh.visible = lvl > 0.01;
     if (lvl > 0.8) this.#checkMarkings();
+
+    for (const l of this.lods) l.update(dt, g.camera);
 
     // Mist follows the camera (snapped so the noise does not swim).
     for (const m of this.mist) {
@@ -452,6 +475,7 @@ export class ForestScene extends BaseScene {
       this.root.add(cabin);
       cabin.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(cabin);
+      this.cabinBox = box;
       this.physics.addBox(box.getCenter(new THREE.Vector3()), box.getSize(new THREE.Vector3()));
     } else {
       const wood = addRim(new THREE.MeshStandardMaterial({ color: 0xa89a8a, roughness: 0.92, metalness: 0 }));
@@ -467,6 +491,7 @@ export class ForestScene extends BaseScene {
     const hatch = buildCellarHatch(metal);
     hatch.position.copy(CELLAR_POS);
     hatch.rotation.y = 0.15;
+    mergeStatic(hatch);
     this.root.add(hatch);
     this.hatchPos = CELLAR_POS.clone();
     this.interactable(hatch, {
@@ -502,6 +527,7 @@ export class ForestScene extends BaseScene {
       f.position.set(x, 0.1, z);
       tower.add(f);
     }
+    mergeStatic(tower);
     // 4 red aviation lights: emissive sprites (bloom), no real lights. Ignore fog so they
     // read from the car like distant warning beacons.
     const tex = glowTexture();
@@ -520,6 +546,7 @@ export class ForestScene extends BaseScene {
   #buildTrees() {
     const variants = ['tree_dead_01', 'tree_dead_02', 'tree_dead_03'];
     const lists = variants.map(() => []);
+    this.lods = [];
     const placed = [];
     const avoid = [
       { x: pathX(1) + 3.1, z: 1, r: 4 }, // car
@@ -553,7 +580,9 @@ export class ForestScene extends BaseScene {
       if (gltf) {
         // real height 8–12 m per tree
         const sized = list.map((t) => ({ ...t, scale: pickSize(SIZES.tree, this.rng) }));
-        this.root.add(instancedFromGLB(gltf, sized, SIZES.tree, 1));
+        const lod = new InstancedLOD(gltf, sized, SIZES.tree, 1);
+        this.lods.push(lod);
+        this.root.add(lod.group);
         return;
       }
       const geo = deadTreeGeometry(this.rng, 8 + v * 1.2);
@@ -589,7 +618,9 @@ export class ForestScene extends BaseScene {
       if (gltf) {
         const spec = SIZES[`rock_0${v + 1}`];
         const sized = part.map((t) => ({ ...t, scale: THREE.MathUtils.clamp(t.scale / 0.6, 0.6, 1.7) }));
-        this.root.add(instancedFromGLB(gltf, sized, spec));
+        const lod = new InstancedLOD(gltf, sized, spec, undefined, 1, 0.15);
+        this.lods.push(lod);
+        this.root.add(lod.group);
         for (const t of sized) this.physics.addBall(t.position.clone().setY(spec.maxDim * 0.2 * t.scale), spec.maxDim * 0.4 * t.scale);
         return;
       } else {
@@ -708,8 +739,39 @@ export class ForestScene extends BaseScene {
     this.mist = [
       buildMist(tex, { y: 0.35, opacity: 0.2, scale: 0.03, speed: 0.01, color: 0x4c5a74 }),
       buildMist(tex, { y: 0.95, opacity: 0.1, scale: 0.02, speed: 0.016, color: 0x44506a }),
+      buildMist(tex, { y: 1.8, opacity: 0.06, scale: 0.012, speed: 0.022, color: 0x3e4a62 }),
     ];
     this.mist.forEach((m) => this.root.add(m));
+  }
+
+  /** Ground clutter, tower fog + red scatter, cabin window glow. */
+  #buildDressing() {
+    const zFrom = PATH_START + 6;
+    const zTo = DOOR_Z - 4;
+    this.root.add(buildGrass(this.rng, pathX, zFrom, zTo));
+    this.root.add(buildBranches(this.rng, pathX, zFrom, zTo, this.barkMat));
+    const tf = buildTowerFog(this.rng, new THREE.Vector3(TOWER_X, 0, TOWER_Z), 25);
+    this.towerGlow = tf.glow;
+    this.root.add(tf.fog, tf.glow);
+    // Window on the path-facing wall, left of the door.
+    this.windowGlow = buildWindowGlow(1.05, 0.8);
+    // Glass of the GLB's front window (measured from the cabin's bounds).
+    const front = this.cabinBox ? this.cabinBox.max.z - 0.32 : DOOR_Z + 0.05;
+    this.windowGlow.position.set(CABIN_X - 0.3, 3.45, front - 0.04);
+    this.root.add(this.windowGlow);
+    this.windowLightPos = this.windowGlow.position.clone().add(new THREE.Vector3(0, 0, 0.9));
+  }
+
+  /** Small props don't cast shadows (each caster is an extra draw in the shadow pass). */
+  #trimShadows() {
+    const sphere = new THREE.Sphere();
+    this.root.updateMatrixWorld(true);
+    this.root.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || !o.castShadow || !o.geometry) return;
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      sphere.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+      if (sphere.radius < 0.6) o.castShadow = false;
+    });
   }
 
   #buildSign() {
@@ -721,6 +783,7 @@ export class ForestScene extends BaseScene {
     sign.rotation.set(0, 0.5, 0.08);
     this.box([0.12, 1.4, 0.12], [0, 0.7, 0], wood, { parent: sign, collider: false });
     this.box([1.1, 0.6, 0.06], [0, 1.35, 0.07], board, { parent: sign, collider: false });
+    mergeStatic(sign);
     this.root.add(sign);
     this.physics.addBox(sign.position.clone().setY(0.7), new THREE.Vector3(0.3, 1.4, 0.3));
     this.interactable(sign, {

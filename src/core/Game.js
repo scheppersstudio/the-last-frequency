@@ -88,7 +88,7 @@ export class Game {
     });
     events.on('player:died', () => this.#gameOver());
 
-    await this.viewModel.loadModels();
+    await Promise.all([this.viewModel.loadModels(), this.environment.loadSky(this.renderer.renderer)]);
     await this.scenes.load('forest', { fade: false });
 
     if (this.smoke) this.#setPlaying();

@@ -114,3 +114,37 @@
 - **Problems:** The Tripo car is modelled along X (nose at +X), but the scene assumed the nose at -Z, so the radio floated beside the car. The car collider box (1.4 m high) swallowed the radio, so the pickup prompt never appeared. Pale car paint blew out under the torch.
 - **Fixes:** Car model rotated 90° in the loader (`ForestScene #buildCar`), collider split into a low body and a cabin block, car albedo ×0.3.
 - **Decisions:** All fixes live in loader settings; the GLBs are untouched. Smoke and opening tests must not run at the same time (the opening test flakes under load).
+
+
+## 2026-12-16: 05 look-dev + perf
+- **Goal:** Get the forest to ≤90 draw calls and ≥45 FPS on Medium. Make it read like a cold, foggy, moonlit night without brightening it.
+- **Built:**
+  - `forest/lod.js` InstancedLOD for trees and rocks: original geometry within 12 m, a meshopt-simplified far mesh (12–15 %) out to 72 m, per-instance cone and fog culling, re-sorted every 0.12 s.
+  - `mergeStatic()` merges the hatch, sign and tower footings. Small props (<0.6 m) don't cast shadows.
+  - Bloom uses 5 mip levels. Medium render scale 0.8 → 0.7.
+  - Look: night.hdr sky dome (20 %, cold tint, faded into fog below about 16°) plus a PMREM of that dome as the environment at 10 %. Larger moon with a soft halo, about 17° up.
+  - Third mist layer, tower fog puffs and a red scatter glow that pulses with the aviation lights.
+  - 700 instanced grass/weed cards (alpha-mask, wind sway) and 70 fallen branches.
+  - Cabin window pane. After the radio pickup, the radio's PointLight becomes the cabin lamp, so the light count stays the same.
+  - Flashlight: additive beam cone with dust motes.
+  - The scanner pass is now always on and does the grade (teal shadows, warm highlights, contrast) and edge-only chromatic aberration. Scanner overlay cut to about 40 % with thin blue edges. Gentler vignette, finer grain.
+  - `npm run look -- <prefix>` saves the 4 views and prints draws/tris/FPS.
+- **Results (Medium, 1080p, AMD Radeon iGPU via D3D11):** draws 58/109/92/93 → 56/89/73/73 (start/mid/tower/cabin). Tris incl. shadow pass 1.86M → 134–281k. FPS 34/42/25/37 → 44–47/47–52/53–55/53–56.
+- **Tools/models:** Claude Code (Opus 5.5), meshoptimizer (runtime), Playwright.
+- **Problems:**
+  - The real cost was 192 trees at about 5k tris, drawn in full in both the main and shadow passes (one InstancedMesh can't be culled per instance).
+  - Tripo meshes are split at every UV seam, so simplify stalled at 98 %. Sloppy simplify turned trees into blocks.
+  - Grass cards rendered black: canvas alpha fringes, and DoubleSide flipped the normal on back faces.
+  - The HDRI's mountains showed above the horizon.
+  - The far LOD sparkled from self-shadow acne.
+  - `test:smoke` (SwiftShader) dropped to about 2 FPS and failed its walk check.
+- **Fixes:**
+  - Weld by position, then simplify with the `Permissive` flag (3.5k → 418 tris at 0.8 % error).
+  - Grass uses an alpha mask plus a forced world-up normal.
+  - The sky fades into fog up to 16°.
+  - Far LOD meshes don't receive shadows.
+  - The smoke test now uses ANGLE/D3D11 like the other tests.
+- **Decisions:**
+  - Fill rate, not draw calls, limits this GPU class (0.3× scale hits 60 FPS), hence the render-scale change.
+  - No new lights.
+  - The start view stays borderline at 44–47 FPS (car and torch close-up).

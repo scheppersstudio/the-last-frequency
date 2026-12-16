@@ -447,3 +447,33 @@ export function buildRechargeCell() {
   g.add(tube);
   return g;
 }
+
+/**
+ * Merges the static meshes under `group` that share a material into one mesh per material
+ * (fewer draw calls). Only touches materials used 2+ times; sprites/points/instanced are left alone.
+ */
+export function mergeStatic(group) {
+  group.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+  const byMat = new Map();
+  group.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || o.children.length) return;
+    if (!byMat.has(o.material)) byMat.set(o.material, []);
+    byMat.get(o.material).push(o);
+  });
+  for (const [mat, list] of byMat) {
+    if (list.length < 2) continue;
+    const geos = list.map((m) => {
+      return m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
+    });
+    const geo = mergeGeometries(geos.map((g) => (geos.some((x) => !x.index) ? g.toNonIndexed() : g)));
+    if (!geo) continue;
+    const merged = new THREE.Mesh(geo, mat);
+    merged.castShadow = list.some((m) => m.castShadow);
+    merged.receiveShadow = list.some((m) => m.receiveShadow);
+    merged.matrixAutoUpdate = false;
+    for (const m of list) m.removeFromParent();
+    group.add(merged);
+  }
+  return group;
+}

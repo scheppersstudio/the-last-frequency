@@ -50,21 +50,21 @@ export class Renderer {
       luminanceSmoothing: 0.25,
       intensity: 0.8,
       radius: 0.7,
+      levels: 5, // 3 fewer mip levels: −6 draws, nearly identical halo
     });
     this.toneMapping = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
-    this.vignette = new VignetteEffect({ offset: 0.32, darkness: 0.62 });
+    this.vignette = new VignetteEffect({ offset: 0.38, darkness: 0.5 });
     this.composer.addPass(new EffectPass(camera, this.bloom, this.toneMapping, this.vignette));
 
-    // Radio scanner overlay: own pass (it samples neighbouring pixels), only enabled while visible.
+    // Grade + edge chromatic aberration + radio scanner overlay: own pass (samples neighbouring pixels).
     this.scannerFx = new ScannerEffect();
     this.scannerPass = new EffectPass(camera, this.scannerFx);
-    this.scannerPass.enabled = false;
     this.composer.addPass(this.scannerPass);
 
     this.smaa = new SMAAEffect({ preset: SMAAPreset[this.quality.preset.smaa] });
     // Film grain after AA so it isn't smoothed away. Premultiplied: stays out of the blacks.
     this.grain = new NoiseEffect({ premultiply: true, blendFunction: BlendFunction.ADD });
-    this.grain.blendMode.opacity.value = 0.22;
+    this.grain.blendMode.opacity.value = 0.16; // fine grain
     this.composer.addPass(new EffectPass(camera, this.smaa, this.grain));
 
     this.applyQuality();
@@ -74,7 +74,6 @@ export class Renderer {
   setScannerLevel(v, interference = 0) {
     this.scannerFx.level = v;
     this.scannerFx.interference = interference;
-    this.scannerPass.enabled = v > 0.002;
   }
 
   applyQuality() {

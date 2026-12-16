@@ -4,7 +4,7 @@ import { events } from './EventBus.js';
 export const QUALITY_LEVELS = ['low', 'medium', 'high'];
 export const QUALITY_PRESETS = {
   low: { label: 'Low', renderScale: 0.66, shadowMapSize: 1024, smaa: 'LOW' },
-  medium: { label: 'Med', renderScale: 0.8, shadowMapSize: 1024, smaa: 'MEDIUM' },
+  medium: { label: 'Med', renderScale: 0.7, shadowMapSize: 1024, smaa: 'MEDIUM' },
   high: { label: 'High', renderScale: 1.0, shadowMapSize: 2048, smaa: 'HIGH' },
 };
 

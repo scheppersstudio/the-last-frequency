@@ -20,8 +20,9 @@ const server = external ? null : await preview({ root, preview: { port: 4179, st
 const url = (external ?? server.resolvedUrls.local[0]) + '?smoke';
 
 const browser = await chromium.launch({
-  // Software WebGL in headless mode (SwiftShader); real GPUs are much faster.
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  // Real GPU via ANGLE/D3D11 (like the opening/death tests). SwiftShader now runs the
+  // forest at ~2 FPS, and the 0.1 s dt clamp turns that into a failed walk check.
+  args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'],
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 
