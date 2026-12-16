@@ -25,7 +25,7 @@ export class AudioSystem {
       this.footsteps.get(surface).push(new Howl({ src: [assets.url(path)], volume: 0.45 }));
     }
 
-    events.on('player:footstep', ({ surface, sprint }) => this.footstep(surface, sprint));
+    events.on('player:footstep', ({ surface, sprint, crouch }) => this.footstep(surface, sprint, 0, crouch));
     events.on('player:land', ({ speed }) => this.footstep(null, true, Math.min(1, speed / 8)));
     events.on('flashlight:toggle', () => this.play('flashlight_click', { volume: 0.5 }));
     this.ambienceVolume = 0.5;
@@ -66,12 +66,12 @@ export class AudioSystem {
     return id;
   }
 
-  footstep(surface, sprint = false, extra = 0) {
+  footstep(surface, sprint = false, extra = 0, crouch = false) {
     const set = this.footsteps.get(surface) ?? this.footsteps.get('dirt') ?? [...this.footsteps.values()][0];
     if (!set?.length) return;
     const h = set[(Math.random() * set.length) | 0];
     const id = h.play();
-    h.volume((sprint ? 0.55 : 0.4) + extra * 0.3, id);
+    h.volume(crouch ? 0.12 : (sprint ? 0.55 : 0.4) + extra * 0.3, id);
     h.rate(0.92 + Math.random() * 0.16, id);
   }
 

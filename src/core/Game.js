@@ -44,6 +44,7 @@ export class Game {
     this.playTime = 0; // seconds of actual play since New Game (pauses/fades excluded)
     this.metrics = {}; // first-time milestones in playTime seconds (read by tests)
     this.shakeAmount = 0;
+    this.modal = null; // open terminal overlay (frequency puzzle, document): freezes play
     this.settings = new Settings();
   }
 
@@ -84,7 +85,10 @@ export class Game {
 
     this.input.onLockChange((locked) => {
       if (locked) this.#resume();
-      else if (this.state === 'playing' && !this.smoke) this.#pause();
+      else if (this.state === 'playing' && !this.smoke) {
+        this.closeModal(); // Esc leaves pointer lock: close the overlay, then pause as usual
+        this.#pause();
+      }
     });
     events.on('player:died', () => this.#gameOver());
 
@@ -103,6 +107,23 @@ export class Game {
   /** Records the first time a milestone happens (playTime seconds). */
   mark(name) {
     if (this.metrics[name] === undefined) this.metrics[name] = +this.playTime.toFixed(2);
+  }
+
+  /** Opens a terminal overlay ({open(), update(dt, input), close()}); play freezes until it closes. */
+  openModal(modal) {
+    this.closeModal();
+    this.modal = modal;
+    this.scanner.toggle(false);
+    modal.open();
+    modal.onClosed = () => {
+      if (this.modal === modal) this.modal = null;
+    };
+  }
+
+  closeModal() {
+    const m = this.modal;
+    this.modal = null;
+    m?.close();
   }
 
   /** Camera shake impulse (decays quickly). */
@@ -183,6 +204,7 @@ export class Game {
   async #gameOver() {
     if (this.state === 'dead') return;
     this.state = 'dead';
+    this.closeModal();
     this.player.enabled = false;
     this.scanner.toggle(false);
     this.dialogue.clear();
@@ -211,6 +233,7 @@ export class Game {
   /** Back to the main menu: fresh forest behind the title. */
   async #toMainMenu() {
     this.ui.hideScreen();
+    this.closeModal();
     this.state = 'title';
     this.resetRun();
     await this.scenes.load('forest');
@@ -232,7 +255,8 @@ export class Game {
     this.last = now;
     const dt = Math.min(rawDt, 0.1);
     const input = this.input;
-    const playing = this.state === 'playing' && !this.transitioning;
+    const live = this.state === 'playing' && !this.transitioning;
+    const playing = live && !this.modal;
 
     if (input.wasPressed('F3')) this.debug.toggle();
     if (this.debug.visible && !this.transitioning) {
@@ -242,10 +266,11 @@ export class Game {
     // Tests have no pointer lock, so Escape pauses directly there.
     if (this.smoke && input.wasPressed('Escape') && playing) this.#pause();
 
+    if (live) this.playTime += dt;
+    if (live && this.modal) this.modal.update(dt, input);
     this.player.enabled = playing;
     if (playing) {
       this.player.look(dt);
-      this.playTime += dt;
       if (input.wasPressed('KeyF')) this.flashlight.toggle();
     }
 

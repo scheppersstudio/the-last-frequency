@@ -6,9 +6,10 @@ import { events } from '../core/EventBus.js';
 import { assets } from '../core/assets.js';
 import { SIZES, normalizeObject } from '../core/normalize.js';
 
-const CFG = {
+export const ECHO_CFG = {
   radius: 0.3,
   halfHeight: 0.75, // capsule -> 2.1 m
+  height: 1.9, // visual height (dissolve volume, hitbox)
   sight: 20,
   sightCos: Math.cos(THREE.MathUtils.degToRad(60)),
   hearSprint: 12,
@@ -23,9 +24,22 @@ const CFG = {
   dissolveTime: 1.4,
   loseTime: 6,
   turnRate: 5,
+  pause: [3, 6], // idle pause between patrol waypoints (s)
+  twitchEvery: [4, 8], // Twitch clip while idle (s)
+  interference: 22, // radio interference range (m)
+  interferenceGain: 1,
 };
-const GLB = 'assets/models/echo.glb';
-const CLIPS = { idle: /idle/i, walk: /walk/i, run: /run|sprint|chase/i, attack: /attack|swipe|hit_?a/i, hit: /hit|hurt|damage|stun/i };
+
+/** Clip names in the GLB (Tripo: Idle, Walk, Run, Attack, Hit, Twitch, Shamble; Listener adds Roar). */
+const CLIP_PATTERNS = {
+  idle: /^idle/i, walk: /^walk/i, shamble: /shamble/i, run: /^(run|sprint|chase)/i,
+  attack: /^(attack|swipe|slash)/i, hit: /^(hit|hurt|stun)/i, twitch: /twitch/i, roar: /roar|scream/i,
+};
+/** Clips shorter than this (single-frame exports) are only used as held poses. */
+const MIN_CLIP = 0.2;
+/** Glowing white eye material (HDR colour -> bloom). Shared; never disposed. */
+const EYE_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 7, 8), fog: false });
+const EYE_GEO = new THREE.SphereGeometry(1, 8, 6);
 
 const _to = new THREE.Vector3();
 const _dir = new THREE.Vector3();
@@ -33,28 +47,55 @@ const _ray = new THREE.Vector3();
 const _eye = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
 const _box = new THREE.Box3();
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
 
-let glbPromise = null;
+const glbCache = new Map();
 
 /**
- * The Echo: patrol → detect (sight cone 20 m, hears sprinting within 12 m) → chase →
- * attack (1.8 m melee, 15 dmg, 1.2 s cycle) → stunned (1.5 s per hit) → dissolve (3 hits).
+ * The Echo: patrol (with idle pauses) → detect (sight cone 20 m, hears sprinting within 12 m)
+ * → chase → attack (1.8 m melee, 15 dmg, 1.2 s cycle) → stunned (1.5 s per hit) → dissolve (3 hits).
  * Rapier kinematic character controller + steering with 3-ray obstacle avoidance.
  * A steady flashlight beam on it halves its speed.
+ *
+ * Visual: echo.glb (skinned, 7 clips) with a static/glitch shader overlay and glowing eyes on
+ * the eye bones; procedural fallback body when the GLB is missing. Subclasses (Listener)
+ * override the static GLB/SIZE/CFG and the hooks sense(), chasePoint(), extraState(), buildFallback().
  */
 export class Echo extends Enemy {
-  /** Loads echo.glb once if it exists (call from the scene's load()). */
+  static GLB = 'assets/models/echo.glb';
+  static SIZE = SIZES.echo;
+  static CFG = ECHO_CFG;
+  static KIND = 'echo';
+  static EYES = true;
+  /** Turns the GLB so it faces +Z (Tripo's Echo faces +X). */
+  static MODEL_YAW = -Math.PI / 2;
+  /** Eye band below the top of the head, as fractions of the height. */
+  static EYE_BAND = [0.05, 0.075];
+  /** Which clip each state plays (first existing wins). */
+  static STATE_CLIPS = {
+    idle: ['idle'], patrol: ['shamble', 'walk'], detect: ['idle'], chase: ['run', 'walk', 'shamble'],
+    attack: ['attack'], stunned: ['hit', 'idle'], dissolve: ['hit', 'idle'],
+  };
+
+  /** Loads the GLB once if it exists (call from the scene's load()). */
   static preload(loader) {
-    if (!assets.has(GLB)) return Promise.resolve(null);
-    glbPromise ??= loader.tryGLB(GLB);
-    return glbPromise;
+    const path = this.GLB;
+    if (!assets.has(path)) return Promise.resolve(null);
+    if (!glbCache.has(path)) glbCache.set(path, loader.tryGLB(path));
+    return glbCache.get(path);
   }
 
-  constructor(game, { position, yaw = 0, patrolRadius = 5, aware = false } = {}) {
+  constructor(game, { position, yaw = 0, patrolRadius = 5, aware = false, route = null } = {}) {
     super();
     this.game = game;
+    this.cfg = { ...this.constructor.CFG };
+    this.kind = this.constructor.KIND; // survives minification (class names do not)
+    const C = this.cfg;
     this.home = position.clone();
     this.patrolRadius = patrolRadius;
+    this.route = route?.map((p) => p.clone()) ?? null;
+    this.routeIndex = 0;
     this.yaw = yaw;
     this.hits = 0;
     this.hitFlash = 0;
@@ -64,25 +105,28 @@ export class Echo extends Enemy {
     this.vy = 0;
     this.phase = Math.random() * 10;
     this.twitch = { t: 1 + Math.random() * 2, dur: 0, z: 0 };
+    this.twitchClip = 0;
     this.waypoint = position.clone();
+    this.target = position.clone();
     this.sightTimer = 0;
     this.canSeeCached = false;
 
     this.object = new THREE.Group();
     this.object.position.copy(position);
     this.object.rotation.y = yaw;
-    this.#buildVisual();
+    this.ready = this.#buildVisual();
 
     // Invisible hit volume for the emitter raycast (slightly generous).
-    this.hitbox = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 1.4, 2, 8), new THREE.MeshBasicMaterial({ visible: false }));
-    this.hitbox.position.y = 1.15;
+    const capR = C.radius + 0.12;
+    this.hitbox = new THREE.Mesh(new THREE.CapsuleGeometry(capR, Math.max(0.2, C.height - 2 * capR - 0.2), 2, 8), new THREE.MeshBasicMaterial({ visible: false }));
+    this.hitbox.position.y = C.height / 2 + 0.2;
     this.hitbox.userData.enemy = this;
     this.object.add(this.hitbox);
 
     const { world } = game.physics;
-    const c = { x: position.x, y: position.y + CFG.halfHeight + CFG.radius + 0.05, z: position.z };
+    const c = { x: position.x, y: position.y + C.halfHeight + C.radius + 0.05, z: position.z };
     this.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(c.x, c.y, c.z));
-    this.collider = world.createCollider(RAPIER.ColliderDesc.capsule(CFG.halfHeight, CFG.radius), this.body);
+    this.collider = world.createCollider(RAPIER.ColliderDesc.capsule(C.halfHeight, C.radius), this.body);
     this.controller = world.createCharacterController(0.02);
     this.controller.enableAutostep(0.35, 0.2, true);
     this.controller.enableSnapToGround(0.4);
@@ -90,6 +134,7 @@ export class Echo extends Enemy {
     this.pos = new THREE.Vector3(c.x, c.y, c.z); // capsule centre
     this.world = world;
 
+    if (this.route) this.waypoint.copy(this.route[0]);
     this.setState(aware ? 'detect' : 'patrol');
   }
 
@@ -100,43 +145,134 @@ export class Echo extends Enemy {
   // --- visuals ---------------------------------------------------------------------
 
   async #buildVisual() {
-    const gltf = glbPromise ? await glbPromise : null;
-    if (gltf) {
-      const model = cloneSkinned(gltf.scene);
-      model.traverse((o) => {
-        if (o.isMesh) {
-          o.castShadow = true;
-          o.frustumCulled = false; // skinned bounds are unreliable
-        }
-      });
-      this.visual = normalizeObject(model, SIZES.echo);
-      this.object.add(this.visual);
-      this.mixer = new THREE.AnimationMixer(model);
-      this.actions = {};
-      for (const [key, re] of Object.entries(CLIPS)) {
-        const clip = gltf.animations.find((a) => re.test(a.name));
-        if (clip) this.actions[key] = this.mixer.clipAction(clip);
-      }
-      this.#playClip(this.state);
-      return;
+    const path = this.constructor.GLB;
+    const gltf = glbCache.has(path) ? await glbCache.get(path) : null;
+    if (this.dead) return;
+    if (gltf) this.#setupModel(gltf);
+    else {
+      const body = this.buildFallback();
+      this.parts = body.parts;
+      this.material = body.material;
+      this.smoke = body.smoke;
+      this.visual = body.root;
+      this.object.add(body.root);
     }
-    const body = buildEchoBody();
-    this.parts = body.parts;
-    this.material = body.material;
-    this.smoke = body.smoke;
-    this.visual = body.root;
-    this.object.add(body.root);
+  }
+
+  buildFallback() {
+    return buildEchoBody();
+  }
+
+  #setupModel(gltf) {
+    fixClipUnits(gltf);
+    const model = cloneSkinned(gltf.scene);
+    this.glitch = [];
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.receiveShadow = false;
+      o.frustumCulled = false; // skinned bounds are unreliable
+      o.material = glitchMaterial(o.material);
+      this.glitch.push(o.material.userData.glitch);
+      this.meshes = [...(this.meshes ?? []), o];
+    });
+    this.visual = normalizeObject(model, this.constructor.SIZE);
+    if (this.constructor.EYES) this.#addEyes(model);
+    this.visual.rotation.y = this.constructor.MODEL_YAW;
+    this.object.add(this.visual);
+
+    this.mixer = new THREE.AnimationMixer(model);
+    this.clips = {};
+    for (const [key, re] of Object.entries(CLIP_PATTERNS)) {
+      const clip = gltf.animations.find((a) => re.test(a.name));
+      if (clip) this.clips[key] = { action: this.mixer.clipAction(clip), pose: clip.duration < MIN_CLIP };
+    }
+    this.currentKey = null;
+    this.#playClip(this.state);
+  }
+
+  /**
+   * Two small HDR spheres on the head bone, so the eyes glow over the texture. Placed once per
+   * GLB from the bind-pose mesh: the front-most vertices of the eye band just below the crown.
+   */
+  #addEyes(model) {
+    model.updateMatrixWorld(true);
+    let head = null;
+    model.traverse((o) => { if (!head && o.isBone && /^head$/i.test(o.name)) head = o; });
+    model.traverse((o) => { if (!head && o.isBone && /head/i.test(o.name)) head = o; });
+    const mesh = this.meshes?.[0];
+    if (!head || !mesh) return;
+    const H = this.cfg.height;
+    // model forward in visual space before the MODEL_YAW turn
+    const fwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -this.constructor.MODEL_YAW);
+    const side = new THREE.Vector3().crossVectors(THREE.Object3D.DEFAULT_UP, fwd);
+    const pos = mesh.geometry.attributes.position;
+    let top = -Infinity;
+    const pts = [];
+    for (let i = 0; i < pos.count; i += 1) {
+      mesh.getVertexPosition(i, _a).applyMatrix4(mesh.matrixWorld);
+      top = Math.max(top, _a.y);
+      pts.push(_a.x, _a.y, _a.z);
+    }
+    const lo = top - H * this.constructor.EYE_BAND[1];
+    const hi = top - H * this.constructor.EYE_BAND[0];
+    let front = -Infinity;
+    const c = new THREE.Vector3();
+    let n = 0;
+    for (let i = 0; i < pts.length; i += 3) {
+      if (pts[i + 1] < lo || pts[i + 1] > hi) continue;
+      _a.set(pts[i], pts[i + 1], pts[i + 2]);
+      front = Math.max(front, _a.dot(fwd));
+      c.add(_a);
+      n++;
+    }
+    if (!n) return;
+    c.divideScalar(n); // centre of the head band
+    const r = 0.017 * (H / 1.9);
+    const spread = 0.032 * (H / 1.9);
+    this.eyes = [];
+    head.getWorldScale(_b);
+    for (const k of [-1, 1]) {
+      const w = c.clone().addScaledVector(fwd, front - c.dot(fwd) - r * 0.5).addScaledVector(side, k * spread);
+      w.y = (lo + hi) / 2;
+      const eye = new THREE.Mesh(EYE_GEO, EYE_MAT);
+      eye.position.copy(head.worldToLocal(w));
+      eye.scale.set(r / _b.x, (r * 0.6) / _b.y, r / _b.z);
+      head.add(eye);
+      this.eyes.push(eye);
+    }
   }
 
   #playClip(state) {
-    if (!this.actions) return;
-    const key = { patrol: 'walk', detect: 'idle', chase: 'run', attack: 'attack', stunned: 'hit', dissolve: 'hit' }[state] ?? 'idle';
-    const action = this.actions[key] ?? this.actions.walk ?? this.actions.idle;
-    if (!action || action === this.currentAction) return;
-    action.reset().fadeIn(0.2).play();
-    if (key === 'attack' || key === 'hit') action.setLoop(THREE.LoopOnce, 1).clampWhenFinished = true;
-    this.currentAction?.fadeOut(0.2);
-    this.currentAction = action;
+    if (!this.clips) return;
+    const keys = this.constructor.STATE_CLIPS[state] ?? ['idle'];
+    let key = keys.find((k) => this.clips[k] && (!this.clips[k].pose || state === 'stunned' || state === 'dissolve'));
+    key ??= this.clips.walk ? 'walk' : Object.keys(this.clips)[0];
+    if (!key) return;
+    this.#fadeTo(key, state);
+  }
+
+  #fadeTo(key, state = this.state) {
+    const entry = this.clips[key];
+    const action = entry.action;
+    const once = key === 'attack' || key === 'hit' || key === 'twitch' || key === 'roar';
+    action.reset();
+    action.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
+    action.clampWhenFinished = once;
+    action.timeScale = this.clipSpeed(key, state, entry);
+    action.fadeIn(0.22).play();
+    const prev = this.currentKey && this.clips[this.currentKey].action;
+    if (prev && prev !== action) prev.fadeOut(0.22);
+    this.currentKey = key;
+  }
+
+  /** Playback rate per clip: Walk stands in for Shamble at 0.8x and for a broken Run at 1.9x. */
+  clipSpeed(key, state, entry) {
+    const dur = entry.action.getClip().duration;
+    if (key === 'walk') return state === 'chase' ? 1.9 : state === 'patrol' ? 0.8 : 1;
+    if (key === 'shamble' && state === 'chase') return 2.2;
+    if (key === 'attack') return Math.max(1, dur / (this.cfg.attackCooldown * 1.6));
+    return 1;
   }
 
   onStateChange(state) {
@@ -144,6 +280,10 @@ export class Echo extends Enemy {
     const audio = this.game.audio;
     if (state === 'detect') audio.screech(0.12);
     if (state === 'attack') this.struck = false;
+    if (state === 'idle') {
+      this.pauseFor = this.cfg.pause[0] + Math.random() * (this.cfg.pause[1] - this.cfg.pause[0]);
+      this.twitchClip = 1.2 + Math.random() * 2;
+    }
   }
 
   // --- combat ----------------------------------------------------------------------
@@ -151,87 +291,135 @@ export class Echo extends Enemy {
   /** Emitter pulse hit. */
   hit(amount = 1, point = null) {
     if (this.dead || this.state === 'dissolve') return;
+    const C = this.cfg;
     this.hits += amount;
     this.hitFlash = 1;
     this.lastSeen = 0;
+    this.target.copy(this.game.player.position);
     this.game.audio.staticBurst(0.35, 0.28, 2600);
     events.emit('enemy:hit', { enemy: this, hits: this.hits, point });
-    if (this.hits >= CFG.hitsToDissolve) {
+    if (this.hits >= C.hitsToDissolve) {
       this.setState('dissolve');
       this.world.removeCollider(this.collider, false);
       this.collider = null;
+      this.meshes?.forEach((m) => (m.castShadow = false));
       this.game.audio.staticBurst(1.6, 0.35, 1800);
-      _box.setFromCenterAndSize(this.feet.clone().setY(this.feet.y + 1.1), new THREE.Vector3(0.7, 2.2, 0.5));
-      this.game.effects.dissolve(_box, 140);
+      _box.setFromCenterAndSize(this.feet.clone().setY(this.feet.y + C.height / 2), new THREE.Vector3(C.radius * 2.4, C.height, C.radius * 1.7));
+      this.game.effects.dissolve(_box, Math.round(140 * (C.height / 1.9)));
       events.emit('enemy:dissolving', { enemy: this });
     } else {
       this.setState('stunned');
     }
   }
 
+  // --- perception hooks (overridden by the Listener) ------------------------------
+
+  /** True when the player is detected this tick (sight or sprint noise). */
+  sense(dist) {
+    const C = this.cfg;
+    const player = this.game.player;
+    this.sightTimer -= 1 / 60;
+    if (this.sightTimer <= 0) {
+      this.sightTimer = 0.15;
+      this.canSeeCached = this.#canSee(dist, this.state === 'chase' || this.state === 'attack');
+    }
+    const hears = player.sprinting && player.horizontalSpeed > 1 && dist < C.hearSprint;
+    return this.canSeeCached || hears;
+  }
+
+  /** Where the chase heads (the Echo sees you, so: you). */
+  chasePoint() {
+    return this.game.player.position;
+  }
+
+  /** Called each chase tick; return a state name to switch to. */
+  chaseCheck(dist) {
+    if (this.lastSeen > this.cfg.loseTime && dist > 10) return 'patrol';
+    return null;
+  }
+
+  /** Extra states for subclasses: return {move, face} or null. */
+  extraState() {
+    return null;
+  }
+
   // --- AI + movement (fixed 60 Hz) -------------------------------------------------
 
   fixedUpdate(dt) {
     if (this.dead) return;
+    const C = this.cfg;
     this.stateTime += dt;
     const g = this.game;
     const player = g.player;
     _to.subVectors(player.position, this.feet).setY(0);
     const dist = _to.length();
-    this.sightTimer -= dt;
-    if (this.sightTimer <= 0) {
-      this.sightTimer = 0.15;
-      this.canSeeCached = this.#canSee(dist, this.state === 'chase' || this.state === 'attack');
-    }
-    const sees = this.canSeeCached;
-    const hears = player.sprinting && player.horizontalSpeed > 1 && dist < CFG.hearSprint;
-    if (sees) this.lastSeen = 0;
-    else this.lastSeen += dt;
+    const sensed = this.sense(dist);
+    if (sensed) {
+      this.lastSeen = 0;
+      this.target.copy(player.position);
+    } else this.lastSeen += dt;
 
     let move = 0;
     let face = null;
     switch (this.state) {
+      case 'idle':
+        if (sensed) this.setState('detect');
+        else if (this.stateTime > this.pauseFor) this.setState('patrol');
+        break;
       case 'patrol':
         _dir.subVectors(this.waypoint, this.feet).setY(0);
-        if (_dir.length() < 0.6 || this.stateTime > 12) {
+        if (_dir.length() < 0.6 || this.stateTime > 14) {
           this.#newWaypoint();
-          this.stateTime = 0;
+          if (C.pause[1] > 0) this.setState('idle');
+          else this.stateTime = 0;
         }
-        move = CFG.patrolSpeed;
+        move = C.patrolSpeed;
         face = _dir;
-        if (sees || hears) this.setState('detect');
+        if (sensed) this.setState('detect');
         break;
       case 'detect':
         face = _to;
-        if (this.stateTime > 0.7) this.setState('chase');
+        if (this.stateTime > (C.detectTime ?? 0.7)) this.setState('chase');
         break;
-      case 'chase':
-        face = _dir.copy(_to);
-        move = CFG.chaseSpeed;
-        if (dist < CFG.attackRange) this.setState('attack');
-        else if (this.lastSeen > CFG.loseTime && dist > 10) this.setState('patrol');
+      case 'chase': {
+        const p = this.chasePoint();
+        face = _dir.subVectors(p, this.feet).setY(0);
+        move = C.chaseSpeed;
+        if (dist < C.attackRange && this.lastSeen < 1) this.setState('attack');
+        else {
+          const next = this.chaseCheck(dist, face.length());
+          if (next) this.setState(next);
+        }
         break;
+      }
       case 'attack':
         face = _to;
-        if (!this.struck && this.stateTime >= CFG.attackWindup) {
+        if (!this.struck && this.stateTime >= C.attackWindup) {
           this.struck = true;
-          if (dist < CFG.attackRange + 0.4) g.health.damage(CFG.attackDamage, this);
+          if (dist < C.attackRange + 0.4) {
+            g.health.damage(C.attackDamage, this);
+            this.onStrike?.();
+          }
         }
-        if (this.stateTime >= CFG.attackCooldown) {
-          if (dist < CFG.attackRange) {
+        if (this.stateTime >= C.attackCooldown) {
+          if (dist < C.attackRange) {
             this.stateTime = 0; // swing again
             this.struck = false;
+            if (this.clips?.attack) this.#fadeTo('attack');
           } else this.setState('chase');
         }
         break;
       case 'stunned':
-        if (this.stateTime > CFG.stunTime) this.setState('chase');
+        if (this.stateTime > C.stunTime) this.setState('chase');
         break;
       case 'dissolve':
-        if (this.stateTime > CFG.dissolveTime) this.#remove();
+        if (this.stateTime > C.dissolveTime) this.#remove();
         return;
-      default:
+      default: {
+        const r = this.extraState(dt, dist, sensed);
+        if (r) ({ move, face } = r);
         break;
+      }
     }
     if (this.lit) move *= 0.5;
 
@@ -240,7 +428,7 @@ export class Echo extends Enemy {
       const want = Math.atan2(face.x, face.z);
       let d = want - this.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      this.yaw += THREE.MathUtils.clamp(d, -CFG.turnRate * dt, CFG.turnRate * dt);
+      this.yaw += THREE.MathUtils.clamp(d, -C.turnRate * dt, C.turnRate * dt);
     }
 
     // Steering with obstacle avoidance
@@ -255,11 +443,16 @@ export class Echo extends Enemy {
     this.pos.y += m.y;
     this.pos.z += m.z;
     this.body.setNextKinematicTranslation(this.pos);
-    this.object.position.set(this.pos.x, this.pos.y - CFG.halfHeight - CFG.radius, this.pos.z);
+    this.object.position.set(this.pos.x, this.pos.y - C.halfHeight - C.radius, this.pos.z);
     this.object.rotation.y = this.yaw;
   }
 
   #newWaypoint() {
+    if (this.route) {
+      this.routeIndex = (this.routeIndex + 1) % this.route.length;
+      this.waypoint.copy(this.route[this.routeIndex]);
+      return;
+    }
     const a = Math.random() * Math.PI * 2;
     const r = this.patrolRadius * (0.4 + Math.random() * 0.6);
     this.waypoint.set(this.home.x + Math.cos(a) * r, this.home.y, this.home.z + Math.sin(a) * r);
@@ -283,10 +476,10 @@ export class Echo extends Enemy {
 
   #canSee(dist, aware) {
     const g = this.game;
-    if (dist > CFG.sight) return false;
+    if (dist > this.cfg.sight) return false;
     if (!aware) {
       _fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
-      if (dist > 1.5 && _fwd.dot(_ray.copy(_to).normalize()) < CFG.sightCos) return false;
+      if (dist > 1.5 && _fwd.dot(_ray.copy(_to).normalize()) < this.cfg.sightCos) return false;
     }
     _eye.set(this.pos.x, this.pos.y + 0.8, this.pos.z);
     _ray.copy(g.camera.position).sub(_eye);
@@ -309,16 +502,48 @@ export class Echo extends Enemy {
       && _ray.divideScalar(d).dot(_fwd) > Math.cos(fl.light.angle * 0.9);
 
     this.hitFlash = Math.max(0, this.hitFlash - dt * 3);
-    this.mixer?.update(dt);
-    if (this.material) this.#animate(dt);
+    if (this.mixer) this.#animateModel(dt);
+    else if (this.material) this.animateFallback(dt);
   }
 
-  #animate(dt) {
+  /** GLB path: mixer, random Twitch while idle, glitch/dissolve uniforms. */
+  #animateModel(dt) {
+    if (this.state === 'idle' && this.clips.twitch) {
+      this.twitchClip -= dt;
+      if (this.twitchClip <= 0) {
+        const [a, b] = this.cfg.twitchEvery;
+        this.twitchClip = a + Math.random() * (b - a);
+        this.#fadeTo('twitch');
+        this.twitchBack = this.clips.twitch.action.getClip().duration;
+      }
+    }
+    if (this.twitchBack > 0 && (this.twitchBack -= dt) <= 0 && this.state === 'idle') this.#fadeTo('idle');
+    // Stunned on a single-frame Hit pose: shake the whole body so it still reads as a jolt.
+    if (this.visual) {
+      const shaking = this.state === 'stunned' && this.stateTime < 0.5;
+      this.visual.rotation.z = shaking ? (Math.random() - 0.5) * 0.12 : 0;
+      this.visual.position.x = shaking ? (Math.random() - 0.5) * 0.05 : 0;
+    }
+    this.mixer.update(dt);
+    const t = (this.glitchTime = (this.glitchTime ?? 0) + dt);
+    const glitch = Math.max(this.hitFlash, this.state === 'stunned' ? 0.8 : 0, this.lit ? 0.35 : 0);
+    const dissolve = this.state === 'dissolve' ? Math.min(1, this.stateTime / this.cfg.dissolveTime) : 0;
+    for (const u of this.glitch) {
+      u.uTime.value = t;
+      u.uHit.value = this.hitFlash;
+      u.uGlitch.value = glitch;
+      u.uDissolve.value = dissolve;
+    }
+    if (this.eyes) for (const e of this.eyes) e.visible = dissolve < 0.45 && !(this.state === 'stunned' && Math.random() < 0.3);
+  }
+
+  animateFallback(dt) {
+    const C = this.cfg;
     const u = this.material.uniforms;
     u.uTime.value += dt;
     u.uHit.value = this.hitFlash;
     u.uGlitch.value = Math.max(this.hitFlash, this.state === 'stunned' ? 0.8 : 0, this.lit ? 0.35 : 0);
-    if (this.state === 'dissolve') u.uDissolve.value = Math.min(1, this.stateTime / CFG.dissolveTime);
+    if (this.state === 'dissolve') u.uDissolve.value = Math.min(1, this.stateTime / C.dissolveTime);
 
     const p = this.parts;
     const t = u.uTime.value;
@@ -336,7 +561,7 @@ export class Echo extends Enemy {
     let armX = -s * 0.35 * moveK + 0.15;
     let armZ = 0.08;
     if (this.state === 'attack') {
-      const k = this.stateTime < CFG.attackWindup ? this.stateTime / CFG.attackWindup : Math.max(0, 1 - (this.stateTime - CFG.attackWindup) * 4);
+      const k = this.stateTime < C.attackWindup ? this.stateTime / C.attackWindup : Math.max(0, 1 - (this.stateTime - C.attackWindup) * 4);
       armX = -2.4 * k + 0.15;
       armZ = 0.25 * k;
     }
@@ -374,12 +599,93 @@ export class Echo extends Enemy {
   }
 
   dispose() {
+    this.dead = true;
+    this.offs?.forEach((off) => off());
     this.object.removeFromParent();
+    this.mixer?.stopAllAction();
     this.object.traverse((o) => {
+      if (o.material === EYE_MAT) return;
       if (!this.mixer) o.geometry?.dispose();
-      if (o.material && !this.mixer) [o.material].flat().forEach((m) => m.dispose());
+      // GLB path: geometry/textures are shared with the cached GLB; only the cloned material is ours.
+      if (o.material) [o.material].flat().forEach((m) => m.dispose());
     });
   }
+}
+
+/**
+ * Tripo clips animate the skeleton root's scale to 0.01 and store bone translations in cm, but
+ * only half the bones have translation tracks: the rest keep their metre offsets x0.01 and the
+ * body collapses. Fix (once per GLB): drop the constant root-scale track, rescale the
+ * descendants' position tracks back to metres.
+ */
+function fixClipUnits(gltf) {
+  if (gltf.userData.clipUnitsFixed) return;
+  gltf.userData.clipUnitsFixed = true;
+  for (const clip of gltf.animations) {
+    const st = clip.tracks.find((t) => t.name.endsWith('.scale') && Math.abs(t.values[0] - 1) > 0.01
+      && t.values.every((v) => Math.abs(v - t.values[0]) < 1e-4));
+    if (!st) continue;
+    const s = st.values[0];
+    const root = gltf.scene.getObjectByName(st.name.slice(0, -'.scale'.length));
+    const below = new Set();
+    root?.traverse((o) => o !== root && below.add(o.name));
+    clip.tracks = clip.tracks.filter((t) => t !== st);
+    for (const t of clip.tracks) {
+      if (t.name.endsWith('.position') && below.has(t.name.slice(0, -'.position'.length))) {
+        for (let i = 0; i < t.values.length; i++) t.values[i] *= s;
+      }
+    }
+  }
+}
+
+// --- static/glitch overlay for the textured GLB material ----------------------------
+
+const GLSL_NOISE = /* glsl */ `
+  float h3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+  float n3(vec3 p) {
+    vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }`;
+
+/**
+ * Clones a lit GLB material and layers the Echo look on top of its textures: glitch bands
+ * that shear the skinned mesh, signal scan lines, static speckle, a cold smoky fresnel edge,
+ * hit flash and the noise dissolve (with a bright static edge).
+ */
+export function glitchMaterial(src) {
+  const m = src.clone();
+  m.color?.set(0x4a5260); // darken + cool the pale Tripo skin: a figure made of shadow and static
+  m.roughness = Math.max(m.roughness ?? 1, 0.8);
+  const u = { uTime: { value: 0 }, uGlitch: { value: 0 }, uDissolve: { value: 0 }, uHit: { value: 0 } };
+  m.userData.glitch = u;
+  m.customProgramCacheKey = () => 'echo-glitch';
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uGlitch; varying vec3 vGlW;')
+      .replace('#include <skinning_vertex>', /* glsl */ `#include <skinning_vertex>
+        {
+          float band = step(0.9, fract(sin(floor(transformed.y * 7.0) * 91.7 + floor(uTime * 8.0) * 13.1) * 4375.5));
+          transformed.x += band * (0.012 + uGlitch * 0.1) * sin(uTime * 60.0 + transformed.y * 20.0);
+          transformed.z += band * (0.008 + uGlitch * 0.07) * cos(uTime * 47.0);
+        }
+        vGlW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform float uTime; uniform float uGlitch; uniform float uDissolve; uniform float uHit; varying vec3 vGlW;\n${GLSL_NOISE}`)
+      .replace('#include <opaque_fragment>', /* glsl */ `
+        float dn = n3(vGlW * 7.0 + uTime * 0.3);
+        if (dn < uDissolve) discard;
+        float st = h3(vec3(floor(gl_FragCoord.xy / 2.0), floor(uTime * 24.0)));
+        float frE = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.0);
+        outgoingLight *= 0.72 + 0.28 * step(0.35, fract(vGlW.y * 38.0 - uTime * 2.5));
+        outgoingLight += vec3(0.05, 0.07, 0.11) * frE * (0.6 + 0.4 * n3(vGlW * 5.0 + vec3(0.0, uTime * 1.6, 0.0)));
+        outgoingLight += vec3(0.12, 0.16, 0.24) * step(0.93 - uGlitch * 0.25, st) * (0.25 + frE + uGlitch);
+        outgoingLight += vec3(0.7, 0.95, 1.5) * uHit * (0.4 + st);
+        outgoingLight += vec3(0.8, 1.1, 1.8) * (1.0 - smoothstep(uDissolve, uDissolve + 0.1, dn)) * step(0.001, uDissolve) * 2.0;
+        #include <opaque_fragment>`);
+  };
+  return m;
 }
 
 // --- procedural fallback body ------------------------------------------------------
@@ -431,7 +737,7 @@ const ECHO_FRAG = /* glsl */ `
     #include <fog_fragment>
   }`;
 
-function echoMaterial() {
+export function echoMaterial() {
   return new THREE.ShaderMaterial({
     fog: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
@@ -526,7 +832,7 @@ function buildEchoBody() {
 }
 
 /** Dark smoke wisps rising off the body. */
-function smokeWisps() {
+export function smokeWisps() {
   const n = 70;
   const pos = new Float32Array(n * 3);
   const life = new Float32Array(n).map(() => Math.random());
@@ -556,7 +862,7 @@ function smokeWisps() {
 }
 
 let _smokeTex = null;
-function smokeTex() {
+export function smokeTex() {
   if (_smokeTex) return _smokeTex;
   const c = document.createElement('canvas');
   c.width = c.height = 32;

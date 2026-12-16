@@ -30,6 +30,9 @@ const TARGETS = [
   [/^cabin/i, 8000],
   [/^(echo|listener|lost|mara|character|elias)/i, 10000],
   [/^(facility|reactor|prop)/i, 4000],
+  [/^(access_card|warning_sign)/i, 600],
+  [/^(cable_bundle|pipes|server_rack|containment_tube|lab_table|terminal)/i, 2500],
+  [/^(generator|freq_console|door_security|machinery_hanging|control_panel)/i, 4000],
 ];
 const DEFAULT_TARGET = 4000; // any other prop
 const SKINNED_FLOOR = 8000;

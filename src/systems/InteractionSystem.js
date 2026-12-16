@@ -20,7 +20,8 @@ export class InteractionSystem {
 
   /**
    * @param {THREE.Object3D} object  anything raycastable (children included)
-   * @param {{prompt: string, onInteract: Function, distance?: number, enabled?: boolean, once?: boolean}} opts
+   * @param {{prompt: string, onInteract: Function, distance?: number, enabled?: boolean, once?: boolean, ignore?: object}} opts
+   *   ignore: the object's own Rapier collider (a bounding box) so it does not occlude itself
    */
   register(object, opts) {
     const entry = { object, distance: 2.6, enabled: true, once: false, ...opts };
@@ -56,7 +57,8 @@ export class InteractionSystem {
 
     // Occlusion: a collider closer than the target (excluding the player) blocks it.
     if (entry && physics) {
-      const block = physics.castRay(_origin, _dir, hit.distance, player.collider);
+      const own = entry.ignore;
+      const block = physics.castRay(_origin, _dir, hit.distance, player.collider, own ? (c) => c.handle !== own.handle : undefined);
       if (block && block.distance < hit.distance - 0.3) entry = null;
     }
     this.#focus(entry);

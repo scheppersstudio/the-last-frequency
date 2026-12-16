@@ -8,6 +8,8 @@ const CFG = {
   eyeHeight: 1.6, // above the feet
   walkSpeed: 3.2,
   sprintSpeed: 5.4,
+  crouchSpeed: 1.5,
+  crouchDrop: 0.6, // eye height drop when crouching
   groundAccel: 12,
   airAccel: 2.5,
   jumpSpeed: 4.6,
@@ -38,6 +40,8 @@ export class Player {
     this.velocity = new THREE.Vector3();
     this.grounded = false;
     this.sprinting = false;
+    this.crouching = false;
+    this.crouchK = 0; // smoothed 0..1 for the camera
     this.jumpBuffer = 0;
     this.enabled = false;
 
@@ -113,8 +117,10 @@ export class Player {
     const moving = _wish.lengthSq() > 0;
     if (moving) _wish.normalize();
 
-    this.sprinting = on && moving && fwdAxis > 0 && (inp.isDown('ShiftLeft') || inp.isDown('ShiftRight'));
-    const speed = this.sprinting ? this.cfg.sprintSpeed : this.cfg.walkSpeed;
+    // Crouch: C or Ctrl (C is the safe default: Ctrl+W closes the browser tab).
+    this.crouching = on && (inp.isDown('KeyC') || inp.isDown('ControlLeft') || inp.isDown('ControlRight'));
+    this.sprinting = on && moving && fwdAxis > 0 && !this.crouching && (inp.isDown('ShiftLeft') || inp.isDown('ShiftRight'));
+    const speed = this.crouching ? this.cfg.crouchSpeed : this.sprinting ? this.cfg.sprintSpeed : this.cfg.walkSpeed;
     const accel = this.grounded ? this.cfg.groundAccel : this.cfg.airAccel;
     const k = Math.min(1, accel * dt);
     this.velocity.x += (_wish.x * speed - this.velocity.x) * k;
@@ -123,7 +129,7 @@ export class Player {
     // Vertical
     this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
     if (this.grounded) {
-      if (this.jumpBuffer > 0) {
+      if (this.jumpBuffer > 0 && !this.crouching) {
         this.velocity.y = this.cfg.jumpSpeed;
         this.jumpBuffer = 0;
         events.emit('player:jump');
@@ -177,10 +183,10 @@ export class Player {
       const before = Math.floor(this.bobPhase / Math.PI);
       this.bobPhase += ((this.horizontalSpeed * dt) / stride) * Math.PI;
       if (Math.floor(this.bobPhase / Math.PI) !== before) {
-        events.emit('player:footstep', { surface: this.surface, sprint: this.sprinting });
+        events.emit('player:footstep', { surface: this.surface, sprint: this.sprinting, crouch: this.crouching });
       }
     }
-    const amp = this.sprinting ? this.cfg.bobAmount.sprint : this.cfg.bobAmount.walk;
+    const amp = (this.sprinting ? this.cfg.bobAmount.sprint : this.cfg.bobAmount.walk) * (this.crouching ? 0.5 : 1);
     this.bobOffset.set(
       Math.sin(this.bobPhase) * this.cfg.bobSide * this.bobWeight,
       -Math.cos(this.bobPhase * 2) * amp * this.bobWeight,
@@ -189,13 +195,14 @@ export class Player {
 
     // Landing dip: damped spring back to 0.
     if (dt > 0) {
+      this.crouchK += ((this.crouching ? 1 : 0) - this.crouchK) * Math.min(1, dt * 10);
       this.landDipVel += (-this.landDip * 120 - this.landDipVel * 14) * dt;
       this.landDip += this.landDipVel * dt;
     }
 
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     this.camera.position.copy(this.position);
-    this.camera.position.y += this.cfg.eyeHeight + this.landDip * 0.12;
+    this.camera.position.y += this.cfg.eyeHeight - this.crouchK * this.cfg.crouchDrop + this.landDip * 0.12;
     // side bob in camera space
     _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     this.camera.position.addScaledVector(_right, this.bobOffset.x);

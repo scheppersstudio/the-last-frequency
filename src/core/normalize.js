@@ -14,7 +14,8 @@ export const SIZES = {
   rock_01: { maxDim: 1.5 },
   rock_02: { maxDim: 0.8 },
   cabin: { width: 5 },
-  echo: { height: 2.3 },
+  echo: { height: 1.9 },
+  listener: { height: 2.5 },
   case: { length: 0.9 },
 };
 

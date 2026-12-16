@@ -1,0 +1,10 @@
+/**
+ * Readable documents in the facility. `author` is the speaker line shown at the top of the note.
+ * hand: true -> handwritten note styling.
+ */
+export const DOCUMENTS = {
+  doc_01: { author: 'DR. ADA KESSLER — RESEARCH LOG, DAY 1', text: 'We found the signal three kilometres down. It answers when we listen.' },
+  doc_02: { author: 'DR. ADA KESSLER — RESEARCH LOG, DAY 40', text: 'The network only holds if someone stays connected. Volunteers so far: none.' },
+  doc_03: { author: 'SECURITY MEMO', text: 'Subjects report hearing family members on the radio. Do not let them answer.' },
+  doc_04: { author: 'MARA VALE — HANDWRITTEN NOTE', hand: true, text: "Dad, if you find this: I chose to connect. Don't shut it down. Not yet." },
+};

@@ -1,6 +1,8 @@
-// npm run look -- <prefix>   (after npm run build)
-// Same 4 forest views (start, mid-path, tower, cabin) on Medium: saves reports/<prefix>-<view>.png
-// and prints draw calls / triangles / FPS per view + a breakdown of the heaviest draw sources.
+// npm run look -- <prefix> [forest|facility]   (after npm run build)
+// 4 fixed views on Medium: saves reports/<prefix>-<view>.png and prints draw calls / triangles /
+// FPS per view (+ SPLIT / BREAKDOWN / TRIS env for the heaviest draw sources).
+//   forest:   start, mid-path, tower, cabin
+//   facility: corridor (emergency light), generator room, lab (the Lost), containment hall (Listener)
 import { preview } from 'vite';
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';
@@ -8,7 +10,16 @@ import { resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const prefix = process.argv[2] || 'look';
 const pathX = (z) => Math.sin(z * 0.045) * 2.6;
-const VIEWS = [
+const sceneName = process.argv[3] || (prefix.includes('facility') ? 'facility' : 'forest');
+const LIT = { stage: 'lab', power: true };
+const HALL = { stage: 'hall', power: true, card: true, doorOpen: true, docs: ['doc_01', 'doc_03', 'doc_04'], lostSeen: true };
+// [name, [x, z] | null, look-at [x, y, z], facility state (null = new game), feet y]
+const VIEWS = sceneName === 'facility' ? [
+  ['corridor', [0, -1.0], [0, 1.4, -20], null],
+  ['generator', [-2.6, -4.2], [-6.5, 0.9, -9.6], null],
+  ['lab', [3.0, -14.2], [6.6, 1.1, -22], LIT],
+  ['hall', [0.6, -36.2], [0, 1.4, -52], HALL],
+] : [
   ['start', null, null],
   ['mid', [pathX(-20), -20], [pathX(-34), 1.6, -34]],
   ['tower', [pathX(-40), -40], [pathX(-58) - 7.5, 6, -58]],
@@ -24,7 +35,14 @@ await page.addInitScript(() => localStorage.setItem('tlf.quality', 'medium'));
 await page.goto(server.resolvedUrls.local[0] + '?smoke');
 await page.waitForFunction(() => window.__game?.state === 'playing');
 await page.waitForTimeout(3000);
-for (const [name, pos, look] of VIEWS) {
+let loadedState;
+for (const [name, pos, look, state] of VIEWS) {
+  if (sceneName !== 'forest' && loadedState !== JSON.stringify(state)) {
+    loadedState = JSON.stringify(state);
+    await page.evaluate(([key, st]) => window.__game.scenes.load(key, { fade: false, state: st }), [sceneName, state]);
+    await page.waitForFunction(() => !window.__game.transitioning && !window.__game.scenes.busy);
+    await page.waitForTimeout(4000); // let texture uploads / shader compiles settle before measuring
+  }
   if (pos) {
     await page.evaluate(([[x, z], [lx, ly, lz]]) => {
       const g = window.__game, p = g.player;

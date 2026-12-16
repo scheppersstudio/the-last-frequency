@@ -310,7 +310,7 @@ export class UI {
 function controlsHtml() {
   return `<div class="controls">
     <b>WASD</b><span>move</span><b>Mouse</b><span>look</span><b>Shift</b><span>sprint</span>
-    <b>Space</b><span>jump</span><b>E</b><span>interact</span><b>F</b><span>flashlight</span>
+    <b>Space</b><span>jump</span><b>C / Ctrl</b><span>crouch (quiet)</span><b>E</b><span>interact</span><b>F</b><span>flashlight</span>
     <b>Left mouse</b><span>signal emitter</span><b>R</b><span>radio scanner</span><b>Arrows</b><span>look (keyboard)</span>
     <b>1 / 2</b><span>radio / emitter</span><b>Esc</b><span>pause</span></div>`;
 }

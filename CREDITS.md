@@ -13,6 +13,9 @@ Code libraries are listed in [TECH.md](TECH.md).
 | Radio crackle, scanner beeps, static | Synthesised at runtime with the Web Audio API | Project's own | 2026-12-16 | |
 | Echo (procedural fallback body, smoke/static shader), supply case, recharge cells, cellar hatch with warning stripes, emitter bolt + static sparks | Procedural, written in code (Claude Code) | Project's own | 2026-12-16 | Echo replaced by `echo.glb` when added |
 | Emitter zap, Echo shriek, radio interference, damage muffle | Synthesised at runtime with the Web Audio API | Project's own | 2026-12-16 | |
+| echo.glb (Echo creature, 78-joint rig, 7 clips) | Tripo Studio (image to model, rig, 6 preset retargets + 1 text-to-motion), see `public/assets/models/raw/ASSETS-CREATURES.md` | Tripo commercial (organiser Pro plan) | 2026-12-16 | Optimised to 9,999 tris; clip root-scale fixed at load; dark tint + static/glitch shader overlay, glowing eyes added in code |
+| Facility level: walls/floors/stairs, Lost hologram (figure + shader), Listener fallback body, glass tube, puddles, rubble, cables, papers, card reader, elevator | Procedural, written in code (Claude Code) | Project's own | 2026-12-16 | Facility textures: concrete, metal_floor, metal_rust sets in `public/assets/textures` (see the texture rows) |
+| Frequency puzzle + document overlays | HTML/CSS/canvas in code (Claude Code) | Project's own | 2026-12-16 | |
 
 <!-- asset-batches:start -->
 
@@ -29,5 +32,19 @@ Code libraries are listed in [TECH.md](TECH.md).
 | rock_01.glb |  |  |  | large mossy boulder; Task id (generate): 01a27d4e-2591-77a6-8cf9-c77bd01739bb; Model id: 01a27d50-544c-7850-b690-f63a26601332; Steps: 2; Credits: 45 (model 30 + texture 10 + PBR 5); Triangles: not measured; File size: 11.2 MB; Preview: see note; from ASSETS-BATCH1.md |
 | rock_02.glb |  |  |  | cluster of small flat rocks; Task id (generate): 01a27d4e-286c-7927-8fc1-b81180a60c0d; Model id: 01a27d4f-f026-7e26-a04a-93e57d6e7130; Steps: 2; Credits: 45 (model 30 + texture 10 + PBR 5); Triangles: not measured; File size: 10.6 MB; Preview: see note; from ASSETS-BATCH1.md |
 | cabin.glb |  |  |  | small wooden radio station cabin, metal door, one window, antenna on the roof; Task id (generate): 01a27d4e-2b2a-7189-93e8-1edd93815d31; Model id: 01a27d50-1b16-7196-b33d-e9e4da507613; Steps: 2; Credits: 45 (model 30 + texture 10 + PBR 5); Triangles: not measured; File size: 9.5 MB; Preview: see note; from ASSETS-BATCH1.md |
+| generator.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 01a27d53-c653-7bf8-9c66-5cc6efa7ac9a; Model id: 01a27d56-13cb-766b-a92e-086d9959e9ba; Steps: 2; File size: 11.4 MB; from ASSETS-BATCH2.md |
+| terminal.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 01a27d53-c99d-76d4-a052-21d9f346de02; Model id: 01a27d55-9fd7-7e52-8d9e-105605c46c60; Steps: 2; File size: 9.5 MB; from ASSETS-BATCH2.md |
+| freq_console.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 01a27d53-cc60-7616-834a-7d000948cf2a; Model id: 01a27d55-9660-719d-acc9-44a2ae3ae376; Steps: 2; File size: 9.9 MB; from ASSETS-BATCH2.md |
+| door_security.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 01a27d53-cf25-71f0-b01b-78efd3ed9bb7; Model id: 01a27d55-a299-750a-b3d0-67204d5e5e22; Steps: 2; File size: 10.7 MB; from ASSETS-BATCH2.md |
+| containment_tube.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 01a27d53-d1ea-73e6-875d-5c2caea52e8e; Model id: 01a27d55-8900-79a0-89e7-e5c244b1f8f4; Steps: 2; File size: 10.2 MB; from ASSETS-BATCH2.md |
+| lab_table.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 01a27d53-d4d5-7d78-ae21-491d9f456b7e; Model id: 01a27d55-cce5-7094-95f9-21a623b4ff3b; Steps: 2; File size: 9.8 MB; from ASSETS-BATCH2.md |
+| server_rack.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 01a27d53-db48-78e8-abd1-15d89d4e8bc1; Model id: 01a27d55-8888-78d4-baef-bd08c91fa59f; Steps: 2; File size: 9.0 MB; from ASSETS-BATCH2.md |
+| pipes.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 01a27d53-de0e-7858-a1d8-40c5ab20d850; Model id: 01a27d55-df54-70f8-a135-bc913f5114e6; Steps: 2; File size: 10.6 MB; from ASSETS-BATCH2.md |
+| access_card.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 01a27d53-e324-713b-88df-d6287d27c9fd; Model id: 01a27d55-9dcb-7e8c-ace6-28a38759ad87; Steps: 2; File size: 9.9 MB; from ASSETS-BATCH2.md |
+| warning_sign.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 01a27d53-e5d4-7c1c-b95b-4e6c8488d71f; Model id: 01a27d55-d688-776c-bce2-fbb3ef2d0737; Steps: 2; File size: 10.0 MB; from ASSETS-BATCH2.md |
+| reactor_core.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 01a27d5b-a77b-77b2-a64b-d9fdef32b61d; Model id: 01a27d5e-0185-7380-9c1b-569783afb9c1; Steps: 2; File size: 11.6 MB; from ASSETS-BATCH2.md |
+| control_panel.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 01a27d5b-ab47-7347-a770-6aec34cd3399; Model id: 01a27d5d-481c-734c-bc75-83dc7a61dd6d; Steps: 2; File size: 9.8 MB; from ASSETS-BATCH2.md |
+| machinery_hanging.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 01a27d5b-afa3-74cd-a3c7-f2e676b5be89; Model id: 01a27d5d-5340-7404-af5c-a5e946e2839c; Steps: 2; File size: 10.2 MB; from ASSETS-BATCH2.md |
+| cable_bundle.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 01a27d5b-b458-7553-8090-7d5f7900fd41; Model id: 01a27d5d-c16e-7675-8a7d-4f562fad2cb7; Steps: 2; File size: 11.3 MB; from ASSETS-BATCH2.md |
 
 <!-- asset-batches:end -->

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Echo } from './Echo.js';
+import { Listener } from './Listener.js';
 
 const _rc = new THREE.Raycaster();
 
@@ -15,10 +16,17 @@ export class EnemySystem {
   }
 
   spawnEcho(opts) {
-    const echo = new Echo(this.game, opts);
-    this.game.scene.add(echo.object);
-    this.list.push(echo);
-    return echo;
+    return this.#add(new Echo(this.game, opts));
+  }
+
+  spawnListener(opts) {
+    return this.#add(new Listener(this.game, opts));
+  }
+
+  #add(enemy) {
+    this.game.scene.add(enemy.object);
+    this.list.push(enemy);
+    return enemy;
   }
 
   get alive() {
@@ -33,10 +41,15 @@ export class EnemySystem {
     if (playing) for (const e of this.list) e.update(dt);
     this.list = this.list.filter((e) => !e.dead);
 
-    let nearest = Infinity;
+    // Interference: strongest enemy signal (each type has its own range and gain).
+    let level = 0;
     const p = this.game.player.position;
-    for (const e of this.list) if (e.state !== 'dissolve') nearest = Math.min(nearest, e.feet.distanceTo(p));
-    const target = playing ? THREE.MathUtils.clamp(1 - (nearest - 3) / 22, 0, 1) : 0;
+    for (const e of this.list) {
+      if (e.state === 'dissolve') continue;
+      const { interference: range = 22, interferenceGain: gain = 1 } = e.cfg ?? {};
+      level = Math.max(level, THREE.MathUtils.clamp(1 - (e.feet.distanceTo(p) - 3) / range, 0, 1) * gain);
+    }
+    const target = playing ? Math.min(1, level) : 0;
     this.interference += (target - this.interference) * Math.min(1, dt * 4);
     this.game.audio.setInterference(this.interference);
     this.game.scanner.interference = this.interference;

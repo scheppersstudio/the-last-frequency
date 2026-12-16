@@ -15,4 +15,11 @@ Status: open · fixed · won't fix.
 | 2026-12-16 | Claude Code (automated screenshot review) | web-03 (pre-release) | Moon rim light too strong: trees and rocks looked frosted | minor | fixed |
 | 2026-12-16 | Claude Code (automated screenshot review) | web-03 (pre-release) | Procedural Echo read as a clean mannequin, not a creature | major | fixed |
 | 2026-12-16 | Claude Code (scripted run-through) | web-03 (pre-release) | Supply case prompt out of reach when approached from the path edge (2.8 m) | minor | fixed |
+| 2026-12-16 | Claude Code (automated screenshot review) | web-06 (pre-release) | Echo GLB collapsed into a thin sliver (Tripo root-scale clip track) | blocker | fixed |
+| 2026-12-16 | Claude Code (automated screenshot review) | web-06 (pre-release) | Echo GLB walked sideways (model faces +X) and looked like a pale mannequin | major | fixed |
+| 2026-12-16 | Claude Code (scripted run-through) | web-06 (pre-release) | Frequency console prompt never appeared (its own collider occluded it) | blocker | fixed |
+| 2026-12-16 | Claude Code (scripted run-through) | web-06 (pre-release) | Research log on the lab table could not be targeted (table collider too tall) | major | fixed |
+| 2026-12-16 | Claude Code (scripted run-through) | web-06 (pre-release) | The Lost whisper did not trigger from the aisle beside the table (3.2 m radius) | minor | fixed |
+| 2026-12-16 | Claude Code (automated screenshot review) | web-06 (pre-release) | Flashlight blew close facility surfaces out to white; cable bundles looked like white crystals | minor | fixed |
+| 2026-12-16 | Claude Code (automated screenshot review) | web-06 (pre-release) | Lab tables (Tripo) read as crumpled grey blobs | minor | open |
 

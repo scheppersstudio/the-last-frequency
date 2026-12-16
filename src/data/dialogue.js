@@ -12,6 +12,12 @@ export const DIALOGUE = {
   f_unknown_01: { speaker: 'UNKNOWN', radio: true, whisper: true, text: '...he can hear us...' },
   f_elias_02: { speaker: 'ELIAS', radio: false, text: 'Lullaby... What were they building out here?' },
   f_mara_03: { speaker: 'MARA', radio: true, text: "The station. There's a way down under the cabin. Hurry — they hear the radio too." },
+  // Scene 2: the facility
+  fa_mara_04: { speaker: 'MARA', radio: true, text: "You're inside. The generators are dead. The numbers on the trees — remember them." },
+  fa_elias_03: { speaker: 'ELIAS', radio: false, text: 'One four seven point three. She wanted me to see it.' },
+  lost_01: { speaker: 'THE LOST', radio: false, whisper: true, text: '...we were only listening... and it listened back...' },
+  fa_unknown_02: { speaker: 'UNKNOWN', radio: true, whisper: true, text: '...stay... stay with us...' },
+  fa_mara_05: { speaker: 'MARA', radio: true, text: "Something guards the lift. It can't see you. Don't run." },
 };
 
 /** Returns the line with its id, or throws for typos (caught early in dev). */

@@ -11,12 +11,15 @@ export class Input {
     this.pressed = new Set(); // went down this frame
     this.mouseDX = 0;
     this.mouseDY = 0;
+    this.wheel = 0; // accumulated wheel notches this frame (+ = down/towards the user)
     this.locked = false;
     this.lockListeners = new Set();
 
     window.addEventListener('keydown', (e) => {
       // Keep browser shortcuts from stealing game keys (F3 = find, Space = scroll).
       if (['F3', 'Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      // Crouch is Ctrl/C: keep Ctrl+S/D/A/F from opening browser dialogs (Ctrl+W cannot be blocked).
+      if (e.ctrlKey && ['KeyS', 'KeyD', 'KeyA', 'KeyF', 'KeyE', 'KeyR'].includes(e.code)) e.preventDefault();
       if (!e.repeat) this.pressed.add(e.code);
       this.down.add(e.code);
     });
@@ -32,6 +35,11 @@ export class Input {
     document.addEventListener('mousedown', (e) => {
       if (this.locked || this.allowUnlocked) this.pressed.add('Mouse' + e.button);
     });
+
+    window.addEventListener('wheel', (e) => {
+      const unit = e.deltaMode === 1 ? 3 : e.deltaMode === 2 ? 30 : 100; // lines / pages / pixels per notch
+      this.wheel += e.deltaY / unit;
+    }, { passive: true });
 
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.element;
@@ -73,5 +81,6 @@ export class Input {
     this.pressed.clear();
     this.mouseDX = 0;
     this.mouseDY = 0;
+    this.wheel = 0;
   }
 }

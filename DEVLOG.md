@@ -148,3 +148,39 @@
   - Fill rate, not draw calls, limits this GPU class (0.3× scale hits 60 FPS), hence the render-scale change.
   - No new lights.
   - The start view stays borderline at 44–47 FPS (car and torch close-up).
+
+## 2026-12-16: 06 Echo model + facility
+- **Goal:** Put the real Echo model in the game and make Scene 2, THE FORGOTTEN FACILITY, a playable level, within budget (≥40 FPS on Medium, ≤90 draws).
+- **Built:**
+  - Echo: `echo.glb` (9,999 tris after `npm run optimize`, 1.9 m). Patrol uses Shamble (Walk at 0.8× as fallback), chase Run, attack Attack, stun Hit, idle Idle with a Twitch every 4–8 s. Patrols now pause at waypoints and can follow a route. Glitch overlay is an `onBeforeCompile` patch on the GLB's own textured material: shear bands, scan lines, static, fresnel edge, hit flash and the noise dissolve. Glowing eyes are placed on the head bone from the bind-pose mesh.
+  - `Echo` is now a base class (static GLB/SIZE/CFG/STATE_CLIPS plus hooks `sense` / `chasePoint` / `chaseCheck` / `extraState`). `Listener.js` extends it. Listener is blind: it hears sprinting (15 m), shots (25 m) and walking footsteps (4 m). Crouch-walking is silent. It roars, charges to the sound, hits for 40, takes 8 hits, is stunned 2 s per hit, searches, then goes back to patrol. Without `listener.glb` it uses a procedural 2.5 m eyeless hulk with membrane "ears"; rigid parts are merged (≈35 → 17 draws).
+  - Player crouch (C or Ctrl): 1.5 m/s, eye height −0.6 m, quiet footsteps. Mouse wheel added to Input.
+  - `ui/FrequencyPuzzle.js`, reusable for the reactor: target vs player waveform, a band dial, MHz readout, gain and match meters. A/D or the wheel tune, W/S set gain. 1.5 s inside tolerance gives SIGNAL LOCK, the `puzzle:lock` event and the `signal_lock` sound (beeps if that file is missing). E or Esc exits. The answer (147.3) comes from the forest marking.
+  - `ui/DocumentReader.js` + `data/documents.js`: 4 notes, each with the author line on top; the handwritten one has its own styling. `Game.openModal()` freezes play while a terminal is open.
+  - `FacilityScene`: stairwell with a ladder to the hatch → red-lit corridor (emissive strips, 3 point lights, no shadows) → generator room (generator, pipes, console, security memo) → lab (tables, racks, terminal log, tubes, the Lost hologram in a glass tube, access card) → security door with card reader and Mara's note → containment hall (10 tubes, the Listener) → elevator → reactor. Textures: concrete, metal_floor, metal_rust (normal + ARM). Dressing: warning signs, cable bundles, hanging cables, rubble, papers, puddles. Static boxes are merged per material; repeated GLBs are instanced. Power-on makes the panels stutter on, opens the lab and spawns 2 corridor Echoes. Checkpoint state covers power, docs, card, door and kills. The scanner guides to the next door.
+  - Dialogue fa_mara_04, fa_elias_03, lost_01, fa_unknown_02, fa_mara_05. Objectives BELOW ZERO → PROJECT LULLABY → THE LOST → HER VOICE → THE HEART.
+  - Tests: `test:facility` plays the level with keys and mouse only and tunes the puzzle by reading the readout and the match meter. `look -- <prefix> facility` captures facility views. `scripts/echo-look.mjs` shoots one screenshot per Echo state. `scripts/inspect.mjs` dumps GLB info.
+- **Results (Medium, 1080p, AMD iGPU):** corridor 60 draws / 107k tris / 59 FPS · generator 53 / 91k / 56 · lab 62 / 102k / 45 · hall 60 / 81k / 56.
+- **Tools/models:** Claude Code (Opus 5.5), Tripo GLBs (batch 2 + creatures), gltf-transform/meshoptimizer, Playwright.
+- **Problems:**
+  - The Echo rendered as a collapsed sliver. Tripo clips animate `BoneRoot.scale` to 0.01 with translations in cm, but only 39 of 78 bones have translation tracks.
+  - The model faces +X.
+  - Its pale texture read as a mannequin.
+  - The console prompt was blocked by its own box collider.
+  - A doc on the lab table was hidden by the table's collider, which reaches up to the equipment height.
+  - Class names are minified in the build, so the test's enemy check failed.
+  - Python edits on Windows read files as cp1252.
+- **Fixes:**
+  - `fixClipUnits()` drops the constant root-scale track and rescales the descendant position tracks.
+  - `MODEL_YAW = −π/2`.
+  - The material is tinted cold and dark under the overlay.
+  - Interactables can ignore their own collider (`ignore`).
+  - Table colliders stop at 0.75 m, and doc/card heights come from a downward raycast.
+  - Enemies have `kind`.
+  - Python runs with `PYTHONUTF8=1`.
+- **Decisions:**
+  - The Lost tube is procedural glass so the hologram shows through.
+  - The security door moves the story on even if the note was skipped.
+  - C is the safe crouch key (Ctrl+W closes the tab).
+  - Flashlight 70 indoors.
+  - Reactor stub unchanged.

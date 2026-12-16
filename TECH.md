@@ -29,7 +29,7 @@ transcoder (Apache-2.0), meshoptimizer decoder (MIT).
 | [@gltf-transform/cli](https://gltf-transform.dev) | 4.5.1 | MIT | `npm run optimize` (meshopt, WebP, 1024 px textures) |
 | [@gltf-transform/core](https://gltf-transform.dev), [functions](https://gltf-transform.dev/functions), [extensions](https://gltf-transform.dev/extensions) | 4.5.1 | MIT | `npm run optimize`: budgeted simplify step (read/write GLB, weld, simplify) |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) | 1.2.0 | MIT | Simplifier + meshopt encoder/decoder for the optimize script; at runtime builds the far LOD of instanced trees/rocks (`src/scenes/forest/lod.js`) |
-| [Playwright](https://playwright.dev) | 1.66.0 | Apache-2.0 | `npm run test:smoke`, `test:opening`, `test:death`, `shots` (headless Chromium) |
+| [Playwright](https://playwright.dev) | 1.66.0 | Apache-2.0 | `npm run test:smoke`, `test:opening`, `test:death`, `test:facility`, `look`, `shots`, `scripts/echo-look.mjs` (headless Chromium) |
 | Node.js | 24.x | MIT | Build tooling |
 
 ## AI tools
@@ -52,4 +52,5 @@ transcoder (Apache-2.0), meshoptimizer decoder (MIT).
 | --- | --- | --- |
 | 2026-12-16 | None. Everything above matches the declared stack. | |
 | 2026-12-16 | Added dev dependencies @gltf-transform/core, /functions, /extensions and meshoptimizer (already installed as CLI sub-dependencies, now declared directly) | The optimize script imports them for the triangle-budget simplify step |
+| 2026-12-16 | No new libraries for session 06. three.js addons now also used: SkeletonUtils (Echo clones), BufferGeometryUtils (facility/Listener merges) | Echo GLB + facility level |
 | 2026-12-16 | meshoptimizer moved from devDependencies to dependencies; three.js `HDRLoader` addon (part of three) used for the night sky | Runtime LOD simplify in the browser; night.hdr sky dome + PMREM environment |
