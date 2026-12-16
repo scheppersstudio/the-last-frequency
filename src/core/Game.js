@@ -18,6 +18,7 @@ import { DialogueSystem } from '../systems/DialogueSystem.js';
 import { EndingSystem } from '../systems/EndingSystem.js';
 import { AudioManager } from '../audio/AudioManager.js';
 import { SelfTalk } from '../systems/SelfTalk.js';
+import { StoryDirector } from '../systems/StoryDirector.js';
 import { HealthSystem } from '../systems/HealthSystem.js';
 import { CheckpointSystem } from '../systems/CheckpointSystem.js';
 import { Effects } from '../systems/Effects.js';
@@ -90,6 +91,7 @@ export class Game {
     this.dialogue = new DialogueSystem(this);
     this.endings = new EndingSystem(this);
     this.selfTalk = new SelfTalk(this);
+    this.story = new StoryDirector(this); // story beats + objectives from story:* events (docs/STORY.md)
     this.debug = new DebugOverlay(this);
     this.scenes = new SceneManager(this);
     this.checkpoints = new CheckpointSystem(this);
@@ -348,6 +350,7 @@ export class Game {
     this.scanner.update(dt, playing);
     this.dialogue.update(dt);
     this.selfTalk.update(dt);
+    this.objectives.update(); // scanner marker on the objective target
     this.audio.update(dt);
     this.endings.update(dt, input);
     this.scenes.update(dt);

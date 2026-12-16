@@ -13,12 +13,31 @@ export const DIALOGUE = {
   f_unknown_01: { speaker: 'UNKNOWN', radio: true, whisper: true, text: '...he can hear us...' },
   f_elias_02: { speaker: 'ELIAS', radio: false, text: 'Lullaby... What were they building out here?' },
   f_mara_03: { speaker: 'MARA', radio: true, text: "The station. There's a way down under the cabin. Hurry — they hear the radio too." },
+  // the hatch lock (88.6) and the fight it starts
+  f_mara_lock: { speaker: 'MARA', radio: true, text: "They felt that, Dad. The lock is part of the network. Here they come!" },
+  f_mara_key: { speaker: 'MARA', radio: true, text: "They're not hunting you, Dad. They're protecting the signal. It's the only thing keeping them… them." },
+  f_elias_key: { speaker: 'ELIAS', radio: false, text: 'Protecting it. From me.' },
+  // frequency hints: Mara says the number after 20 s stuck on a puzzle
+  hint_1473: { speaker: 'MARA', radio: true, text: 'One four seven point three, Dad.' },
+  hint_886: { speaker: 'MARA', radio: true, text: 'Eight eight point six, Dad. The stone by the cabin.' },
+  hint_612: { speaker: 'MARA', radio: true, text: 'Six one point two, Dad. It was on the tag.' },
   // Scene 2: the facility
   fa_mara_04: { speaker: 'MARA', radio: true, text: "You're inside. The generators are dead. The numbers on the trees — remember them." },
   fa_elias_03: { speaker: 'ELIAS', radio: false, text: 'One four seven point three. She wanted me to see it.' },
   lost_01: { speaker: 'THE LOST', radio: false, whisper: true, text: '...we were only listening... and it listened back...' },
   fa_unknown_02: { speaker: 'UNKNOWN', radio: true, whisper: true, text: '...stay... stay with us...' },
   fa_mara_05: { speaker: 'MARA', radio: true, text: "Something guards the lift. It can't see you. Don't run." },
+  fa_mara_power: { speaker: 'MARA', radio: true, text: 'The lights... I felt that, Dad. The whole network flinched.' },
+  fa_elias_lost: { speaker: 'ELIAS', radio: false, text: "Kessler's lullaby. They're keeping them alive in there, Mara included." },
+  // The Deep (tunnel): tunnel:enter / cannon:equip / doc_06 read
+  t_mara_01: { speaker: 'MARA', radio: true, text: 'They dug these tunnels toward the signal. Every Echo down here was someone, Dad.' },
+  t_mara_02: { speaker: 'MARA', radio: true, text: "Kessler built that cannon for the thing at the bottom. Don't waste it." },
+  t_elias_01: { speaker: 'ELIAS', radio: false, text: "Miners heard it first. Nobody listened to them either." },
+  // The Heart: Listener boss (boss:intro / boss:phase 2 / boss:death)
+  b_mara_01: { speaker: 'MARA', radio: true, text: "It's the Listener. It hears everything — don't let it hear you." },
+  b_mara_02: { speaker: 'MARA', radio: true, text: "One crystal's gone, it's hurting! Keep moving, Dad — the next one!" },
+  b_elias_01: { speaker: 'ELIAS', radio: false, text: "Then listen to this." },
+  b_mara_03: { speaker: 'MARA', radio: true, clear: true, text: "It's quiet... for the first time in years. I can feel them breathing, Dad." },
   // Scene 3: the heart of the signal (clear: radio line without the glitching)
   r_mara_06: { speaker: 'MARA', radio: true, clear: true, text: 'Dad. You came.' },
   r_elias_04: { speaker: 'ELIAS', radio: false, text: "I'm here. I'm taking you home." },

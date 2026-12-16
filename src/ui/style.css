@@ -64,7 +64,7 @@ html, body {
 #objective .text { margin-top: 2px; font-size: 17px; font-weight: 500; letter-spacing: 0.05em; color: var(--ui-dim); }
 #objective.updated { animation: obj-in 1.4s ease-out; }
 @keyframes obj-in {
-  0% { opacity: 0; transform: translateX(18px); }
+  0% { opacity: 0; transform: translateX(60px); }
   18% { opacity: 1; transform: none; }
   30%, 50% { border-right-color: #fff; }
 }
@@ -266,3 +266,13 @@ body.modal-open #ui #crosshair, body.modal-open #ui #prompt, body.modal-open #ui
 #bossbar .bar s:nth-of-type(1) { left: 33.3%; }
 #bossbar .bar s:nth-of-type(2) { left: 66.6%; }
 #bossbar.hidden, #ui.hud-off #bossbar { display: none; }
+
+/* objective marker while scanning: diamond + distance (ObjectiveSystem.update) */
+#objmarker { position: absolute; left: 0; top: 0; pointer-events: none; display: flex; flex-direction: column; align-items: center; margin: -9px 0 0 -30px; width: 60px; transition: opacity 0.2s; }
+#objmarker.hidden { opacity: 0; }
+#objmarker i { width: 12px; height: 12px; border: 2px solid #bfe6ff; transform: rotate(45deg); box-shadow: 0 0 10px rgba(120, 200, 255, 0.8); background: rgba(120, 200, 255, 0.18); }
+#objmarker span { margin-top: 5px; font-size: 13px; font-weight: 600; letter-spacing: 0.12em; color: #d8efff; text-shadow: 0 1px 3px #000; }
+#objmarker.edge i { border-color: #8fd0ff; opacity: 0.75; }
+/* frequency puzzle: scanner log corner panel */
+#terminal .scanlog { position: absolute; right: 26px; bottom: 16px; text-align: right; font-size: 12px; letter-spacing: 0.2em; color: var(--ui-dim, #9fb3c8); }
+#terminal .scanlog b { display: block; font-size: 15px; letter-spacing: 0.12em; color: #d8efff; font-weight: 600; }

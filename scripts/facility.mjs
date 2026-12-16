@@ -28,7 +28,7 @@ page.on('requestfailed', (r) => errors.push(`requestfailed: ${r.url()} ${r.failu
 page.on('response', (r) => r.status() >= 400 && errors.push(`HTTP ${r.status()}: ${r.url()}`));
 
 const EXPECTED = [
-  ['restore-power', 'BELOW ZERO'], ['search-lab', 'PROJECT LULLABY'], ['the-lost', 'THE LOST'],
+  ['restore-power', 'PROJECT LULLABY'], ['search-lab', 'THE LOST'], ['the-lost', 'HER VOICE'],
   ['her-voice', 'HER VOICE'], ['the-heart', 'THE HEART'],
 ];
 
@@ -113,7 +113,7 @@ try {
     const g = window.__game;
     window.__log = { objectives: [], lines: [] };
     const set = g.objectives.set.bind(g.objectives);
-    g.objectives.set = (id, text, title) => { window.__log.objectives.push([id, title]); return set(id, text, title); };
+    g.objectives.set = (id, text, title) => { const r = set(id, text, title); window.__log.objectives.push([id, g.objectives.current?.title ?? title]); return r; };
     const say = g.ui.setSubtitle.bind(g.ui);
     g.ui.setSubtitle = (text, speaker, o) => { if (text) window.__log.lines.push([speaker, text]); return say(text, speaker, o); };
   });

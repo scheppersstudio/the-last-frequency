@@ -408,3 +408,31 @@
   | sleepers hall | 45 | 107k | 60 |
   | forest smoke | 85 | — | — |
 - **Merge:** rebased onto the teammate's session 10 (new ViewModel: radio in the left hand, gun stays out). ViewModel is untouched. WeaponSystem shows/hides the cannon slot itself and no longer swaps to the radio while scanning. Their `military_crate` cap moved into the unified optimize.mjs. All six tests were re-run after the merge and pass. Then rebased onto A2 audio: `scripts/audio-coverage.mjs` now tunes the hatch lock and goes through the tunnel. `test:audio` passes; its only misses are the new lines without VO.
+
+## 2026-12-17: 11A story, objectives, puzzle
+- **Goal:** make the "why" of the story clear over 12–15 min, give every objective a clear action line, make the frequency puzzle solvable in under 15 s, and voice every subtitle line.
+- **Built:**
+  - `docs/STORY.md`: beat sheet Forest → Facility → The Deep → The Heart → choice → endings. Each beat lists its trigger, its lines and the hooks for the combat teammate.
+  - Dialogue: 15 new lines, all with a speaker. They cover Mara's key line after the hatch fight, Elias reactions, tunnel lines, the Listener warning, a mid-boss line and three number hints. Three new or updated documents: doc_06 (session 09 text extended), doc_07 and doc_08 (Kessler logs, Project Lullaby).
+  - `src/data/objectives.js`: every objective (id, title, action line, target). ObjectiveSystem resolves wording from it. Ids that are set more than once (`below-zero`, `the-deep`) pick their step from the scene's text. HER VOICE text follows the marks. Setting the same step again does not chime.
+  - Scanner marker: a diamond and the distance to `scene.objectiveTarget(id)`, pinned to the screen edge when the target is off-screen. Forest targets are done. Facility, tunnel and reactor targets are listed for the teammate.
+  - `StoryDirector`: plays story beats once per run, on `story:*` events that are bridged from events the scenes already fire (`mark hatch_waves_clear`, `power`, `lost`, `tunnel:enter`, `cannon:equip`, doc_06 read, `boss:intro`, `boss:phase` 2, `boss:death`).
+  - FrequencyPuzzle, same API:
+    - Tuning: 1.0 MHz taps or wheel notches, Shift for 0.1, holding a key accelerates.
+    - Lock: within ±0.8 MHz, held for 1 s. Gain tolerance is 0.25, and the hatch (`id: hatch`) ignores gain.
+    - Feedback: a gentle magnet within 1.5 MHz once the keys are released. Smooth SIGNAL MATCH, and wave noise that fades as you get closer.
+    - Radio tone: a Web Audio carrier that comes out of the static near the target.
+    - SCANNER LOG corner (147.3 · 88.6 · 61.2 once found). After 20 s, Mara reads the number aloud (hint_*).
+  - Forest: THE FIRST ECHO shows "Find a weapon: the crate by the road" when the Echo arrives before the emitter is taken.
+- **Tools/models:** ElevenLabs TTS through `npm run gen:audio`, same voices. Generated 29 VO files: 16 new 11A lines, plus the 11 subtitle-only session 09 lines and 2 re-recorded boss lines. Used 626 credits (8,220 → 8,846 of 131,000). `scripts/audio/normalize.mjs` raised 16 quiet files.
+- **Problems → fixes:**
+  - The pull brought session 09 (HatchLock, TunnelScene, Boss). The autostash conflicted in documents.js (both sides added doc_06; merged into one text) and style.css (both appended; kept both).
+  - My planned forest hatch fight duplicated HatchLock, so it was dropped. Mara's key line is bridged from `hatch_waves_clear` instead.
+  - `t_unknown_04` existed twice; the session 09 text was kept.
+  - The boss lines were rewritten for the crystal fight.
+  - test:facility logged the title passed by the scene; it now logs the resolved title, and the expected titles were updated.
+- **Decisions:**
+  - Objectives stay in the teammate's scenes. Only the wording is centralised, so no teammate file was edited.
+  - `story:sleepers` is not needed: the HER VOICE text follows `mark door_open`.
+  - `f_mara_lock` is kept as a spare line.
+- **Tests:** build passes. test:smoke, test:opening, test:facility, test:tunnel and test:reactor all pass, run one at a time.

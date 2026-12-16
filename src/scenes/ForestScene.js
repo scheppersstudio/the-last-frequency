@@ -405,6 +405,7 @@ export class ForestScene extends BaseScene {
     g.audio.staticBurst(0.25, 0.1, 5000);
     g.ui.toast('SIGNAL EMITTER · [LMB] FIRE');
     g.dialogue.play('f_elias_02');
+    if (g.objectives.current?.id === 'first-echo-weapon') g.objectives.set('first-echo');
     g.checkpoints.save();
   }
 
@@ -439,7 +440,7 @@ export class ForestScene extends BaseScene {
     g.audio.staticBurst(0.9, 0.22, 600);
     events.emit('echo_first_encounter', { position: ECHO_POS.clone() });
     g.objectives.complete('dead-air');
-    g.objectives.set('first-echo', 'Survive', 'THE FIRST ECHO');
+    g.objectives.set(this.emitterTaken ? 'first-echo' : 'first-echo-weapon'); // no weapon yet: the crate first
   }
 
   #spawnEcho(position) {
@@ -457,6 +458,30 @@ export class ForestScene extends BaseScene {
     g.dialogue.play('f_mara_03', {
       onEnd: () => g.objectives.set('below-zero', 'Find a way underground', 'BELOW ZERO'),
     });
+  }
+
+  /** Where the scanner's objective diamond points (ObjectiveSystem.update), or null. */
+  objectiveTarget(id) {
+    const g = this.game;
+    const p = g.player.position;
+    switch (id) {
+      case 'the-call':
+        return this.radioProp?.visible ? this.radioProp.getWorldPosition(_objT) : null;
+      case 'dead-air':
+        return this.#guidePoint();
+      case 'first-echo-weapon': {
+        const x = pathX(CASE_Z) + POI.supplyCase.off;
+        return _objT.set(x, heightAt(x, CASE_Z) + 0.5, CASE_Z);
+      }
+      case 'first-echo':
+      case 'below-zero': {
+        const e = g.enemies.near(p, 70).sort((a, b) => a.feet.distanceTo(p) - b.feet.distanceTo(p))[0];
+        if (e) return _objT.copy(e.feet).setY(e.feet.y + 1.2);
+        return id === 'below-zero' && this.hatchPos ? _objT.copy(this.hatchPos).setY(this.hatchPos.y + 0.6) : null;
+      }
+      default:
+        return null;
+    }
   }
 
   /** Point on the trail ~8 m ahead of the player: what the scanner beeps towards. */
@@ -1383,6 +1408,7 @@ const _up = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
 const _guide = new THREE.Vector3();
+const _objT = new THREE.Vector3();
 const _warm = new THREE.Color(0xffe2b0);
 const _screen = new THREE.Color(0xffb27a); // PRC-152 screen: amber
 
