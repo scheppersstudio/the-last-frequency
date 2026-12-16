@@ -14,7 +14,8 @@ export class UI {
       <div id="toast" class="hidden"></div>
       <div id="scanner" class="hidden"><div class="head"><span>SIGNAL SCANNER</span><span class="val">--</span></div><canvas width="240" height="64"></canvas></div>
       <div id="health" class="hidden"><div class="label">VITALS</div><div class="bar"><i></i></div><span class="val">100</span></div>
-      <div id="charges" class="hidden"><div class="label">SIGNAL EMITTER</div><div class="row"><span class="num">6</span><span class="max">/ 6</span></div><div class="cells"></div></div>
+      <div id="charges" class="hidden"><div id="weapons"><div class="w" data-w="emitter"><kbd>1</kbd><span>EMITTER</span><b>6/6</b></div><div class="w" data-w="cannon"><kbd>2</kbd><span>RESONANCE</span><b>5/8</b></div></div><div class="label">SIGNAL EMITTER</div><div class="row"><span class="num">6</span><span class="max">/ 6</span></div><div class="cells"></div><div class="chargebar"><i></i></div></div>
+      <div id="bossbar" class="hidden"><div class="name">THE LISTENER</div><div class="bar"><i></i><s></s><s></s></div></div>
       <div id="damage"></div>
       <div id="subtitle" class="hidden"><span class="speaker"></span><span class="line"></span></div>`;
     this.el = {
@@ -181,6 +182,54 @@ export class UI {
       c.firstChild.style.width = i === n ? `${Math.round(progress * 100)}%` : '';
     });
     el.classList.toggle('empty', n === 0);
+  }
+
+  /**
+   * Weapon panel (bottom right, like the mockup): both slots with their ammo, the active one large.
+   * w = {visible, slot, emitter: {n, max, progress}, cannon: {owned, ammo, max, charge, charging}}
+   */
+  setWeapons(w) {
+    const el = (this.chargeEl ??= document.getElementById('charges'));
+    el.classList.toggle('hidden', !w.visible);
+    if (!w.visible) return;
+    const e = w.emitter;
+    const c = w.cannon;
+    const cannon = w.slot === 'cannon' && c.owned;
+    const key = `${w.slot}/${e.n}/${e.max}/${Math.round(e.progress * 20)}/${c.owned}/${c.ammo}/${Math.round(c.charge * 20)}`;
+    if (key === this.chargeKey) return;
+    this.chargeKey = key;
+    el.classList.toggle('cannon', cannon);
+    el.querySelector('.label').textContent = cannon ? 'RESONANCE CANNON' : 'SIGNAL EMITTER';
+    const n = cannon ? c.ammo : e.n;
+    const max = cannon ? c.max : e.max;
+    el.querySelector('.num').textContent = n;
+    el.querySelector('.max').textContent = `/ ${max}`;
+    const cells = el.querySelector('.cells');
+    if (cells.children.length !== max) cells.innerHTML = '<b><i></i></b>'.repeat(max);
+    [...cells.children].forEach((b, i) => {
+      b.className = i < n ? 'full' : '';
+      b.firstChild.style.width = !cannon && i === n ? `${Math.round(e.progress * 100)}%` : '';
+    });
+    el.classList.toggle('empty', n === 0);
+    el.querySelector('.chargebar').classList.toggle('on', cannon && c.charge > 0);
+    el.querySelector('.chargebar i').style.width = `${Math.round(c.charge * 100)}%`;
+    el.querySelector('.chargebar').classList.toggle('full', c.charge >= 1);
+    const rows = el.querySelectorAll('#weapons .w');
+    rows[0].classList.toggle('on', !cannon);
+    rows[0].querySelector('b').textContent = `${e.n}/${e.max}`;
+    rows[1].classList.toggle('hidden', !c.owned);
+    rows[1].classList.toggle('on', cannon);
+    rows[1].querySelector('b').textContent = `${c.ammo}/${c.max}`;
+    el.querySelector('#weapons').classList.toggle('hidden', !c.owned);
+  }
+
+  /** Boss health bar, top centre. k: 0..1 or null to hide; marks at the phase thresholds. */
+  setBoss(k, name = 'THE LISTENER') {
+    const el = (this.bossEl ??= document.getElementById('bossbar'));
+    el.classList.toggle('hidden', k === null);
+    if (k === null) return;
+    el.querySelector('.name').textContent = name;
+    el.querySelector('.bar i').style.width = `${Math.max(0, Math.min(1, k)) * 100}%`;
   }
 
   /** Red edge vignette pulse (0..1). */

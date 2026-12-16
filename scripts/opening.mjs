@@ -1,6 +1,7 @@
 // npm run test:opening  (builds first, see package.json)
 // Plays the whole forest with scripted keyboard/mouse input:
-//   radio → scanner → supply case (emitter) → first Echo (scripted shots) → cellar hatch → facility.
+//   radio → scanner → supply case (emitter) → first Echo (scripted shots) → cellar hatch lock
+//   (tune 88.6 while two waves climb out of the ground: 3 Echoes, then 2 + a Brute) → facility.
 // Checks the 60-second rule (radio line ≤10 s, scanner used ≤30 s, Echo trigger ≤60 s) and
 // fails on any console error. Times are in-game play seconds (game.playTime).
 // Screenshots: reports/opening-start.png, opening-scanner.png, 03-echo.png, 03-combat.png, opening-hatch.png
@@ -9,6 +10,7 @@ import { preview } from 'vite';
 import { chromium } from 'playwright';
 import { mkdirSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { makeDriver } from './lib/drive.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 if (!existsSync(resolve(root, 'dist/index.html'))) {
@@ -17,7 +19,7 @@ if (!existsSync(resolve(root, 'dist/index.html'))) {
 }
 mkdirSync(resolve(root, 'reports'), { recursive: true });
 const LIMITS = { radio_line: 10, scanner_used: 30, echo_trigger: 60 };
-const REQUIRED = ['emitter_pickup', 'echo_defeated', 'hatch'];
+const REQUIRED = ['emitter_pickup', 'echo_defeated', 'hatch_locked', 'hatch_lock_tuned', 'hatch_waves_clear', 'hatch'];
 const shot = (name) => resolve(root, `reports/${name}.png`);
 
 const server = await preview({ root, preview: { port: 4180, strictPort: false, open: false }, logLevel: 'warn' });
@@ -200,6 +202,52 @@ try {
   await until(() => window.__game.interaction.focused?.prompt === 'Open the cellar hatch', 'hatch prompt', 10_000);
   await page.screenshot({ path: shot('opening-hatch') });
   await page.keyboard.press('KeyE');
+  await until(() => !!document.querySelector('#terminal.freq'), 'hatch lock terminal', 5000);
+  // the lock: tune 88.6 in the terminal; when the Echoes come close it drops us out → fight → back in
+  const drv = makeDriver(page);
+  const hatchAt = [hx, s.hatchAt[1] + 0.1, hz];
+  const lockStart = (await state()).t;
+  let tuned = false, rounds = 0, waveShot = false;
+  for (;;) {
+    s = await state();
+    if (s.hp <= 0) throw new Error('died at the hatch');
+    if (s.t - lockStart > 300) throw new Error('hatch encounter took over 300 s');
+    if (s.m.hatch_lock_tuned !== undefined) tuned = true;
+    if (tuned && s.m.hatch_waves_clear !== undefined) break;
+    const open = await page.evaluate(() => !!document.querySelector('#terminal.freq'));
+    if (process.env.OPENING_VERBOSE) console.log('[hatch]', s.t.toFixed(1), 'hp', Math.round(s.hp), 'open', open, 'ch', s.charges,
+      JSON.stringify(await page.evaluate(() => window.__game.enemies.list.filter((e) => !e.dead).map((e) => `${e.kind}:${e.state}:${e.feet.distanceTo(window.__game.player.position).toFixed(1)}`))));
+    if (open) {
+      const r = await drv.tune(88.6);
+      if (r === 'lock') await until(() => !window.__game.modal, 'lock terminal closed', 10_000);
+      else await until(() => !window.__game.modal, 'terminal dropped out', 5000).catch(() => page.keyboard.press('Escape'));
+      continue;
+    }
+    const near = await page.evaluate(() => window.__game.enemies.list.some((e) => !e.dead && e.state !== 'dissolve'));
+    if (near) {
+      if (!waveShot) {
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: shot('opening-waves') });
+        waveShot = true;
+      }
+      await drv.fight(30);
+      rounds++;
+      if (!(await page.evaluate(() => window.__game.enemies.list.some((e) => !e.dead && e.state !== 'dissolve')))) continue;
+      await page.waitForTimeout(150);
+      continue;
+    }
+    if (!tuned) {
+      // an Echo can climb out while we turn back to the hatch: then just loop (fight first)
+      await drv.walkTo(hx - 0.3, hz + 2.0, 0.6).catch(() => {});
+      const ok = await drv.use('Tune the hatch lock', hatchAt, 4000).then(() => true, () => false);
+      if (ok) await until(() => !!document.querySelector('#terminal.freq') || window.__game.enemies.list.some((e) => !e.dead), 'terminal reopened', 5000).catch(() => {});
+    }
+    else await page.waitForTimeout(300); // tuned: the next wave is on its way
+  }
+  s = await state();
+  console.log(`[opening] hatch: tuned + 2 waves cleared in ${(s.t - lockStart).toFixed(0)} s, ${rounds} fight round(s), ${drv.stats.shots} shots, hp ${Math.round(s.hp)}`);
+  await drv.walkTo(hx - 0.3, hz + 2.0, 0.6);
+  await drv.use('Open the cellar hatch', hatchAt, 10_000);
   await until(() => window.__game.scenes.currentKey === 'facility' && !window.__game.transitioning, 'facility scene', 20_000);
 
   s = await state();

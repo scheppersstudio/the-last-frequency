@@ -5,10 +5,11 @@ import { events } from './EventBus.js';
 const REGISTRY = {
   forest: () => import('../scenes/ForestScene.js').then((m) => m.ForestScene),
   facility: () => import('../scenes/FacilityScene.js').then((m) => m.FacilityScene),
+  tunnel: () => import('../scenes/TunnelScene.js').then((m) => m.TunnelScene),
   reactor: () => import('../scenes/ReactorScene.js').then((m) => m.ReactorScene),
   epilogue: () => import('../scenes/EpilogueScene.js').then((m) => m.EpilogueScene), // ending A only
 };
-export const SCENE_ORDER = ['forest', 'facility', 'reactor'];
+export const SCENE_ORDER = ['forest', 'facility', 'tunnel', 'reactor'];
 
 /**
  * Loads one scene at a time behind a fade to black. Each load gets a fresh Rapier world;

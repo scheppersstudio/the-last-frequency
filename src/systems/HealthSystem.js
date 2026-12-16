@@ -40,6 +40,14 @@ export class HealthSystem {
     }
   }
 
+  /** Med canister pickups. */
+  heal(amount) {
+    if (this.dead) return;
+    this.hp = Math.min(this.max, this.hp + amount);
+    this.game.ui.setHealth(this.hp / this.max);
+    events.emit('player:healed', { amount, hp: this.hp });
+  }
+
   update(dt, playing) {
     if (!playing || this.dead) return;
     this.sinceDamage += dt;

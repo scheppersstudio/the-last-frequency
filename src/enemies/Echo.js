@@ -28,6 +28,9 @@ export const ECHO_CFG = {
   twitchEvery: [4, 8], // Twitch clip while idle (s)
   interference: 22, // radio interference range (m)
   interferenceGain: 1,
+  emergeTime: 1.9, // clawing out of the ground / a wall (s)
+  cannonDamage: 3, // hits dealt by one charged Resonance Cannon beam (kills an Echo)
+  ignoreLight: false, // true: the flashlight does not slow it
 };
 
 /** Clip names in the GLB (Tripo: Idle, Walk, Run, Attack, Hit, Twitch, Shamble; Listener adds Roar). */
@@ -75,8 +78,12 @@ export class Echo extends Enemy {
   /** Which clip each state plays (first existing wins). */
   static STATE_CLIPS = {
     idle: ['idle'], patrol: ['shamble', 'walk'], detect: ['idle'], chase: ['run', 'walk', 'shamble'],
-    attack: ['attack'], stunned: ['hit', 'idle'], dissolve: ['hit', 'idle'],
+    attack: ['attack'], stunned: ['hit', 'idle'], dissolve: ['hit', 'idle'], emerge: ['shamble', 'walk'],
   };
+  /** Material colour multiplier (variants: the Brute is darker). */
+  static TINT = 1;
+  /** Body pose: scale.y squash and forward lean (radians) of the rig (the Crawler runs low). */
+  static HUNCH = { squash: 1, lean: 0 };
 
   /** Loads the GLB once if it exists (call from the scene's load()). */
   static preload(loader) {
@@ -86,7 +93,11 @@ export class Echo extends Enemy {
     return glbCache.get(path);
   }
 
-  constructor(game, { position, yaw = 0, patrolRadius = 5, aware = false, route = null } = {}) {
+  /**
+   * opts.emerge: {mode: 'ground' | 'wall', normal?: Vector3} → starts inside the floor / wall and
+   * claws its way out (state 'emerge'), then hunts the player.
+   */
+  constructor(game, { position, yaw = 0, patrolRadius = 5, aware = false, route = null, emerge = null } = {}) {
     super();
     this.game = game;
     this.cfg = { ...this.constructor.CFG };
@@ -114,6 +125,14 @@ export class Echo extends Enemy {
     this.object = new THREE.Group();
     this.object.position.copy(position);
     this.object.rotation.y = yaw;
+    // rig: everything visible (offset while emerging, hunched for the Crawler); the hitbox stays on object
+    this.rig = new THREE.Group();
+    const hunch = this.constructor.HUNCH;
+    this.rig.scale.y = hunch.squash;
+    this.rig.rotation.x = hunch.lean;
+    this.object.add(this.rig);
+    this.emerge = emerge ? { mode: emerge.mode ?? 'ground', t: 0 } : null;
+    if (this.emerge) this.#applyEmerge(0);
     this.ready = this.#buildVisual();
 
     // Invisible hit volume for the emitter raycast (slightly generous).
@@ -135,7 +154,7 @@ export class Echo extends Enemy {
     this.world = world;
 
     if (this.route) this.waypoint.copy(this.route[0]);
-    this.setState(aware ? 'detect' : 'patrol');
+    this.setState(this.emerge ? 'emerge' : aware ? 'detect' : 'patrol');
   }
 
   get feet() {
@@ -155,12 +174,34 @@ export class Echo extends Enemy {
       this.material = body.material;
       this.smoke = body.smoke;
       this.visual = body.root;
-      this.object.add(body.root);
+      this.rig.add(body.root);
+      this.#tint(body.material);
     }
   }
 
   buildFallback() {
     return buildEchoBody();
+  }
+
+  #tint(material) {
+    const k = this.constructor.TINT;
+    if (k === 1) return;
+    if (material.color) material.color.multiplyScalar(k);
+    else if (material.uniforms?.uTint) material.uniforms.uTint.value = k;
+  }
+
+  /** Rig offset while clawing out: k 0 = fully inside the floor/wall, 1 = out. */
+  #applyEmerge(k) {
+    const e = 1 - (1 - k) * (1 - k) * (1 - k); // ease out: fast at first, then hauls itself up
+    const H = this.cfg.height;
+    const hunch = this.constructor.HUNCH;
+    if (this.emerge.mode === 'wall') {
+      this.rig.position.set(0, 0, -1.1 * (1 - e));
+      this.rig.rotation.x = hunch.lean + 0.5 * (1 - e);
+    } else {
+      this.rig.position.set(0, -H * 1.02 * (1 - e), 0.25 * (1 - e));
+      this.rig.rotation.x = hunch.lean + 0.45 * (1 - e) * (1 - e);
+    }
   }
 
   #setupModel(gltf) {
@@ -173,13 +214,14 @@ export class Echo extends Enemy {
       o.receiveShadow = false;
       o.frustumCulled = false; // skinned bounds are unreliable
       o.material = glitchMaterial(o.material);
+      this.#tint(o.material);
       this.glitch.push(o.material.userData.glitch);
       this.meshes = [...(this.meshes ?? []), o];
     });
     this.visual = normalizeObject(model, this.constructor.SIZE);
     if (this.constructor.EYES) this.#addEyes(model);
     this.visual.rotation.y = this.constructor.MODEL_YAW;
-    this.object.add(this.visual);
+    this.rig.add(this.visual);
 
     this.mixer = new THREE.AnimationMixer(model);
     this.clips = {};
@@ -271,6 +313,7 @@ export class Echo extends Enemy {
     const dur = entry.action.getClip().duration;
     if (key === 'walk') return state === 'chase' ? 1.9 : state === 'patrol' ? 0.8 : 1;
     if (key === 'shamble' && state === 'chase') return 2.2;
+    if (key === 'shamble' && state === 'emerge') return 1.6;
     if (key === 'attack') return Math.max(1, dur / (this.cfg.attackCooldown * 1.6));
     return 1;
   }
@@ -288,9 +331,10 @@ export class Echo extends Enemy {
 
   // --- combat ----------------------------------------------------------------------
 
-  /** Emitter pulse hit. */
-  hit(amount = 1, point = null) {
+  /** Emitter pulse / cannon beam hit. info: {weapon: 'emitter' | 'cannon', part}. */
+  hit(amount = 1, point = null, info = {}) {
     if (this.dead || this.state === 'dissolve') return;
+    void info;
     const C = this.cfg;
     this.hits += amount;
     this.hitFlash = 1;
@@ -299,6 +343,7 @@ export class Echo extends Enemy {
     this.game.audio.staticBurst(0.35, 0.28, 2600);
     events.emit('enemy:hit', { enemy: this, hits: this.hits, point });
     if (this.hits >= C.hitsToDissolve) {
+      this.rig.position.set(0, 0, 0);
       this.setState('dissolve');
       this.world.removeCollider(this.collider, false);
       this.collider = null;
@@ -307,7 +352,7 @@ export class Echo extends Enemy {
       _box.setFromCenterAndSize(this.feet.clone().setY(this.feet.y + C.height / 2), new THREE.Vector3(C.radius * 2.4, C.height, C.radius * 1.7));
       this.game.effects.dissolve(_box, Math.round(140 * (C.height / 1.9)));
       events.emit('enemy:dissolving', { enemy: this });
-    } else {
+    } else if (this.state !== 'emerge') {
       this.setState('stunned');
     }
   }
@@ -385,7 +430,11 @@ export class Echo extends Enemy {
         const p = this.chasePoint();
         face = _dir.subVectors(p, this.feet).setY(0);
         move = C.chaseSpeed;
-        if (dist < C.attackRange && this.lastSeen < 1) this.setState('attack');
+        // one attacker at a time: the rest hold just out of reach, facing the player
+        const queued = dist < C.attackRange + 1.1 && this.game.enemies.attacking(this);
+        if (queued) (move = dist < C.attackRange + 0.7 ? 0 : C.chaseSpeed * 0.4), (face = _to);
+        if (queued) break;
+        if (dist < C.attackRange && this.lastSeen < 1) this.game.enemies.takeToken(this), this.setState('attack');
         else {
           const next = this.chaseCheck(dist, face.length());
           if (next) this.setState(next);
@@ -413,6 +462,15 @@ export class Echo extends Enemy {
       case 'stunned':
         if (this.stateTime > C.stunTime) this.setState('chase');
         break;
+      case 'emerge':
+        face = this.emerge?.mode === 'wall' ? null : _to; // out of a wall: straight out first
+        if (this.stateTime > C.emergeTime) {
+          this.emerge = null;
+          this.rig.position.set(0, 0, 0);
+          this.rig.rotation.x = this.constructor.HUNCH.lean;
+          this.setState('detect');
+        }
+        break;
       case 'dissolve':
         if (this.stateTime > C.dissolveTime) this.#remove();
         return;
@@ -422,7 +480,7 @@ export class Echo extends Enemy {
         break;
       }
     }
-    if (this.lit) move *= 0.5;
+    if (this.lit && !C.ignoreLight) move *= 0.5;
 
     // Turn towards the facing direction
     if (face && face.lengthSq() > 1e-4) {
@@ -503,8 +561,26 @@ export class Echo extends Enemy {
       && _ray.divideScalar(d).dot(_fwd) > Math.cos(fl.light.angle * 0.9);
 
     this.hitFlash = Math.max(0, this.hitFlash - dt * 3);
+    if (this.emerge && this.state === 'emerge') this.#updateEmerge(dt);
     if (this.mixer) this.#animateModel(dt);
     else if (this.material) this.animateFallback(dt);
+  }
+
+  /** Dirt + blue static thrown off while it claws out (a few chips per frame). */
+  #updateEmerge(dt) {
+    const k = Math.min(1, this.stateTime / this.cfg.emergeTime);
+    this.#applyEmerge(k);
+    const em = this.emerge;
+    em.t += dt;
+    if (em.t < 0.06 || k >= 1) return;
+    em.t = 0;
+    const g = this.game;
+    const wall = em.mode === 'wall';
+    _a.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    _b.copy(this.feet);
+    if (wall) _b.addScaledVector(_a, -0.45).setY(this.feet.y + 0.4 + Math.random() * 1.4);
+    g.combatFx?.dirt(_b, { count: k < 0.7 ? 4 : 1, speed: wall ? 2.6 : 3.4, normal: wall ? _a : null, spread: wall ? 0.6 : 0.9 });
+    if (Math.random() < 0.35) g.effects.burst(_b.clone().setY(_b.y + 0.15), { count: 3, speed: 1.6, life: 0.5, size: 0.05, rise: 1.2 });
   }
 
   /** GLB path: mixer, random Twitch while idle, glitch/dissolve uniforms. */
@@ -712,7 +788,7 @@ const ECHO_VERT = /* glsl */ `
 const ECHO_FRAG = /* glsl */ `
   #include <common>
   #include <fog_pars_fragment>
-  uniform float uTime; uniform float uDissolve; uniform float uHit;
+  uniform float uTime; uniform float uDissolve; uniform float uHit; uniform float uEdge;
   varying vec3 vN; varying vec3 vV; varying vec3 vW;
   float h3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
   float n3(vec3 p) {
@@ -732,6 +808,7 @@ const ECHO_FRAG = /* glsl */ `
     col += vec3(0.07, 0.095, 0.15) * fr * smoke;          // faint smoky edge, not chrome
     col += vec3(0.12, 0.16, 0.24) * step(0.9, st) * (0.4 + fr); // static speckle
     col *= 0.55 + 0.45 * step(0.35, fract(vW.y * 38.0 - uTime * 2.5)); // signal scan bands
+    col += vec3(0.16, 0.32, 0.75) * uEdge * fr * (0.5 + smoke);  // boss only: readable blue rim
     col += vec3(0.7, 0.95, 1.5) * uHit * (0.4 + st);
     col += vec3(0.8, 1.1, 1.8) * (1.0 - smoothstep(uDissolve, uDissolve + 0.1, d)) * step(0.001, uDissolve) * 2.0;
     gl_FragColor = vec4(col, 1.0);
@@ -742,7 +819,7 @@ export function echoMaterial() {
   return new THREE.ShaderMaterial({
     fog: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      uTime: { value: 0 }, uDissolve: { value: 0 }, uHit: { value: 0 }, uGlitch: { value: 0 },
+      uTime: { value: 0 }, uDissolve: { value: 0 }, uHit: { value: 0 }, uGlitch: { value: 0 }, uEdge: { value: 0 },
     }]),
     vertexShader: ECHO_VERT,
     fragmentShader: ECHO_FRAG,

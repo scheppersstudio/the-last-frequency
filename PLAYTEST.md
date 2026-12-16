@@ -38,3 +38,9 @@ Status: open · fixed · won't fix.
 | 2026-12-16 | Team playtest | web-10 (pre-release) | No footsteps at all (the files peaked at -20..-32 dBFS and played at 0.4 gain) | major | fixed |
 | 2026-12-16 | Team playtest | web-10 (pre-release) | No music in the main menu (the browser blocked audio until NEW GAME, which also ends the menu) | major | fixed |
 | 2026-12-16 | Team playtest | web-10 (pre-release) | The world felt silent: ambience beds at -38..-52 dB, no environment one-shots | major | fixed |
+| 2026-12-16 | Claude Code (scripted run-through) | web-09 (pre-release) | Hatch waves overwhelmed the player: three Echoes swung at once, no breathing room | major | fixed (one attacker at a time + 1 s gap; emitter recharges in 1.2 s during encounters) |
+| 2026-12-16 | Claude Code (automated screenshot review) | web-09 (pre-release) | Boss fight view over budget (103 draws) | major | fixed (77: instanced pickups + crystals, merged boss parts, recharge cells hidden in the fight) |
+| 2026-12-16 | Claude Code (automated screenshot review) | web-09 (pre-release) | THE LISTENER boss was a faint dotted shape in the dark arena | major | fixed (blue rim on the boss shader, bigger crystals) |
+| 2026-12-16 | Claude Code (automated screenshot review) | web-09 (pre-release) | Sleepers invisible inside the opaque containment tubes | major | fixed (stasis-field shell that flares as they stir) |
+| 2026-12-16 | Claude Code (automated screenshot review) | web-09 (pre-release) | Procedural Resonance Cannon blown out white by the tunnel flashlight | minor | fixed (placeholder until the teammate's visual) |
+| 2026-12-16 | Claude Code (scripted run-through) | web-09 (pre-release) | Sleepers reported as kind 'echo' (missing KIND) | minor | fixed |

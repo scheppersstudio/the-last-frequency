@@ -4,6 +4,7 @@ import { events } from '../core/EventBus.js';
 import { assets } from '../core/assets.js';
 import { normalizeObject } from '../core/normalize.js';
 import { Echo } from '../enemies/Echo.js';
+import { Boss } from '../enemies/Boss.js';
 import { FrequencyPuzzle } from '../ui/FrequencyPuzzle.js';
 import { DocumentReader } from '../ui/DocumentReader.js';
 import { FOREST_MARKINGS } from '../data/signals.js';
@@ -26,8 +27,9 @@ const NODES = [
   { id: 'B', angle: 180, target: freqOf('tree'), gain: 0.82, start: 101.7, startGain: 0.45, key: 'KEY: SURVEY MARK (TREE)' },
   { id: 'C', angle: 60, target: 61.2, gain: 0.5, start: 96.3, startGain: 0.2, key: 'KEY: MAINTENANCE TAG' },
 ];
-const WAVE = { perNode: 2, total: 6, maxAlive: 2, gap: 4.5, minDist: 9, pauseDist: 3 };
-const SPAWNS = [100, 145, 215, 260, 320, 40].map((a) => polar(a, R - 2));
+const WAVE = { pauseDist: 3 }; // node waves: encounters.js reactor_nodes (one small wave)
+const SPAWNS = [100, 145, 215, 260, 320, 40, 70, 125, 170, 190, 235, 290, 340].map((a, i) => polar(a, i < 6 ? R - 2 : 10.6));
+const RING_R = (PIT + R) / 2 + 0.2; // boss path: the middle of the walkway round the pit
 
 function polar(deg, r, y = 0) {
   const a = THREE.MathUtils.degToRad(deg);
@@ -59,7 +61,9 @@ export class ReactorScene extends BaseScene {
     this.static = new THREE.Group();
     this.static.name = 'reactor-static';
     this.root.add(this.static);
-    this.stage = 'nodes'; // nodes → choice
+    this.stage = 'boss'; // boss → nodes → choice
+    this.boss = null;
+    this.alarm = 0; // 0..1 red arena lights (boss phase 2+)
     this.tuned = [false, false, false];
     this.progress = [null, null, null]; // dial position per node (resumes where the player left it)
     this.engaged = false; // waves start when a node is first opened
@@ -84,6 +88,7 @@ export class ReactorScene extends BaseScene {
       l.pbrMaterial('reactor_wall', { color: 0x3a3f44, roughness: 0.6, metalness: 0.6 }, [1, 1]),
       l.pbrMaterial('reactor_floor', { color: 0x222629, roughness: 0.55, metalness: 0.7 }, [1, 1]),
       Echo.preload(l),
+      Boss.preload(l),
     ]);
     this.glbs = { core, panel, machinery, cables, sign, mara };
     wall.userData.tileM = 2.5;
@@ -503,11 +508,17 @@ export class ReactorScene extends BaseScene {
     g.viewModel.setHidden(false);
     this.offs.push(
       events.on('enemy:dissolved', ({ enemy }) => {
-        if (this.echoes.includes(enemy)) this.killed++;
+        if (enemy.encounter === 'reactor_nodes') this.killed++;
+        if (enemy === this.boss) this.#bossDown();
       }),
+      events.on('spawn_dig', ({ encounter }) => encounter === 'reactor_nodes' && this.spawned++),
+      events.on('boss:phase', ({ phase }) => this.#bossPhase(phase)),
       events.on('document:read', ({ id }) => id === 'doc_05' && g.mark('read_doc_05')),
     );
+    // failsafe: the cannon comes from the Deep's armory; never start the boss without it
+    if (!g.weapon.cannon.owned) g.weapon.grantCannon({ silent: true });
     if (state) {
+      this.stage = state.stage === 'nodes' || state.stage === 'choice' ? state.stage : 'boss';
       this.tuned = [...(state.tuned ?? this.tuned)];
       this.progress = [...(state.progress ?? this.progress)];
       this.killed = this.spawned = state.killed ?? 0;
@@ -515,16 +526,102 @@ export class ReactorScene extends BaseScene {
       this.flags = { ...(state.flags ?? {}) };
       this.tuned.forEach((t, i) => t && this.#lockNode(i, true));
       if (state.stage === 'choice') this.#converge(true);
+      if (this.stage === 'boss') this.#startBoss(true);
+      else this.#nodesOnline(true);
       return;
     }
-    g.objectives.set('heart-nodes', 'Tune the three nodes', 'THE HEART');
     g.mark('reactor_start');
-    this.#after(1.4, () => g.dialogue.play(['r_mara_06', 'r_elias_04', 'r_mara_07']));
-    this.#after(9, () => {
+    this.#nodesOffline();
+    this.#after(1.4, () => g.dialogue.play(['r_mara_06', 'r_elias_04']));
+    this.bossIn = 7.5; // the Listener rises 7.5 s in, or as soon as the player walks in
+  }
+
+  // --- the boss fight ----------------------------------------------------------------
+
+  #nodesOffline() {
+    for (const n of this.nodes) n.entry.enabled = false;
+  }
+
+  /** The Listener rises out of the floor on the far side. restart: from the checkpoint. */
+  #startBoss(restart = false) {
+    const g = this.game;
+    if (this.boss) return;
+    this.stage = 'boss';
+    this.bossIn = undefined;
+    this.#nodesOffline();
+    const at = polar(180, RING_R);
+    const p = g.player.position;
+    this.boss = g.enemies.add(new Boss(g, {
+      position: at, yaw: Math.atan2(p.x - at.x, p.z - at.z), arena: { center: new THREE.Vector3(), ringR: RING_R, pitR: PIT },
+    }));
+    g.combatFx?.crack(at.clone(), null, { size: 5, life: 14 });
+    g.shake(0.4);
+    g.mark('boss_start');
+    events.emit('boss:intro', { position: at.clone() });
+    events.emit('boss:start');
+    g.ui.setBoss(1);
+    // emitter cells wait until after the fight (the ring pickups replace them; saves draws)
+    for (const c of this.cells) (c.userData.held = c.visible), (c.visible = false);
+    // cells and med canisters round the ring, they come back while the fight lasts
+    for (const a of [90, 215, 300]) g.pickups.add('ammo', polar(a, R - 2.4), { respawn: 14 });
+    for (const a of [150, 255]) g.pickups.add('health', polar(a, R - 2.4), { respawn: 30 });
+    // checkpoint (objective:set saves): a death restarts the fight, not the scene
+    g.objectives.set('heart-boss', 'Defeat THE LISTENER', 'THE HEART');
+    if (!restart) {
+      this.#after(2.5, () => g.dialogue.play('r_unknown_boss'));
+      this.#after(5.5, () => g.dialogue.play('r_mara_boss'));
+    } else this.#after(1.5, () => g.dialogue.play('r_mara_boss'));
+    this.#after(6, () => {
+      if (this.stage !== 'boss') return;
+      g.ui.setHint('[2] RESONANCE CANNON · HOLD [LMB] · AIM FOR THE CRYSTALS · [SPACE] JUMP THE SHOCKWAVE');
+      this.#after(7, () => g.ui.setHint(null));
+    });
+  }
+
+  #bossPhase(phase) {
+    const g = this.game;
+    if (phase === 2) {
+      this.alarmTarget = 1;
+      g.waves.start('boss_adds');
+      g.flashlight.flicker = 1.0;
+    }
+    if (phase === 3) this.alarmTarget = 1;
+  }
+
+  #bossDown() {
+    const g = this.game;
+    if (this.stage !== 'boss') return;
+    this.boss = null;
+    g.waves.stop('boss_adds');
+    for (const e of g.enemies.list) if (!e.dead && e.state !== 'dissolve') e.hit(99);
+    g.ui.setBoss(null);
+    events.emit('boss:end');
+    this.alarmTarget = 0;
+    g.objectives.complete('heart-boss');
+    this.#after(1.2, () => g.dialogue.play(['r_elias_boss', 'r_mara_07'], { onEnd: () => this.#nodesOnline() }));
+    this.#after(9, () => this.stage === 'boss' && this.#nodesOnline());
+  }
+
+  /** After the boss: the nodes accept tuning. */
+  #nodesOnline(instant = false) {
+    const g = this.game;
+    if (this.stage === 'boss') this.stage = 'nodes';
+    for (const c of this.cells) if (c.userData.held) (c.visible = true), (c.userData.held = false);
+    for (const n of this.nodes) n.entry.enabled = true;
+    if (instant || this.flags.nodesOnline) return;
+    this.flags.nodesOnline = true;
+    g.objectives.set('heart-nodes', 'Tune the three nodes', 'THE HEART');
+    this.#after(3, () => {
       if (this.engaged) return;
       g.ui.setHint('[E] TUNE THE NODES · THE NUMBERS ARE IN WHAT YOU SAW');
       this.#after(6, () => g.ui.setHint(null));
     });
+  }
+
+  /** Spawn points for encounters.js ('ring': the walkway, away from the entrance and the bridge). */
+  spawnPoints(name) {
+    if (name !== 'ring') return [];
+    return SPAWNS.map((p) => ({ position: p.clone() }));
   }
 
   getState() {
@@ -554,7 +651,7 @@ export class ReactorScene extends BaseScene {
     if (!this.engaged) {
       this.engaged = true;
       g.mark('waves_start');
-      this.waveT = 1.2;
+      g.waves.start('reactor_nodes');
       this.#after(2.5, () => g.dialogue.play('r_unknown_03'));
     }
     g.mark(`node_${n.id}_open`);
@@ -598,6 +695,7 @@ export class ReactorScene extends BaseScene {
     const g = this.game;
     this.stage = 'choice';
     this.engaged = false;
+    this.game.waves.stop('reactor_nodes');
     for (const e of this.game.enemies.list) if (!e.dead && e.state !== 'dissolve') e.hit(99);
     this.barrierOff = instant ? 1 : 0.001;
     if (this.barrierCollider) {
@@ -622,27 +720,8 @@ export class ReactorScene extends BaseScene {
     this.game.endings.offerChoice();
   }
 
-  /** Echo waves: 2 per tuned-node stage (6 total), never more than 2 alive, from the far side. */
-  #updateWaves(dt) {
-    if (!this.engaged || this.stage !== 'nodes') return;
-    const budget = Math.min(WAVE.total, WAVE.perNode * (this.tunedCount + 1));
-    const alive = this.game.enemies.list.filter((e) => !e.dead && e.state !== 'dissolve').length;
-    this.waveT -= dt;
-    if (this.spawned >= budget || alive >= WAVE.maxAlive || this.waveT > 0) return;
-    const p = this.game.player.position;
-    const far = SPAWNS.filter((s) => s.distanceTo(p) > WAVE.minDist);
-    const at = (far.length ? far : SPAWNS).sort((a, b) => b.distanceTo(p) - a.distanceTo(p))[this.spawned % Math.max(1, Math.min(2, far.length))];
-    const yaw = Math.atan2(-(p.x - at.x), -(p.z - at.z));
-    const echo = this.game.enemies.spawnEcho({ position: at.clone(), yaw, aware: true, patrolRadius: 3 });
-    this.echoes.push(echo);
-    this.spawned++;
-    this.waveT = WAVE.gap;
-    this.game.mark(`echo_${this.spawned}`);
-    this.game.effects.burst(at.clone().setY(1), { count: 40, speed: 2.5, life: 0.8, size: 0.06, rise: 0.6 });
-    this.game.audio.staticBurst(0.5, 0.18, 1500);
-  }
-
   #guidePoint() {
+    if (this.boss && !this.boss.dead) return this.boss.feet.clone().setY(2);
     if (this.stage === 'choice') return this.maraGroup.position.clone().setY(1.2);
     const p = this.game.player.position;
     const open = this.nodes.filter((n, i) => !this.tuned[i]).sort((a, b) => a.pos.distanceTo(p) - b.pos.distanceTo(p))[0];
@@ -773,7 +852,12 @@ export class ReactorScene extends BaseScene {
         tm.fn();
       }
     }
-    this.#updateWaves(dt);
+    if (this.bossIn !== undefined && g.state === 'playing') {
+      this.bossIn -= dt;
+      if (this.bossIn <= 0 || p.z < R - 5.5) this.#startBoss();
+    }
+    if (this.boss && !this.boss.dead && this.boss.state !== 'dissolve') g.ui.setBoss(this.boss.hpFraction);
+    this.alarm += ((this.alarmTarget ?? 0) - this.alarm) * Math.min(1, dt * 1.5);
 
     // core: pulse, rings, column
     const k = this.tunedCount / 3;
@@ -791,11 +875,16 @@ export class ReactorScene extends BaseScene {
         r.rotation.y += s.y * dt * (1 + k);
         r.rotation.z += s.z * dt;
       }
-      // red warnings: slow throb, the beacons sweep
-      for (const [i, l] of this.redLights.entries()) l.intensity = 7 + Math.sin(t * 2.4 + i * Math.PI) * 4;
+      // red warnings: slow throb, the beacons sweep; the boss's phase 2 turns the arena red
+      const al = this.alarm;
+      for (const [i, l] of this.redLights.entries()) l.intensity = 7 + Math.sin(t * (2.4 + al * 3) + i * Math.PI) * 4 + al * 14;
+      if (al > 0.01) {
+        this.coreLight.color.setRGB(0.5 + al * 0.5, 0.83 - al * 0.6, 1 - al * 0.75);
+        this.coreLight.intensity *= 1 - al * 0.45;
+      } else this.coreLight.color.setHex(0x7fd4ff);
     }
     if (this.surgeT !== undefined) this.surgeT += dt;
-    for (const [i, b] of this.beacons.entries()) b.rotation.y = t * 2.2 + i;
+    for (const [i, b] of this.beacons.entries()) b.rotation.y = t * (2.2 + this.alarm * 2.5) + i;
     // beams grow from the nodes into the core
     for (const n of this.nodes) {
       if (!n.beam.visible) continue;
@@ -846,6 +935,7 @@ export class ReactorScene extends BaseScene {
 
   dispose() {
     this.offs.forEach((off) => off());
+    this.game.ui.setBoss(null);
     if (this.flashBase) this.game.flashlight.maxIntensity = this.flashBase;
     this.game.renderer.renderer.toneMappingExposure = 1;
     this.game.ui.setHint(null);

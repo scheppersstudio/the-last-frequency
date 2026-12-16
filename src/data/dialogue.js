@@ -27,6 +27,18 @@ export const DIALOGUE = {
   r_mara_08: { speaker: 'MARA', radio: false, text: 'If you stabilise it, the world hears itself again — but I stay inside. If you free us... something else wakes up.' },
   endA_mara: { speaker: 'MARA', radio: true, clear: true, text: 'You did it, Dad. I can hear the world again.' },
   endB_mara: { speaker: 'MARA', radio: false, text: 'You gave us back our voices. Now let the world speak.' },
+  // Session 09: the Echoes guard the way down (subtitle-only until VO exists)
+  f_elias_lock: { speaker: 'ELIAS', radio: false, text: "Locked. There's a frequency on the lock... the scanner can read it." },
+  f_mara_guard: { speaker: 'MARA', radio: true, text: "They're coming up out of the ground, Dad. They guard the way down. Don't let them stop you." },
+  fa_elias_grates: { speaker: 'ELIAS', radio: false, text: 'The power woke them. They are coming up through the grates!' },
+  fa_elias_ambush: { speaker: 'ELIAS', radio: false, text: 'The card... they felt me take it.' },
+  fa_mara_sleep: { speaker: 'MARA', radio: true, text: "They're asleep in the tubes. Don't run, don't shoot. Stay low and they won't wake." },
+  t_mara_09: { speaker: 'MARA', radio: true, text: 'Under the facility there is an old mine. They came up through it. All of them.' },
+  t_elias_cannon: { speaker: 'ELIAS', radio: false, text: 'A resonance cannon. Kessler built something that hits back.' },
+  t_unknown_04: { speaker: 'UNKNOWN', radio: true, whisper: true, text: '...not further... not further...' },
+  r_unknown_boss: { speaker: 'UNKNOWN', radio: true, whisper: true, text: '...it hears you... it always hears...' },
+  r_mara_boss: { speaker: 'MARA', radio: true, text: "It's blind, Dad. It hunts by sound. The crystals on its chest and back, hit the crystals!" },
+  r_elias_boss: { speaker: 'ELIAS', radio: false, text: "It's down. The nodes. Now." },
   // Elias self-talk (triggered by src/systems/SelfTalk.js; st_tunnel / st_boss wait for the planned events)
   st_wake: { speaker: 'ELIAS', radio: false, text: 'My head... the car. What happened out here?' },
   st_radio_wait: { speaker: 'ELIAS', radio: false, text: "Pick it up, Elias. Just pick up the radio." },

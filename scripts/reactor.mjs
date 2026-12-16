@@ -1,7 +1,9 @@
 // npm run test:reactor  (builds first)
 // Scripted play-through of Scene 3 (THE HEART OF THE SIGNAL) with keyboard/mouse input only:
-//   read the maintenance tag (doc_05) → tune nodes C, B, A on the FrequencyPuzzle while the Echo
-//   waves come (the puzzle suspends when one is within 3 m; it is fought and the node reopened)
+//   read the maintenance tag (doc_05) → FINAL BOSS: THE LISTENER rises (charged cannon beams at its
+//   crystals, phase-2 adds fought with the emitter, shockwaves jumped; ?smoke&dmg=3 test multiplier)
+//   → tune nodes C, B, A on the FrequencyPuzzle while a small Echo wave comes (the puzzle suspends
+//   when one is within 3 m; it is fought and the node reopened)
 //   → cross the bridge → Mara's hologram → choice A (key) → ending A → title → credits → menu;
 //   then RESTART FROM CHECKPOINT → choice B (mouse) → ending B → credits (skipped) → menu.
 // Checks: objectives + titles, every subtitle names its speaker, all ending lines heard,
@@ -93,7 +95,7 @@ async function followEnding(id, { skipCredits, seen = [] }) {
 }
 
 try {
-  await page.goto(server.resolvedUrls.local[0] + '?smoke');
+  await page.goto(server.resolvedUrls.local[0] + '?smoke&dmg=3');
   await until(() => window.__game?.state === 'playing', 'playing');
   await page.evaluate(() => {
     const g = window.__game;
@@ -115,8 +117,70 @@ try {
   const author = await d.readDoc('Read the maintenance tag', nav.doc, errors, shot('08-doc'));
   if (author !== 'MAINTENANCE TAG:') errors.push(`doc_05 author line "${author}"`);
 
-  // 2. three nodes round the ring, Echo waves on the way
-  let angle = 0;
+  // 2. THE LISTENER: the fight starts a few seconds after entering
+  await until(() => window.__game.metrics.boss_start !== undefined, 'boss rises', 20_000);
+  const cpBoss = await page.evaluate(() => window.__game.checkpoints.data?.sceneState?.stage);
+  if (cpBoss !== 'boss') errors.push(`checkpoint at the boss fight has stage ${cpBoss}`);
+  await d.equip('cannon');
+  const boss = () => page.evaluate(() => {
+    const g = window.__game;
+    const b = g.enemies.list.find((e) => e.kind === 'boss' && !e.dead && e.state !== 'dissolve');
+    if (!b) return null;
+    const cam = g.camera.getWorldPosition(g.player.position.clone());
+    const crystals = b.crystals.filter((c) => c.hp > 0).map((c) => {
+      const v = c.hb.getWorldPosition(cam.clone());
+      return [v.x, v.y, v.z, v.distanceTo(cam)];
+    }).sort((u, w) => u[3] - w[3]);
+    const p = g.player.position;
+    const rings = g.combatFx.activeRings.map((r) => Math.hypot(p.x - r.origin.x, p.z - r.origin.z) - r.r);
+    const ammo = g.pickups.list.filter((x) => x.type === 'ammo' && x.obj.visible).map((x) => [x.obj.position.x, x.obj.position.z, Math.hypot(x.obj.position.x - p.x, x.obj.position.z - p.z)]).sort((u, w) => u[2] - w[2]);
+    return { x: b.feet.x, z: b.feet.z, state: b.state, phase: b.fight, hp: b.hpFraction, crystals, rings, ammo };
+  });
+  const bt0 = (await state()).t;
+  let bossShot = false, jumps = 0;
+  for (;;) {
+    const s = await state();
+    const b = await boss();
+    if (!b) break;
+    if (s.hp <= 0) throw new Error('died fighting the boss');
+    if (s.t - bt0 > 240) throw new Error(`boss fight over 240 s (hp ${b.hp.toFixed(2)})`);
+    // shockwave ring about to reach us: jump it
+    if (b.rings.some((g) => g > 0 && g < 1.6)) {
+      await page.keyboard.press('Space');
+      jumps++;
+      await page.waitForTimeout(250);
+      continue;
+    }
+    // phase 2 adds first
+    if (s.enemies.some((e) => d.hostile(e) && Math.hypot(e.x - s.x, e.z - s.z) < 16)) {
+      await d.fight(16);
+      continue;
+    }
+    if (b.state === 'rise' || !b.crystals.length) {
+      await page.waitForTimeout(200);
+      continue;
+    }
+    if (s.w.ammo < 1) { // out of cells: run for the nearest crate
+      if (b.ammo[0]) await d.walkTo(b.ammo[0][0], b.ammo[0][1], 0.5, 20).catch(() => {});
+      else await page.waitForTimeout(300);
+      continue;
+    }
+    await d.equip('cannon');
+    const [cx, cy, cz] = b.crystals[0];
+    await d.aimAt(cx, cy, cz);
+    if (!bossShot) {
+      await page.screenshot({ path: shot('09-boss') });
+      bossShot = true;
+    }
+    await d.beam(async () => (await boss())?.crystals[0]?.slice(0, 3)); // track the crystal while charging
+  }
+  await until(() => window.__game.metrics.boss_dead !== undefined, 'boss_dead', 10_000);
+  const sb = await state();
+  console.log(`[reactor] boss down in ${(sb.m.boss_dead - sb.m.boss_start).toFixed(0)} s · beams ${d.stats.beams} · jumps ${jumps} · hp ${Math.round(sb.hp)}`);
+  await until(() => window.__game.objectives.current?.id === 'heart-nodes', 'nodes online after the boss', 20_000);
+
+  // 3. three nodes round the ring, one small Echo wave on the way
+  let angle = angleOf(await state()); // wherever the boss fight left us
   const attempts = {};
   for (const id of ORDER) {
     const n = nav.nodes.find((x) => x.id === id);
@@ -127,11 +191,11 @@ try {
   await until(() => window.__game.objectives.current?.id === 'last-frequency', 'THE LAST FREQUENCY objective', 8000);
   const waves = await page.evaluate(() => ({ spawned: window.__game.scenes.current.spawned, killed: window.__game.scenes.current.killed }));
   console.log('[reactor] nodes tuned', JSON.stringify(attempts), '| echoes', JSON.stringify(waves), '| shots', d.stats.shots, '| hp', Math.round((await state()).hp));
-  if (waves.spawned < 4) errors.push(`only ${waves.spawned} Echoes spawned during the tuning`);
+  if (waves.spawned < 2) errors.push(`only ${waves.spawned} Echoes spawned during the tuning`);
   const cpStage = await page.evaluate(() => (window.__cp = window.__game.checkpoints.data)?.sceneState?.stage);
   if (cpStage !== 'choice') errors.push(`checkpoint at the choice has stage ${cpStage}`);
 
-  // 3. Mara → choice A (keyboard)
+  // 4. Mara → choice A (keyboard)
   await meetMara(nav);
   await page.screenshot({ path: shot('08-choice') });
   await page.keyboard.press('KeyA');
@@ -146,7 +210,7 @@ try {
   console.log('[reactor] ending A phases', phasesA.join(' → '), '| scene', await page.evaluate(() => window.__game.scenes.currentKey));
   for (const k of ['ending_A', 'radio_silent']) if (mA[k] === undefined) errors.push(`ending A: no ${k} milestone`);
 
-  // 4. restart from checkpoint → choice B (mouse)
+  // 5. restart from checkpoint → choice B (mouse)
   await page.evaluate(() => { window.__game.checkpoints.data = window.__cp; return window.__game.restartFromCheckpoint(); });
   await until(() => window.__game.scenes.currentKey === 'reactor' && window.__game.state === 'playing' && !window.__game.transitioning, 'reactor from checkpoint', 20_000);
   if ((await page.evaluate(() => window.__game.objectives.current?.id)) !== 'last-frequency') errors.push('checkpoint restore lost THE LAST FREQUENCY objective');
@@ -163,7 +227,7 @@ try {
   const log = await page.evaluate(() => window.__log);
   console.log('[reactor] objectives', log.objectives.map((o) => `${o[0]}:${o[1]}`).join(' → '));
   console.log('[reactor] lines', log.lines.map(([sp]) => sp).join(', '));
-  for (const want of [['heart-nodes', 'THE HEART'], ['last-frequency', 'THE LAST FREQUENCY']]) {
+  for (const want of [['heart-boss', 'THE HEART'], ['heart-nodes', 'THE HEART'], ['last-frequency', 'THE LAST FREQUENCY']]) {
     const o = log.objectives.find((x) => x[0] === want[0]);
     if (!o) errors.push(`objective ${want[0]} never set`);
     else if (o[1] !== want[1]) errors.push(`objective ${want[0]} title ${o[1]}`);

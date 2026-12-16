@@ -23,7 +23,10 @@ export class CheckpointSystem {
       sceneState: scene.getState?.() ?? null,
       objectives: g.objectives.snapshot(),
       player: { position: p.position.clone(), yaw: p.yaw, pitch: 0 },
-      weapon: { unlocked: g.weapon.unlocked, charges: g.weapon.charges, held: g.viewModel.current },
+      weapon: {
+        unlocked: g.weapon.unlocked, charges: g.weapon.charges, held: g.viewModel.current, slot: g.weapon.slot,
+        cannon: g.weapon.cannon.owned, ammo: g.weapon.cannon.ammo,
+      },
     };
     events.emit('checkpoint:saved', { scene: this.data.scene });
   }
@@ -47,7 +50,10 @@ export class CheckpointSystem {
           g.objectives.restore(cp.objectives);
           g.weapon.charges = cp.weapon.charges;
           if (cp.weapon.unlocked) g.weapon.unlocked = true;
-          if (cp.weapon.held) g.viewModel.equip(cp.weapon.held, true);
+          // the scene may hand out the cannon itself (reactor); a restore never takes it away
+          if (cp.weapon.cannon) g.weapon.grantCannon({ silent: true, ammo: Math.max(cp.weapon.ammo, g.weapon.cannon.ammo) });
+          if (cp.weapon.slot) g.weapon.slot = cp.weapon.slot === 'cannon' && !g.weapon.cannon.owned ? 'emitter' : cp.weapon.slot;
+          if (cp.weapon.held) g.viewModel.equip(cp.weapon.held === 'cannon' && !g.weapon.cannon.owned ? 'emitter' : cp.weapon.held, true);
         },
       });
     } finally {

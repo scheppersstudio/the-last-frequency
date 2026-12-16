@@ -2,11 +2,13 @@
 // Scripted play-through of Scene 2 with keyboard/mouse input only:
 //   stairs → generator room → frequency puzzle (tuned by reading the MHz readout and the match
 //   meter, like a player) → power → lab (documents, the Lost, access card; Echoes fought with the
-//   emitter) → Mara's note + security door → crouch past the Listener → elevator → reactor.
-// Checks: objective order + titles, every subtitle has a speaker, the Listener never hears the
-// player, no console errors. Screenshots: reports/06-puzzle.png, 06-doc.png, 06-lost.png, 06-listener.png.
+//   emitter; 3 crawl out of the corridor grates after power, 3 ambush in the lab after the card) →
+//   Mara's note + security door → crouch past the sleepers in the tubes → elevator → the Deep.
+// Checks: objective order + titles, every subtitle has a speaker, no sleeper wakes, both encounters
+// cleared, no console errors. Screenshots: reports/06-puzzle.png, 06-doc.png, 06-lost.png, 06-sleepers.png.
 import { preview } from 'vite';
 import { chromium } from 'playwright';
+import { makeDriver } from './lib/drive.mjs';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -41,89 +43,9 @@ const state = () => page.evaluate(() => {
     objective: g.objectives.current?.id, modal: !!g.modal, enemies, vm: g.viewModel.current, gstate: g.state, ck: p.crouchK,
   };
 });
-const until = (fn, what, timeout = 30_000) => page.waitForFunction(fn, null, { timeout, polling: 100 }).catch(() => {
-  throw new Error(`timed out waiting for ${what}`);
-});
-const release = async (keys) => { for (const k of keys) await page.keyboard.up(k); };
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const yawTo = (s, x, z) => Math.atan2(-(x - s.x), -(z - s.z));
-const eye = (s) => s.y + 1.6 - 0.6 * s.ck;
-const pitchTo = (s, x, y, z) => Math.atan2(y - eye(s), Math.hypot(x - s.x, z - s.z));
-
-async function turnStep(dYaw, dPitch) {
-  const keys = [];
-  if (Math.abs(dYaw) > 0.012) keys.push([dYaw > 0 ? 'ArrowLeft' : 'ArrowRight', Math.abs(dYaw) / 1.9]);
-  if (Math.abs(dPitch) > 0.02) keys.push([dPitch > 0 ? 'ArrowUp' : 'ArrowDown', Math.abs(dPitch) / 1.4]);
-  if (!keys.length) return true;
-  for (const [k] of keys) await page.keyboard.down(k);
-  await page.waitForTimeout(Math.max(8, Math.min(150, Math.max(...keys.map(([, s]) => s)) * 1000)));
-  await release(keys.map(([k]) => k));
-  return false;
-}
-async function aim(yawFn, pitchFn, tries = 80) {
-  for (let i = 0; i < tries; i++) {
-    const q = await state();
-    if (await turnStep(wrap(yawFn(q) - q.yaw), pitchFn(q) - q.pitch)) return q;
-  }
-  return state();
-}
-const aimAt = (x, y, z) => aim((q) => yawTo(q, x, z), (q) => pitchTo(q, x, y, z));
-
-let crouch = false;
-let shots = 0;
-/** Fights any Echo (not the Listener) that comes for the player. */
-async function fight() {
-  for (let n = 0; n < 400; n++) {
-    const s = await state();
-    const e = s.enemies.filter((x) => x.kind === 'echo')
-      .map((x) => ({ ...x, d: Math.hypot(x.x - s.x, x.z - s.z) }))
-      .filter((x) => x.d < 11 && (x.state !== 'patrol' && x.state !== 'idle' || x.d < 7)).sort((a, b) => a.d - b.d)[0];
-    if (!e) return;
-    if (s.hp <= 0) throw new Error('player died fighting an Echo');
-    const dYaw = wrap(yawTo(s, e.x, e.z) - s.yaw);
-    const dPitch = pitchTo(s, e.x, e.y + 1.15, e.z) - s.pitch;
-    const aligned = Math.abs(dYaw) < Math.max(0.03, 0.3 / e.d) && Math.abs(dPitch) < 0.09;
-    if (aligned && e.state !== 'stunned') {
-      await page.mouse.down();
-      await page.mouse.up();
-      shots++;
-      await page.waitForTimeout(480);
-    } else if (await turnStep(dYaw, dPitch)) await page.waitForTimeout(40);
-  }
-}
-
-/** Turn towards (x, z), then hold W (and C when sneaking) with small steering corrections. */
-async function walkTo(x, z, stop = 0.45, maxT = 60) {
-  await aim((q) => yawTo(q, x, z), () => 0);
-  const keys = ['KeyW', ...(crouch ? ['KeyC'] : [])];
-  for (const k of keys) await page.keyboard.down(k);
-  const t0 = (await state()).t;
-  for (;;) {
-    const q = await state();
-    if (Math.hypot(x - q.x, z - q.z) < stop) break;
-    if (q.t - t0 > maxT) throw new Error(`stuck walking to ${x},${z} (at ${q.x.toFixed(1)},${q.z.toFixed(1)})`);
-    if (!crouch && q.enemies.some((e) => e.kind === 'echo' && Math.hypot(e.x - q.x, e.z - q.z) < (e.state === 'patrol' || e.state === 'idle' ? 7 : 11))) {
-      await release(['KeyW', 'ArrowLeft', 'ArrowRight']);
-      await fight();
-      await aim((qq) => yawTo(qq, x, z), () => 0);
-      await page.keyboard.down('KeyW');
-      continue;
-    }
-    const d = wrap(yawTo(q, x, z) - q.yaw);
-    await page.keyboard[d > 0.04 ? 'down' : 'up']('ArrowLeft');
-    await page.keyboard[d < -0.04 ? 'down' : 'up']('ArrowRight');
-    await page.waitForTimeout(25);
-  }
-  await release([...keys, 'ArrowLeft', 'ArrowRight']);
-}
-const path = async (pts, stop) => { for (const [x, z] of pts) await walkTo(x, z, stop); };
-
-/** Look at a thing and press E once its prompt is focused. */
-async function use(prompt, [x, y, z]) {
-  await aimAt(x, y, z);
-  await until(`window.__game.interaction.focused?.prompt === ${JSON.stringify(prompt)}`, `prompt "${prompt}"`, 8000);
-  await page.keyboard.press('KeyE');
-}
+const drv = makeDriver(page);
+const { until, aimAt, walkTo, path, use } = drv;
+const setCrouch = drv.setCrouch;
 async function readDoc(prompt, at, screenshot) {
   await use(prompt, at);
   await until(() => !!document.querySelector('#terminal.doc'), 'document overlay', 5000);
@@ -189,7 +111,7 @@ try {
   // record objectives and subtitles by wrapping the game's own calls
   await page.evaluate(() => {
     const g = window.__game;
-    window.__log = { objectives: [], lines: [], alerts: 0, listenerStates: new Set() };
+    window.__log = { objectives: [], lines: [] };
     const set = g.objectives.set.bind(g.objectives);
     g.objectives.set = (id, text, title) => { window.__log.objectives.push([id, title]); return set(id, text, title); };
     const say = g.ui.setSubtitle.bind(g.ui);
@@ -197,7 +119,7 @@ try {
   });
   await page.evaluate(() => window.__game.scenes.load('facility'));
   await until(() => window.__game.scenes.currentKey === 'facility' && !window.__game.transitioning, 'facility loaded');
-  await page.keyboard.press('Digit2'); // emitter in hand
+  await page.keyboard.press('Digit1'); // emitter in hand
   await until(() => window.__game.dialogue.current?.id === 'fa_mara_04' || window.__log.lines.some((l) => l[0] === 'MARA'), 'MARA line', 10_000);
 
   // waypoints come from the scene (the layout lives in FacilityScene, not here)
@@ -231,7 +153,11 @@ try {
   await page.waitForTimeout(700);
   await page.screenshot({ path: shot('06-lost') });
   await path(nav.toTerminal);
-  await readDoc('Read terminal log', nav.terminal);
+  // the lab ambush can leave the player off the mark: one retry from the stand point
+  await readDoc('Read terminal log', nav.terminal).catch(async () => {
+    await walkTo(...nav.toTerminal[0], 0.3);
+    await readDoc('Read terminal log', nav.terminal);
+  });
   await until(() => window.__game.objectives.current?.id === 'the-lost', 'THE LOST objective', 5000);
 
   // 4. Mara's note + security door
@@ -243,28 +169,25 @@ try {
   await until(() => window.__game.metrics.door_open !== undefined, 'security door', 5000);
   await page.waitForTimeout(2200);
 
-  // 5. crouch-walk past the Listener along the east wall
+  // 5. crouch-walk past the sleepers in the containment tubes, along the east wall
   await page.evaluate(() => {
-    const l = window.__game.scenes.current.listener;
-    window.__log.listener = l;
-    const orig = l.onStateChange.bind(l);
-    l.onStateChange = (st, prev) => { window.__log.listenerStates.add(st); if (st === 'detect' || st === 'chase') window.__log.alerts++; return orig(st, prev); };
+    window.__log.sleepers = window.__game.enemies.list.filter((e) => e.kind === 'sleeper').length;
   });
-  crouch = true;
+  setCrouch(true);
   await path([[0, -35.5], [6.3, -37.5], [6.4, -47]], 0.6);
-  await aimAt(0, 1.4, -48);
+  await aimAt(4.5, 1.2, -48.2);
   await page.waitForTimeout(400);
-  await page.screenshot({ path: shot('06-listener') });
+  await page.screenshot({ path: shot('06-sleepers') });
   await path([[6.4, -61.5], [0.6, -64.5], [0.3, -67.4]], 0.5);
-  crouch = false;
+  setCrouch(false);
   await use('Take the elevator down', [1.25, 1.25, -68.94]);
-  await until(() => window.__game.scenes.currentKey === 'reactor' && !window.__game.transitioning, 'reactor scene', 20_000);
+  await until(() => window.__game.scenes.currentKey === 'tunnel' && !window.__game.transitioning, 'tunnel scene', 20_000);
 
-  const log = await page.evaluate(() => ({ ...window.__log, listenerStates: [...window.__log.listenerStates], listener: null }));
+  const log = await page.evaluate(() => ({ ...window.__log, wakes: window.__game.metrics.sleeper_wake !== undefined ? 1 : 0 }));
   const s = await state();
   console.log('[facility] objectives', log.objectives.map((o) => o.join(':')).join(' → '));
   console.log('[facility] lines', log.lines.map(([sp]) => sp).join(', '));
-  console.log('[facility] note author:', note, '| shots', shots, '| hp', Math.round(s.hp), '| listener states', log.listenerStates.join(','));
+  console.log('[facility] note author:', note, '| shots', drv.stats.shots, '| hp', Math.round(s.hp), '| sleepers', log.sleepers, '| corridor', s.m.facility_corridor_clear, 'lab', s.m.facility_lab_clear);
   const ids = log.objectives.map((o) => o[0]);
   let at = -1;
   for (const [id, title] of EXPECTED) {
@@ -277,7 +200,9 @@ try {
   for (const [sp, text] of log.lines) if (!sp) errors.push(`subtitle without speaker: ${text}`);
   for (const sp of ['MARA', 'ELIAS', 'THE LOST', 'UNKNOWN']) if (!log.lines.some((l) => l[0] === sp)) errors.push(`no ${sp} line heard`);
   if (log.lines.filter((l) => l[0] === 'MARA').length < 2) errors.push('expected both MARA facility lines');
-  if (log.alerts > 0) errors.push(`the Listener heard the player (${log.alerts}x) while sneaking`);
+  if (log.wakes > 0) errors.push('a sleeper woke while the player crept past');
+  if (log.sleepers < 3) errors.push(`expected sleepers in the containment tubes, got ${log.sleepers}`);
+  for (const k of ['facility_corridor_wave1', 'facility_corridor_clear', 'facility_lab_clear']) if (s.m[k] === undefined) errors.push(`milestone ${k} missing`);
   console.log('[facility] milestones', s.m);
 } catch (err) {
   errors.push(`facility script: ${err.message}`);

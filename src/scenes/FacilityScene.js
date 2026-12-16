@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { BaseScene } from './BaseScene.js';
 import { events } from '../core/EventBus.js';
 import { Echo } from '../enemies/Echo.js';
-import { Listener } from '../enemies/Listener.js';
 import { instancedFromGLB, fitGLB, mergeStatic } from './forest/props.js';
 import { FrequencyPuzzle } from '../ui/FrequencyPuzzle.js';
 import { DocumentReader } from '../ui/DocumentReader.js';
@@ -40,6 +39,7 @@ const LIFT = { w: 1.6, z1: -69 };
 const DOOR_W = 1.6;
 const SEC_W = 2.4; // security door opening
 const PUZZLE_FREQ = Number(FOREST_MARKINGS[0].label); // 147.3, seen on the tree in the forest
+const SLEEPER_TUBES = [[-4.5, -43.6], [4.5, -48.2], [-4.5, -52.8], [4.5, -39]]; // tubes with an Echo inside
 
 /** GLB props: how each is sized (normalize spec) and turned to face +z. */
 const PROPS = {
@@ -67,7 +67,8 @@ const _guide = new THREE.Vector3();
  *  GENERATOR ROOM: frequency puzzle (147.3 MHz, from the forest markings) restores power: corridor
  *    lights flicker on, the lab unlocks and two Echoes start patrolling the corridor.
  *  LAB: Project Lullaby records, the Lost (hologram in a containment tube), the access card.
- *  SECURITY DOOR (card) → CONTAINMENT HALL guarded by the blind Listener → ELEVATOR → reactor.
+ *  SECURITY DOOR (card) → CONTAINMENT HALL: Echoes asleep in the tubes (Sleepers; crouch past) → ELEVATOR → the Deep.
+ * Combat (encounters.js): power on → 3 crawl out of the corridor grates; taking the card → lab ambush of 3.
  * Objectives: BELOW ZERO → PROJECT LULLABY → THE LOST → HER VOICE → THE HEART.
  * Lighting: emissive strips/panels + 3 small point lights (no shadows); the flashlight does the rest.
  * Static geometry is merged per material (~10 draws); repeated GLB props are instanced.
@@ -114,7 +115,6 @@ export class FacilityScene extends BaseScene {
       l.pbrMaterial('facility_floor', { color: 0x2a2b2c, roughness: 0.7, metalness: 0.2 }),
       l.pbrMaterial('metal_rust', { color: 0x3d4238, roughness: 0.7, metalness: 0.4 }),
       Echo.preload(l),
-      Listener.preload(l),
     ]);
     this.glbs = glbs;
     wall.userData.tileM = 2.5;
@@ -139,6 +139,7 @@ export class FacilityScene extends BaseScene {
     this.#shell();
     this.#stairwell();
     this.#corridor();
+    this.#grates();
     this.#generatorRoom();
     this.#lab();
     this.#securityDoor();
@@ -332,6 +333,17 @@ export class FacilityScene extends BaseScene {
       prompt: 'Lab door',
       onInteract: () => !this.power && this.#denied('NO POWER — DOOR LOCKED'),
     });
+  }
+
+  /** Floor grates in the corridor: where the Echoes crawl up once the power wakes them. */
+  #grates() {
+    const { dark } = this.mats;
+    this.grates = [TUBES[0] - 2.2, TUBES[0] + 2.4, J1 - JN / 2 + 0.6, TUBES[1] - 2.2, TUBES[1] + 2.4, (ANTE + CORRIDOR_END) / 2]
+      .map((z) => new THREE.Vector3(0, 0, z));
+    for (const p of this.grates) {
+      this.#b([1.0, 0.025, 0.8], [p.x, 0.028, p.z], dark, { collider: false, receive: true });
+      for (let i = -3; i <= 3; i++) this.#b([0.92, 0.03, 0.03], [p.x, 0.045, p.z + i * 0.1], this.mats.rust, { collider: false });
+    }
   }
 
   #generatorRoom() {
@@ -724,6 +736,18 @@ export class FacilityScene extends BaseScene {
         if (enemy === this.listener) this.listenerDead = true;
       }),
     );
+    g.waves.restore(state?.completed ?? []);
+    g.waves.arm('facility_corridor', {
+      when: () => this.power,
+      onStart: () => {
+        g.flashlight.flicker = 1.0;
+        this.#after(0.8, () => g.dialogue.play('fa_elias_grates'));
+      },
+    });
+    const taken = new Set(state?.pickups ?? []);
+    for (const [id, x, z] of [['f_hp1', GEN.x0 + 1.2, GEN.door - 2.5], ['f_hp2', LAB.x1 - 1.6, LAB.z1 + 1.4], ['f_hp3', -1.4, ANTE + 0.8]]) {
+      if (!taken.has(id)) g.pickups.add('health', new THREE.Vector3(x, 0, z), { id });
+    }
     if (!state) {
       g.objectives.set('restore-power', 'Restore power', 'BELOW ZERO');
       this.#after(1.6, () => g.dialogue.play('fa_mara_04'));
@@ -746,6 +770,7 @@ export class FacilityScene extends BaseScene {
     return {
       stage: this.stage, power: this.power, docs: [...this.docs], card: this.card, lostSeen: this.lostSeen,
       doorOpen: this.doorOpen, echoesKilled: this.echoesKilled, listenerDead: this.listenerDead, flags: { ...this.flags },
+      completed: [...this.game.waves.completed], pickups: this.game.pickups.taken(),
     };
   }
 
@@ -781,7 +806,6 @@ export class FacilityScene extends BaseScene {
     }
     this.consoleEntry.prompt = 'Frequency console';
     this.labDoorEntry.enabled = false;
-    for (let i = 0; i < 2 - this.echoesKilled; i++) this.#spawnCorridorEcho(i);
     if (instant) return;
     g.mark('power');
     g.audio.staticBurst(0.8, 0.2, 400);
@@ -823,6 +847,13 @@ export class FacilityScene extends BaseScene {
     this.game.audio.beep(1500, 0.06, 0.08);
     this.game.ui.toast('ACCESS CARD — LEVEL 3 CONTAINMENT', 3);
     this.#progress();
+    // the moment the card leaves its tray they come up through the lab floor
+    this.game.waves.start('facility_lab', {
+      onStart: () => {
+        this.game.flashlight.flicker = 0.9;
+        this.#after(0.6, () => this.game.dialogue.play('fa_elias_ambush'));
+      },
+    });
   }
 
   /** Objective chain; later beats can arrive first (any order), so loop until nothing changes. */
@@ -866,12 +897,7 @@ export class FacilityScene extends BaseScene {
     this.physics.world.removeCollider(this.secDoorCollider, false);
     g.interaction.unregister(this.readerEntry);
     g.interaction.unregister(this.doorEntry);
-    if (!this.listenerDead) {
-      this.listener = g.enemies.spawnListener({
-        position: new THREE.Vector3(0, 0, -47), yaw: Math.PI,
-        route: [new THREE.Vector3(0, 0, -41.5), new THREE.Vector3(1.4, 0, -49), new THREE.Vector3(0, 0, -56), new THREE.Vector3(-1.4, 0, -49)],
-      });
-    }
+    this.#spawnSleepers();
     if (instant) return;
     g.mark('door_open');
     g.audio.staticBurst(0.6, 0.15, 500);
@@ -881,9 +907,9 @@ export class FacilityScene extends BaseScene {
       g.objectives.set('her-voice', 'Get past the containment hall', 'HER VOICE');
       this.stage = 'hall';
     }
-    this.#after(1.2, () => g.dialogue.play('fa_mara_05'));
+    this.#after(1.2, () => g.dialogue.play('fa_mara_sleep'));
     this.#after(1.4, () => {
-      g.ui.setHint('[C] CROUCH — MOVE SLOWLY, IT HEARS YOU');
+      g.ui.setHint('[C] CROUCH — DON\'T WAKE THEM');
       this.#after(7, () => g.ui.setHint(null));
     });
   }
@@ -894,7 +920,44 @@ export class FacilityScene extends BaseScene {
     g.objectives.complete('her-voice');
     g.objectives.complete('the-heart');
     g.audio.beep(660, 0.2, 0.1);
-    g.scenes.load('reactor');
+    g.scenes.load('tunnel'); // THE DEEP: the old mine below, then the reactor
+  }
+
+  /**
+   * Containment hall: Echoes asleep in four of the tubes. Noise near one (walking upright, sprinting,
+   * shots) fills its stir meter until it breaks out; at most three ever wake. Crouching is silent.
+   */
+  #spawnSleepers() {
+    const g = this.game;
+    this.sleepers = SLEEPER_TUBES.map(([x, z]) => {
+      const s = Math.sign(x);
+      return g.enemies.spawn('sleeper', {
+        position: new THREE.Vector3(x, 0, z), yaw: -s * Math.PI / 2,
+        front: new THREE.Vector3(x - s * 1.7, 0, z),
+        canWake: () => this.sleepers.filter((e) => !e.asleep).length < 3,
+      });
+    });
+    this.offs.push(events.on('sleeper:wake', () => {
+      g.mark('sleeper_wake');
+      if (!this.flags.wakeHint) {
+        this.flags.wakeHint = true;
+        g.ui.setHint('[C] CROUCH — STAY LOW, THEY HEAR YOU');
+        this.#after(5, () => g.ui.setHint(null));
+      }
+    }));
+  }
+
+  /** Spawn points for encounters.js: corridor floor grates, the lab floor. */
+  spawnPoints(name) {
+    if (name === 'grates') return this.grates.map((p) => ({ position: p }));
+    if (name === 'lab') {
+      const tb = this.docObjs.doc_01.position;
+      return [
+        [LAB.x0 + 3.8, LAB.door + 0.4], [this.lostPos.x - 2.2, this.lostPos.z], [this.termPos.x - 0.9, this.termPos.z - 1.6],
+        [tb.x + 0.9, tb.z - 1.0], [0, LAB.door - 1.5], [0, LAB.door + 2],
+      ].map(([x, z]) => ({ position: new THREE.Vector3(x, 0, z) }));
+    }
+    return [];
   }
 
   /** Scanner points the way: the next door towards the current goal. */

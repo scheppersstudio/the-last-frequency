@@ -361,3 +361,50 @@
 - **Problems:** the dirt take has soft crunchy attacks, so only 2 steps passed the 30 % onset threshold (16 % for dirt finds 9). A one-gain-per-surface level left a 13 dB spread between steps, which sounded like limping; each step is now levelled on its own. `test:audio report` hung (browser left open), fixed.
 - **Decisions:** the bob-synced stride (1.05 m) replaces the 0.72 m distance stride from A2. At 3.2 m/s that one sounded like jogging.
 - **Checks:** `npm run build`, `test:smoke`, `test:opening` pass. `test:audio` shows steps on asphalt, dirt, concrete and metal.
+## 2026-12-16: 09 combat expansion (ground spawns, THE DEEP, Resonance Cannon, boss)
+- **Goal:** about 12–15 minutes of play with real fights. The Echoes crawl up out of the ground to guard the way down.
+- **Built:**
+  - **Build size:** one `npm run optimize` for models/raw + models/ext → `public/assets/models` (`optimize-ext.mjs` is now a wrapper). Raw and ext are excluded from the manifest and deleted from `dist/`. dist went from 199 MB to 58 MB (models 169 → 17 MB; audio 7.7, textures 18, hdri 6.6).
+  - **Spawns + waves:** `WaveDirector` with data in `src/data/encounters.js` (waves, maxAlive, gap, spawn points, zone/mark triggers). `CombatFX` adds rise-from-ground/wall emergence, dirt + blue static, a crack decal and shockwave rings. Corpses dissolve and are removed.
+  - **Variants** (`enemies/variants.js`, same echo.glb):
+    - Brute: ×1.3, darker, 6 hits, 25 dmg.
+    - Crawler: ×0.9, hunched Shamble, fast, 2 hits.
+    - Sleeper: sleeps in a containment tube with a stasis-field shell; noise wakes it, max 3; crouching is silent.
+    - One Echo attacks at a time; the others hold just out of reach.
+  - **Encounters:**
+    - Forest hatch lock (`HatchLock.js`, the one hook in ForestScene): scanner label 88.6, live puzzle, 2 waves (3, then 2 + a Brute); the puzzle pauses within 3 m.
+    - Facility: 3 Echoes out of the corridor grates after power, a lab ambush on taking the card, sleepers replace the Listener in the containment hall.
+    - THE DEEP (`TunnelScene.js`): 60 m mine tunnel, armory with the cannon and doc_06, a 5-Echo wall ambush incl. a Brute, then the reactor door.
+  - **Resonance Cannon:** slot 2 or the wheel. Hold LMB 1 s then release to fire; 5/8 cells; one-shots Echo/Crawler, two-shots a Brute. HUD lists both weapons plus a charge bar. Emitter recharge drops to 1.2 s while an encounter runs. Procedural held model is a placeholder.
+  - **Boss:** THE LISTENER (`Boss.js`, procedural 4 m; no listener.glb) has an HP bar, hunts by sound and has 3 crystal weak points.
+    - Phase 1: slam (35 dmg) + a shockwave ring to jump.
+    - Phase 2: roar, red alarm, 2 waves of 3.
+    - Phase 3: charges and double rings.
+    - Ammo/med crates respawn; there is a checkpoint at the start. On death it dissolves, then the nodes (1 small wave), Mara and the endings.
+  - **Pickups:** instanced health and cannon cells (2–3 per section).
+  - **Audio events:** all 15 requested events emitted, plus the bus events the AudioManager already listens to. New subtitle lines without VO yet: f_elias_lock, f_mara_guard, fa_elias_grates, fa_elias_ambush, fa_mara_sleep, t_mara_09, t_elias_cannon, t_unknown_04, r_unknown_boss, r_mara_boss, r_elias_boss.
+- **Tools / models:** Claude Code. Poly Haven Rock Face 03 (CC0, 1k). No gun_cannon.glb or listener.glb existed, so both are procedural.
+- **Problems → fixes:**
+  - The boss's `phase` collided with Echo's gait phase (renamed to `fight`).
+  - The boss view had 103 draws; fixed with instanced pickups and crystals, merged boss parts and hidden reactor cells.
+  - Boss, sleepers and cannon were unreadable in screenshots; fixed with a rim shader, stasis shells and toned-down materials.
+  - The test bot died to 3 simultaneous swings; fixed with the attack token, quicker combat recharge, and a driver "mouse flick" for big turns.
+  - Sleeper had no KIND.
+- **Tests:** `scripts/lib/drive.mjs` now fights every kind and uses the cannon. Updates:
+  - test:opening: hatch tune + 2 waves.
+  - test:facility: grates, lab ambush, sleepers crouch path.
+  - test:tunnel: new.
+  - test:reactor: boss with `?smoke&dmg=3`, then nodes + both endings.
+  - All six pass when run one at a time.
+- **Look (Medium):**
+
+  | View | Draws | Tris | FPS |
+  | --- | --- | --- | --- |
+  | tunnel arrive | 51 | 21k | 60 |
+  | tunnel armory | 43 | 21k | 60 |
+  | tunnel ambush | 56 | 50k | 56 |
+  | tunnel door | 45 | 49k | 60 |
+  | boss | 77 | 108k | 54 |
+  | sleepers hall | 45 | 107k | 60 |
+  | forest smoke | 85 | — | — |
+- **Merge:** rebased onto the teammate's session 10 (new ViewModel: radio in the left hand, gun stays out). ViewModel is untouched. WeaponSystem shows/hides the cannon slot itself and no longer swaps to the radio while scanning. Their `military_crate` cap moved into the unified optimize.mjs. All six tests were re-run after the merge and pass.

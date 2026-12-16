@@ -22,6 +22,9 @@ import { HealthSystem } from '../systems/HealthSystem.js';
 import { CheckpointSystem } from '../systems/CheckpointSystem.js';
 import { Effects } from '../systems/Effects.js';
 import { EnemySystem } from '../enemies/EnemySystem.js';
+import { CombatFX } from '../systems/CombatFX.js';
+import { WaveDirector } from '../systems/WaveDirector.js';
+import { Pickups } from '../systems/Pickups.js';
 import { UI } from '../ui/UI.js';
 import { DebugOverlay } from '../ui/DebugOverlay.js';
 
@@ -72,11 +75,17 @@ export class Game {
 
     this.audio = new AudioManager(this);
     this.effects = new Effects(this.scene);
+    this.combatFx = new CombatFX(this.scene);
     this.interaction = new InteractionSystem(this);
     this.scanner = new ScannerSystem(this);
     this.weapon = new WeaponSystem(this);
     this.health = new HealthSystem(this);
     this.enemies = new EnemySystem(this);
+    this.waves = new WaveDirector(this);
+    this.pickups = new Pickups(this);
+    // test-only damage multiplier (?smoke&dmg=4): lets the scripted boss fight finish quickly
+    const dmg = Number(new URLSearchParams(location.search).get('dmg'));
+    if (this.smoke && dmg > 0) this.weapon.damageScale = dmg;
     this.objectives = new ObjectiveSystem(this);
     this.dialogue = new DialogueSystem(this);
     this.endings = new EndingSystem(this);
@@ -332,7 +341,10 @@ export class Game {
     this.weapon.update(dt, playing);
     this.health.update(dt, world);
     this.enemies.update(dt, world);
+    this.waves.update(dt, world);
+    this.pickups.update(dt, playing);
     this.effects.update(this.state === 'paused' ? 0 : dt);
+    this.combatFx.update(this.state === 'paused' ? 0 : dt);
     this.scanner.update(dt, playing);
     this.dialogue.update(dt);
     this.selfTalk.update(dt);

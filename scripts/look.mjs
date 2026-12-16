@@ -1,9 +1,11 @@
-// npm run look -- <prefix> [forest|facility|reactor]   (after npm run build)
+// npm run look -- <prefix> [forest|facility|tunnel|reactor]   (after npm run build)
 // Fixed views on Medium: saves reports/<prefix>-<view>.png and prints draw calls / triangles /
 // FPS per view (+ SPLIT / BREAKDOWN / TRIS env for the heaviest draw sources).
 //   forest:   start, car, sign, crate, mid-path, tower, cabin
 //   reactor:  entrance, node A with two beams, across the ring, the core platform with Mara
 //   facility: corridor (emergency light), generator room, junction, lab (the Lost), lab seen from the door, hall
+//   tunnel:   arrival from the lift, armory, the wall ambush (triggered), the reactor door
+//   reactor also: boss (the Listener risen, fight running)
 import { preview } from 'vite';
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';
@@ -11,25 +13,34 @@ import { resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const prefix = process.argv[2] || 'look';
 const pathX = (z) => Math.sin(z * 0.045) * 2.6;
-const sceneName = process.argv[3] || (prefix.includes('facility') ? 'facility' : prefix.includes('reactor') ? 'reactor' : 'forest');
+const sceneName = process.argv[3] || (prefix.includes('facility') ? 'facility' : prefix.includes('tunnel') ? 'tunnel' : prefix.includes('reactor') || prefix.includes('boss') ? 'reactor' : 'forest');
 const LIT = { stage: 'lab', power: true };
 const HALL = { stage: 'hall', power: true, card: true, doorOpen: true, docs: ['doc_01', 'doc_03', 'doc_04'], lostSeen: true };
 // [name, [x, z] | null, look-at [x, y, z], facility state (null = new game), feet y]
 const TWO = { stage: 'nodes', tuned: [true, true, false], engaged: false };
 const CHOICE = { stage: 'choice', tuned: [true, true, true], flags: { maraSpoke: true } };
+const BOSS = { stage: 'boss' };
 const REACTOR = [
-  ['entrance', [0, 12.4], [0, 5.2, 0], null],
+  ['boss', [3.2, 11.4], [-3, 2.2, -8], BOSS],
+  ['entrance', [0, 12.4], [0, 5.2, 0], TWO],
   ['nodes', [-9.8, 8.4], [3, 4.6, -4], TWO],
   ['ring', [11.6, -3.2], [-3, 3.5, 3], TWO],
   ['heart', [0, 8.6], [0, 2.4, 0], CHOICE],
 ];
-const ONLY = process.env.ONLY; const VIEWS0 = sceneName === 'reactor' ? REACTOR : sceneName === 'facility' ? [
+const TUNNEL = [
+  ['arrive', [0, 1.8], [0, 1.4, -20], null],
+  ['armory', [-2.4, -23], [-7.4, 1.0, -23], null],
+  ['ambush', [0, -31.5], [0, 1.2, -42], null],
+  ['door', [0, -55], [0, 1.4, -63], null],
+];
+const ONLY = process.env.ONLY; const VIEWS0 = sceneName === 'reactor' ? REACTOR : sceneName === 'tunnel' ? TUNNEL : sceneName === 'facility' ? [
   ['corridor', [0, -1.0], [0, 1.4, -20], null],
   ['generator', [-3.2, -9.6], [-7.5, 0.9, -15.5], null],
   ['junction', [0, -10.4], [-3, 1.2, -13.5], LIT],
   ['lab', [4.2, -30.2], [8.3, 1.5, -22.5], LIT],
   ['labdoor', [-0.6, -26.8], [6, 1.2, -28.3], LIT],
   ['hall', [0.6, -36.2], [0, 1.4, -52], HALL],
+  ['sleepers', [1.2, -45.5], [-4.5, 1.2, -43.6], HALL],
 ] : [
   ['start', null, null],
   ['car', [pathX(-5) - 0.6, -5], [pathX(2.2) + 2.8, 0.6, 2.2]],
@@ -50,9 +61,10 @@ await page.addInitScript(() => localStorage.setItem('tlf.quality', 'medium'));
 await page.goto(server.resolvedUrls.local[0] + '?smoke');
 await page.waitForFunction(() => window.__game?.state === 'playing');
 await page.waitForTimeout(3000);
+await page.evaluate(() => { window.__game.health.damage = () => {}; }); // fixed views: the boss / ambush must not end the run
 let loadedState;
 for (const [name, pos, look, state] of VIEWS) {
-  if (sceneName !== 'forest' && loadedState !== JSON.stringify(state)) {
+  if (sceneName !== 'forest' && (loadedState !== JSON.stringify(state) || name === 'boss')) {
     loadedState = JSON.stringify(state);
     await page.evaluate(([key, st]) => window.__game.scenes.load(key, { fade: false, state: st }), [sceneName, state]);
     await page.waitForFunction(() => !window.__game.transitioning && !window.__game.scenes.busy);
@@ -67,7 +79,12 @@ for (const [name, pos, look, state] of VIEWS) {
       g.dialogue.clear();
     }, [pos, look]);
   }
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(name === 'ambush' ? 2600 : name === 'boss' ? 4500 : 1200);
+  if (name === 'boss') await page.evaluate(() => { // face the risen boss
+    const g = window.__game, p = g.player, b = g.enemies.list.find((e) => e.kind === 'boss');
+    if (!b) return;
+    const d = b.feet.clone().sub(p.currPos); p.yaw = Math.atan2(-d.x, -d.z); p.pitch = Math.atan2(2.2 - 1.6, Math.hypot(d.x, d.z));
+  });
   const s = await page.evaluate(() => new Promise((res) => {
     const g = window.__game; let n = 0; const t0 = performance.now();
     const tick = () => { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(tick); else {

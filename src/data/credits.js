@@ -25,5 +25,6 @@ export const TEAM_CREDITS = [
   'A Siam University team · AI Game Making hackathon (Bangkok Bank × MIT Media Lab) 2026',
   'Built with three.js · Rapier · postprocessing · howler.js · Rajdhani (OFL)',
   'Code with Claude Code · 3D models with Tripo',
+  'Textures: Poly Haven (CC0) — Rock Face 03, Asphalt 02, Forest Leaves 04',
   'Audio: ElevenLabs (AI-generated) — voices: Karla (MARA), Miles Reed (ELIAS), Tony Smyles (UNKNOWN), Blondie (THE LOST); sound effects, ambience and music generated with ElevenLabs',
 ];

@@ -19,6 +19,7 @@ import { placeTrees, sightline } from '../world/forest/scatter.js';
 import { buildVegetation, dropOnTerrain } from '../world/forest/vegetation.js';
 import { commTower, thinFog, bakeColors, buildRoadblock, buildBackpack, buildStumpRadio, buildRoadSign, buildFence, trimGround, mergeGLB } from '../world/forest/props.js';
 import { ForestParticles } from '../world/forest/particles.js';
+import { HatchLock } from './HatchLock.js';
 
 export { pathX };
 
@@ -683,18 +684,16 @@ export class ForestScene extends BaseScene {
     this.root.add(hatch);
     this.farCull.push(hatch);
     this.hatchPos = CELLAR_POS.clone();
-    this.interactable(hatch, {
-      prompt: 'Open the cellar hatch',
-      distance: 2.8,
-      once: true,
-      onInteract: () => {
-        const g = this.game;
-        g.mark('hatch');
-        g.objectives.complete('below-zero');
-        g.audio.staticBurst(0.4, 0.15, 400);
-        g.scenes.load('facility');
-      },
+    // Session 09 hook: the hatch is sealed by a signal lock guarded by Echo waves (scenes/HatchLock.js)
+    this.hatchLock = new HatchLock(this, CELLAR_POS, () => {
+      const g = this.game;
+      g.interaction.unregister(this.hatchLock.entry);
+      g.mark('hatch');
+      g.objectives.complete('below-zero');
+      g.audio.staticBurst(0.4, 0.15, 400);
+      g.scenes.load('facility');
     });
+    this.hatchLock.entry = this.interactable(hatch, { prompt: 'Open the cellar hatch', distance: 2.8, onInteract: () => this.hatchLock.interact() });
   }
 
   #buildTower() {

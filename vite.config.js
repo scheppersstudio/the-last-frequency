@@ -3,6 +3,8 @@ import { readdirSync, existsSync, rmSync } from 'node:fs';
 import { resolve, relative, sep } from 'node:path';
 
 const PUBLIC_ASSETS = resolve(import.meta.dirname, 'public/assets');
+/** Source model folders: optimised into public/assets/models by `npm run optimize`, never loaded or shipped. */
+const SOURCE_DIRS = ['models/raw', 'models/ext'];
 
 /** Recursively list files under public/assets as 'assets/...' paths (posix). */
 function scanAssets(dir = PUBLIC_ASSETS, out = []) {
@@ -10,8 +12,8 @@ function scanAssets(dir = PUBLIC_ASSETS, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = resolve(dir, entry.name);
     if (entry.isDirectory()) {
-      // raw/ holds unoptimised source models; they are never loaded at runtime.
-      if (full === resolve(PUBLIC_ASSETS, 'models/raw')) continue;
+      // raw/ and ext/ hold unoptimised source models; they are never loaded at runtime.
+      if (SOURCE_DIRS.some((d) => full === resolve(PUBLIC_ASSETS, d))) continue;
       scanAssets(full, out);
     } else if (!entry.name.startsWith('.')) {
       out.push('assets/' + relative(PUBLIC_ASSETS, full).split(sep).join('/'));
@@ -48,11 +50,13 @@ function assetManifest() {
       server.watcher.on('add', onChange);
       server.watcher.on('unlink', onChange);
     },
-    // Keep raw source models and .gitkeep placeholders out of the shipped build.
+    // Keep source models (raw/, ext/) and .gitkeep placeholders out of the shipped build.
     closeBundle() {
       const distAssets = resolve(import.meta.dirname, 'dist/assets');
-      const raw = resolve(distAssets, 'models/raw');
-      if (existsSync(raw)) rmSync(raw, { recursive: true, force: true });
+      for (const d of SOURCE_DIRS) {
+        const dir = resolve(distAssets, d);
+        if (existsSync(dir)) rmSync(dir, { recursive: true, force: true });
+      }
       const strip = (dir) => {
         if (!existsSync(dir)) return;
         for (const e of readdirSync(dir, { withFileTypes: true })) {

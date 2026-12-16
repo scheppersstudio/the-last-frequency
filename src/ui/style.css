@@ -241,3 +241,28 @@ body.modal-open #ui #crosshair, body.modal-open #ui #prompt, body.modal-open #ui
 #skip kbd { font: inherit; font-weight: 700; border: 1px solid rgba(143, 211, 255, 0.4); padding: 1px 6px; margin-right: 6px; }
 .terminal.paused .status { color: #ff6a5a; letter-spacing: 0.3em; animation: pulse 0.3s infinite; }
 .terminal.paused { border-color: rgba(255, 100, 90, 0.7); }
+
+/* --- Session 09: weapon slots, cannon charge, boss bar ---------------------------- */
+#weapons { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; margin-bottom: 10px; }
+#weapons .w { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.2em; color: var(--ui-dim); opacity: 0.7; }
+#weapons .w kbd { font: inherit; font-size: 11px; width: 17px; height: 17px; line-height: 15px; text-align: center; border: 1px solid rgba(140, 205, 255, 0.35); letter-spacing: 0; }
+#weapons .w b { min-width: 34px; text-align: right; font-weight: 700; letter-spacing: 0.05em; }
+#weapons .w.on { color: #eef6ff; opacity: 1; }
+#weapons .w.on kbd { border-color: #8fd3ff; box-shadow: 0 0 8px rgba(120, 200, 255, 0.6); }
+#weapons .w.hidden, #weapons.hidden { display: none; }
+#charges.cannon .num { text-shadow: 0 0 16px rgba(255, 210, 140, 0.55); }
+#charges.cannon .cells b { width: 16px; height: 10px; }
+#charges.cannon .cells b.full { background: #ffe0b0; box-shadow: 0 0 8px rgba(255, 200, 120, 0.8); border-color: rgba(255, 220, 170, 0.6); }
+#charges .chargebar { height: 3px; margin-top: 7px; background: rgba(255, 255, 255, 0.08); visibility: hidden; }
+#charges .chargebar.on { visibility: visible; }
+#charges .chargebar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #8fd3ff, #ffffff); box-shadow: 0 0 10px rgba(160, 215, 255, 0.9); }
+#charges .chargebar.full i { background: #fff; box-shadow: 0 0 14px rgba(255, 255, 255, 1); }
+
+#bossbar { position: absolute; left: 50%; top: 26px; width: min(560px, 46vw); transform: translateX(-50%); text-align: center; text-shadow: 0 1px 3px #000; }
+#bossbar .name { font-size: 15px; font-weight: 700; letter-spacing: 0.5em; color: #e9eef6; margin-bottom: 6px; }
+#bossbar .bar { position: relative; height: 8px; border: 1px solid rgba(200, 225, 255, 0.3); background: rgba(10, 14, 20, 0.6); }
+#bossbar .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #6fc8ff, #e6f4ff); box-shadow: 0 0 12px rgba(120, 200, 255, 0.75); transition: width 0.2s; }
+#bossbar .bar s { position: absolute; top: -3px; bottom: -3px; width: 1px; background: rgba(255, 255, 255, 0.45); }
+#bossbar .bar s:nth-of-type(1) { left: 33.3%; }
+#bossbar .bar s:nth-of-type(2) { left: 66.6%; }
+#bossbar.hidden, #ui.hud-off #bossbar { display: none; }

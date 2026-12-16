@@ -1,5 +1,7 @@
 // Keyboard/mouse driving helpers for the Playwright play-through tests (reactor.mjs).
 // Everything goes through real input: arrow keys to turn, W to walk, E to use, mouse to shoot.
+// Exception: in fights, turns over ~20° are a "mouse flick" (yaw set directly; headless tests have no
+// pointer lock and arrow keys turn far slower than a mouse), fine aim is still done with the keys.
 
 export function makeDriver(page, { onStuck } = {}) {
   const state = () => page.evaluate(() => {
@@ -11,6 +13,7 @@ export function makeDriver(page, { onStuck } = {}) {
       t: g.playTime, m: g.metrics, x: p.position.x, y: p.position.y, z: p.position.z, yaw: p.yaw, pitch: p.pitch,
       hp: g.health.hp, focus: g.interaction.focused?.prompt ?? null, scene: g.scenes.currentKey,
       objective: g.objectives.current?.id, modal: !!g.modal, enemies, gstate: g.state, ck: p.crouchK,
+      w: { slot: g.weapon.slot, charges: g.weapon.charges, cannon: g.weapon.cannon.owned, ammo: g.weapon.cannon.ammo, cd: g.weapon.cooldown },
     };
   });
   const until = (fn, what, timeout = 30_000) => page.waitForFunction(fn, null, { timeout, polling: 100 }).catch(() => {
@@ -21,7 +24,6 @@ export function makeDriver(page, { onStuck } = {}) {
   const yawTo = (s, x, z) => Math.atan2(-(x - s.x), -(z - s.z));
   const eye = (s) => s.y + 1.6 - 0.6 * s.ck;
   const pitchTo = (s, x, y, z) => Math.atan2(y - eye(s), Math.hypot(x - s.x, z - s.z));
-  const stats = { shots: 0 };
 
   async function turnStep(dYaw, dPitch) {
     const keys = [];
@@ -42,42 +44,97 @@ export function makeDriver(page, { onStuck } = {}) {
   }
   const aimAt = (x, y, z) => aim((q) => yawTo(q, x, z), (q) => pitchTo(q, x, y, z));
 
+  /** Echo kinds the driver shoots at (sleepers only once they are out; the boss has its own loop). */
+  const AIM_Y = { echo: 1.15, brute: 1.45, crawler: 0.62, sleeper: 1.15 };
+  const hostile = (e) => e.kind in AIM_Y && !(e.kind === 'sleeper' && (e.state === 'sleep' || e.state === 'break'));
+  const stats = { shots: 0, beams: 0 };
+
+  /** Switch weapon slot (Digit1 emitter / Digit2 cannon) if needed. */
+  async function equip(slot) {
+    const s = await state();
+    if (s.w.slot === slot) return;
+    await page.keyboard.press(slot === 'cannon' ? 'Digit2' : 'Digit1');
+    await page.waitForTimeout(350);
+  }
+
+  /** Hold LMB ~1.1 s (charging the Resonance Cannon) while keeping the aim on target(), then release. */
+  async function beam(target) {
+    await page.mouse.down();
+    const t0 = Date.now();
+    while (Date.now() - t0 < 1150) {
+      const q = await state();
+      const [x, y, z] = (await target(q)) ?? [];
+      if (x === undefined) break;
+      if (await turnStep(wrap(yawTo(q, x, z) - q.yaw), pitchTo(q, x, y, z) - q.pitch)) await page.waitForTimeout(30);
+    }
+    await page.mouse.up();
+    stats.beams++;
+    await page.waitForTimeout(750);
+  }
+
+  const prio = (x) => x.d + (x.state === 'attack' ? -20 : x.state === 'stunned' ? 6 : x.state === 'emerge' ? 4 : 0);
+
   /** Fights any Echo that comes for the player (range: chasing within 14 m, idle within 8 m). */
   async function fight(range = 14) {
-    for (let n = 0; n < 600; n++) {
+    for (let n = 0; n < 900; n++) {
       const s = await state();
       if (s.modal || s.gstate !== 'playing') return;
-      const e = s.enemies.filter((x) => x.kind === 'echo')
+      const e = s.enemies.filter(hostile)
         .map((x) => ({ ...x, d: Math.hypot(x.x - s.x, x.z - s.z) }))
-        .filter((x) => x.d < range && (x.state !== 'patrol' && x.state !== 'idle' || x.d < 8)).sort((a, b) => a.d - b.d)[0];
+        .filter((x) => x.d < range && (x.state !== 'patrol' && x.state !== 'idle' || x.d < 8))
+        .sort((a, b) => prio(a) - prio(b))[0]; // whoever is swinging first, stunned ones last
       if (!e) return;
-      if (s.hp <= 0) throw new Error('player died fighting an Echo');
+      if (s.hp <= 0) throw new Error(`player died fighting a ${e.kind}`);
+      const useCannon = s.w.cannon && s.w.ammo > 0 && (e.kind === 'brute' || s.w.charges < 1);
+      await equip(useCannon ? 'cannon' : 'emitter');
+      const y = AIM_Y[e.kind];
       const dYaw = wrap(yawTo(s, e.x, e.z) - s.yaw);
-      const dPitch = pitchTo(s, e.x, e.y + 1.15, e.z) - s.pitch;
+      const dPitch = pitchTo(s, e.x, e.y + y, e.z) - s.pitch;
+      if (Math.abs(dYaw) > 0.35) { // mouse flick
+        await page.evaluate((y) => (window.__game.player.yaw = y), s.yaw + dYaw);
+        await page.waitForTimeout(30);
+        continue;
+      }
       const aligned = Math.abs(dYaw) < Math.max(0.03, 0.3 / e.d) && Math.abs(dPitch) < 0.09;
-      if (aligned && e.state !== 'stunned') {
+      if (process.env.DRIVE_VERBOSE) console.log('[fight]', s.t.toFixed(1), e.kind, e.state, e.d.toFixed(1), 'dy', dYaw.toFixed(2), 'dp', dPitch.toFixed(2), 'hp', Math.round(s.hp), 'w', JSON.stringify(s.w));
+      if (aligned && useCannon) {
+        await beam((q) => {
+          const t = q.enemies.find((x) => Math.hypot(x.x - e.x, x.z - e.z) < 3 && x.kind === e.kind);
+          return t && [t.x, t.y + y, t.z];
+        });
+      } else if (aligned && s.w.charges >= 1 && s.w.cd <= 0 && (e.d < 10 && (e.state !== 'emerge' || e.d < 5))) { // let them come, like a player would
         await page.mouse.down();
         await page.mouse.up();
         stats.shots++;
         await page.waitForTimeout(480);
+      } else if (s.w.charges < 1 && !useCannon && e.d < 3.2) {
+        await page.keyboard.down('KeyS'); // out of charges: back off while they come back
+        await turnStep(dYaw, dPitch);
+        await page.waitForTimeout(250);
+        await page.keyboard.up('KeyS');
       } else if (await turnStep(dYaw, dPitch)) await page.waitForTimeout(40);
     }
   }
 
-  /** Turn towards (x, z), then hold W with small steering corrections; fights Echoes on the way. */
+  /** Sneak mode: walkTo holds C as well and does not stop to fight. */
+  let crouch = false;
+  const setCrouch = (v) => (crouch = v);
+
+  /** Turn towards (x, z), then hold W (and C when sneaking) with small steering corrections; fights Echoes on the way. */
   async function walkTo(x, z, stop = 0.45, maxT = 60) {
     await aim((q) => yawTo(q, x, z), () => 0);
-    await page.keyboard.down('KeyW');
+    const keys = ['KeyW', ...(crouch ? ['KeyC'] : [])];
+    for (const k of keys) await page.keyboard.down(k);
     const t0 = (await state()).t;
     for (;;) {
       const q = await state();
       if (Math.hypot(x - q.x, z - q.z) < stop) break;
       if (q.t - t0 > maxT) {
-        await release(['KeyW', 'ArrowLeft', 'ArrowRight']);
+        await release([...keys, 'ArrowLeft', 'ArrowRight']);
         onStuck?.(q);
         throw new Error(`stuck walking to ${x.toFixed(1)},${z.toFixed(1)} (at ${q.x.toFixed(1)},${q.z.toFixed(1)})`);
       }
-      if (q.enemies.some((e) => e.kind === 'echo' && Math.hypot(e.x - q.x, e.z - q.z) < (e.state === 'patrol' || e.state === 'idle' ? 7 : 11))) {
+      if (!crouch && q.enemies.some((e) => hostile(e) && Math.hypot(e.x - q.x, e.z - q.z) < (e.state === 'patrol' || e.state === 'idle' ? 7 : 11))) {
         await release(['KeyW', 'ArrowLeft', 'ArrowRight']);
         await fight();
         await aim((qq) => yawTo(qq, x, z), () => 0);
@@ -89,7 +146,7 @@ export function makeDriver(page, { onStuck } = {}) {
       await page.keyboard[d < -0.04 ? 'down' : 'up']('ArrowRight');
       await page.waitForTimeout(25);
     }
-    await release(['KeyW', 'ArrowLeft', 'ArrowRight']);
+    await release([...keys, 'ArrowLeft', 'ArrowRight']);
   }
   const path = async (pts, stop) => { for (const [x, z] of pts) await walkTo(x, z, stop); };
 
@@ -118,12 +175,24 @@ export function makeDriver(page, { onStuck } = {}) {
    * Returns 'lock', or 'closed' if the terminal closed under us (an Echo came too close).
    */
   async function tune(target) {
+    const r0 = await tuneInner(target);
+    if (r0 === 'closed' && (await page.evaluate(() => !!document.querySelector('#terminal.freq') && !window.__game.modal?.solved))) {
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(200);
+    }
+    return r0;
+  }
+  async function tuneInner(target) {
     const read = () => page.evaluate(() => {
       const el = document.querySelector('#terminal.freq');
       if (!el) return null;
+      const g = window.__game;
+      // a player would step out to deal with Echoes coming in (live terminals only)
+      const danger = g.enemies.list.some((e) => !e.dead && e.state !== 'dissolve' && e.state !== 'sleep' && e.kind !== 'boss'
+        && e.feet.distanceTo(g.player.position) < 14);
       return {
         mhz: Number(el.querySelector('.mhz').textContent), pct: parseInt(el.querySelector('.pct').textContent, 10),
-        status: el.querySelector('.status').textContent, paused: el.classList.contains('paused'),
+        status: el.querySelector('.status').textContent, paused: el.classList.contains('paused') || danger,
       };
     });
     const closed = (r) => !r || r.paused;
@@ -175,5 +244,5 @@ export function makeDriver(page, { onStuck } = {}) {
     return 'closed';
   }
 
-  return { state, until, release, wrap, yawTo, pitchTo, aim, aimAt, fight, walkTo, path, use, readDoc, tune, stats };
+  return { state, until, release, wrap, yawTo, pitchTo, aim, aimAt, fight, equip, beam, hostile, setCrouch, walkTo, path, use, readDoc, tune, stats };
 }

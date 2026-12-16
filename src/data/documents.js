@@ -8,4 +8,5 @@ export const DOCUMENTS = {
   doc_03: { author: 'SECURITY MEMO', text: 'Subjects report hearing family members on the radio. Do not let them answer.' },
   doc_04: { author: 'MARA VALE — HANDWRITTEN NOTE', hand: true, text: "Dad, if you find this: I chose to connect. Don't shut it down. Not yet." },
   doc_05: { author: 'MAINTENANCE TAG', text: 'REACTOR NODE C — CALIBRATION 61.2 MHz. Nodes A and B: see the survey markings topside.' },
+  doc_06: { author: 'MAINTENANCE LOG — SHAFT 3', text: 'They keep coming up through the rock. They are not attacking — they are defending something below.' },
 };

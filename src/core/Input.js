@@ -33,8 +33,11 @@ export class Input {
       this.mouseDY += clamp(e.movementY);
     });
     document.addEventListener('mousedown', (e) => {
-      if (this.locked || this.allowUnlocked) this.pressed.add('Mouse' + e.button);
+      if (!this.locked && !this.allowUnlocked) return;
+      this.pressed.add('Mouse' + e.button);
+      this.down.add('Mouse' + e.button); // held buttons (Resonance Cannon charge)
     });
+    document.addEventListener('mouseup', (e) => this.down.delete('Mouse' + e.button));
 
     window.addEventListener('wheel', (e) => {
       const unit = e.deltaMode === 1 ? 3 : e.deltaMode === 2 ? 30 : 100; // lines / pages / pixels per notch
