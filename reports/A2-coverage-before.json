@@ -1,0 +1,336 @@
+{
+ "played": {
+  "forest_ambience": 1,
+  "music_explore_forest": 2,
+  "footstep_dirt": 17,
+  "player_jump": 1,
+  "footstep_land": 3,
+  "flashlight_click": 2,
+  "radio_pickup": 1,
+  "vo/f_mara_01": 1,
+  "radio_switch_on": 1,
+  "radio_squelch": 14,
+  "vo/f_elias_01": 1,
+  "scanner_on": 1,
+  "synth:beep": 8,
+  "equip_swap": 1,
+  "emitter_case_open": 1,
+  "synth:static": 12,
+  "scanner_off": 1,
+  "vo/f_mara_02": 1,
+  "emitter_fire_1": 1,
+  "vo/f_unknown_01": 1,
+  "pickup_cell": 1,
+  "echo_alert_1": 2,
+  "echo_murmur_loop": 1,
+  "music_tension": 1,
+  "vo/f_elias_02": 1,
+  "echo_step_1": 11,
+  "player_hurt_1": 2,
+  "echo_dissolve": 1,
+  "vo/f_elias_pack": 1,
+  "vo/f_mara_03": 1,
+  "hatch_open": 1,
+  "facility_hum": 1,
+  "music_explore_facility": 1,
+  "vo/fa_mara_04": 1,
+  "footstep_concrete": 7,
+  "paper": 3,
+  "vo/st_facility": 1,
+  "access_denied": 2,
+  "keycard_ok": 1,
+  "player_hurt_2": 2,
+  "vo/st_kessler_2": 1,
+  "elevator_ride": 1,
+  "reactor_drone": 1,
+  "music_explore_reactor": 1,
+  "vo/r_mara_06": 1,
+  "music_finale": 1,
+  "vo/r_elias_04": 1,
+  "vo/r_mara_07": 1,
+  "echo_alert_2": 1,
+  "vo/r_unknown_03": 1,
+  "signal_lost_sting": 1,
+  "vo/ui_elias_gameover": 1
+ },
+ "failed": {},
+ "events": {
+  "scene:loading": {
+   "count": 3,
+   "sounds": 0,
+   "names": {}
+  },
+  "scene:loaded": {
+   "count": 3,
+   "sounds": 0,
+   "names": {}
+  },
+  "objective:set": {
+   "count": 5,
+   "sounds": 0,
+   "names": {}
+  },
+  "checkpoint:saved": {
+   "count": 6,
+   "sounds": 0,
+   "names": {}
+  },
+  "interact:focus": {
+   "count": 4,
+   "sounds": 0,
+   "names": {}
+  },
+  "scanner:signal": {
+   "count": 7078,
+   "sounds": 0,
+   "names": {}
+  },
+  "dialogue:line": {
+   "count": 17,
+   "sounds": 0,
+   "names": {}
+  },
+  "mark:radio_line": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "player:footstep": {
+   "count": 24,
+   "sounds": 24,
+   "names": {
+    "footstep_dirt": 1,
+    "footstep_concrete": 1
+   }
+  },
+  "dialogue:end": {
+   "count": 15,
+   "sounds": 0,
+   "names": {}
+  },
+  "player:jump": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "player_jump": 1
+   }
+  },
+  "player:land": {
+   "count": 3,
+   "sounds": 3,
+   "names": {
+    "footstep_land": 1
+   }
+  },
+  "flashlight:toggle": {
+   "count": 2,
+   "sounds": 2,
+   "names": {
+    "flashlight_click": 1
+   }
+  },
+  "mark:radio_pickup": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "radio_pickup": 1
+   }
+  },
+  "mark:scanner_unlocked": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "objective:complete": {
+   "count": 6,
+   "sounds": 0,
+   "names": {}
+  },
+  "scanner:toggle": {
+   "count": 2,
+   "sounds": 2,
+   "names": {
+    "scanner_on": 1,
+    "scanner_off": 1
+   }
+  },
+  "mark:scanner_used": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "viewmodel:equip": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "equip_swap": 1
+   }
+  },
+  "mark:emitter_pickup": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "emitter_case_open": 1
+   }
+  },
+  "weapon:pulse": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "mark:cell_0": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "pickup_cell": 1
+   }
+  },
+  "mark:echo_trigger": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "echo_first_encounter": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "enemy:state": {
+   "count": 8,
+   "sounds": 3,
+   "names": {
+    "echo_alert_1": 1,
+    "echo_alert_2": 1
+   }
+  },
+  "player:damaged": {
+   "count": 4,
+   "sounds": 4,
+   "names": {
+    "player_hurt_1": 1,
+    "player_hurt_2": 1
+   }
+  },
+  "enemy:hit": {
+   "count": 3,
+   "sounds": 0,
+   "names": {}
+  },
+  "enemy:dissolving": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "echo_dissolve": 1
+   }
+  },
+  "enemy:dissolved": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "mark:echo_defeated": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "mark:hatch": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "hatch_open": 1
+   }
+  },
+  "mark:facility_start": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "mark:puzzle_open": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "document:read": {
+   "count": 3,
+   "sounds": 0,
+   "names": {}
+  },
+  "mark:read_doc_03": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "mark:read_doc_02": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "mark:read_doc_04": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "mark:card": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "keycard_ok": 1
+   }
+  },
+  "game:pause": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "mark:elevator": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "elevator_ride": 1
+   }
+  },
+  "mark:reactor_start": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "mark:waves_start": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "mark:node_A_open": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "mark:echo_1": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "mark:echo_2": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "player:died": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "signal_lost_sting": 1
+   }
+  },
+  "mark:death": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  },
+  "game:over": {
+   "count": 1,
+   "sounds": 0,
+   "names": {}
+  }
+ },
+ "errors": []
+}

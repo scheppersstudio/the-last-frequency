@@ -6,7 +6,8 @@
 - HTML + CSS for the UI overlay
 - No game engine. Rendering, physics and audio come from the libraries below.
 - Browser Web Audio API (built in, no library) synthesises the radio crackle, scanner beeps and static, and applies the radio voice effect (band-pass + light distortion + static bed) to voice lines.
-- Audio files (mp3) are AI-generated with ElevenLabs by `npm run gen:audio` (`scripts/gen-audio.mjs`, reads `ELEVENLABS_API_KEY` from `.env.local`, skips existing files). `src/audio/AudioManager.js` (Howler) plays them: music crossfades per scene/state, per-scene ambience, 3D positional enemy sounds, footsteps by surface, heartbeat, master/music/SFX/voice sliders.
+- Audio files (mp3) are AI-generated with ElevenLabs by `npm run gen:audio` (`scripts/gen-audio.mjs`, reads `ELEVENLABS_API_KEY` from `.env.local`, skips existing files). `src/audio/AudioManager.js` (Howler) plays them: music crossfades per scene/state (ducked under voice lines), per-scene ambience, 3D positional enemy sounds, heartbeat, master/music/SFX/voice sliders. `src/audio/Footsteps.js`: steps by distance walked with surface detection (forest road / ground, facility concrete / metal, reactor metal). `src/audio/AmbientLife.js`: random 3D one-shots every 6–20 s plus positional loops (generator, lamps). A CLICK TO START screen unlocks the AudioContext before the main menu.
+- `scripts/audio/normalize.mjs` (ffmpeg, a command-line tool, not shipped) raises quiet generated files to a usable level; `npm run test:audio` (`scripts/audio-coverage.mjs`) lists every sound request through the debug-only `window.__audioLog` (dev / `?smoke`).
 
 ## Runtime libraries
 
@@ -31,7 +32,7 @@ transcoder (Apache-2.0), meshoptimizer decoder (MIT).
 | [@gltf-transform/cli](https://gltf-transform.dev) | 4.5.1 | MIT | `npm run optimize` (meshopt, WebP, 1024 px textures; 512 px for the big Sketchfab scenes; `OPT_RAW`/`OPT_OUT` to optimise `models/ext`; `LODS` writes `scifi_lab_lod1.glb`); `node scripts/optimize-ext.mjs` optimises the forest/held-item models from `models/ext/` |
 | [@gltf-transform/core](https://gltf-transform.dev), [functions](https://gltf-transform.dev/functions), [extensions](https://gltf-transform.dev/extensions) | 4.5.1 | MIT | `npm run optimize`: budgeted simplify step (read/write GLB, weld, simplify) |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) | 1.2.0 | MIT | Simplifier + meshopt encoder/decoder for the optimize script; at runtime builds the far LOD of instanced trees/rocks/stumps (`src/scenes/forest/lod.js`) and trims the GLB tree trunks to a triangle budget (`src/world/forest/trees.js`) |
-| [Playwright](https://playwright.dev) | 1.66.0 | Apache-2.0 | `npm run test:smoke`, `test:opening`, `test:death`, `test:facility`, `test:reactor`, `look`, `shots`, `scripts/echo-look.mjs` (headless Chromium) |
+| [Playwright](https://playwright.dev) | 1.66.0 | Apache-2.0 | `npm run test:smoke`, `test:opening`, `test:death`, `test:facility`, `test:reactor`, `test:audio`, `look`, `shots`, `scripts/echo-look.mjs` (headless Chromium) |
 | Node.js | 24.x | MIT | Build tooling |
 
 ## AI tools

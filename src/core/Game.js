@@ -100,7 +100,7 @@ export class Game {
     await this.scenes.load('forest', { fade: false });
 
     if (this.smoke) this.#setPlaying();
-    else this.#showTitle();
+    else this.ui.showStart(() => (this.audio.unlock(), this.#showTitle())); // gesture first: audio + pointer lock
     this.ui.fadeIn(1.2);
     document.getElementById('boot')?.remove();
 

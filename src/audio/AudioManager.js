@@ -5,6 +5,9 @@ import { VoiceClip } from './VoiceClip.js';
 import { SOUNDS } from './sounds.js';
 import { assets } from '../core/assets.js';
 import { events } from '../core/EventBus.js';
+import { AudioLog } from './AudioLog.js';
+import { Footsteps } from './Footsteps.js';
+import { AmbientLife } from './AmbientLife.js';
 
 const _p = new THREE.Vector3();
 const _f = new THREE.Vector3();
@@ -13,11 +16,13 @@ const jitter = (r = 0.06) => 1 + (Math.random() * 2 - 1) * r;
 
 /** Music: which track, base volume. The explore layer sits quietly under the ambience. */
 const EXPLORE = { forest: 'music_explore_forest', facility: 'music_explore_facility', reactor: 'music_explore_reactor' };
-const BASE = { music_menu: 0.55, music_tension: 0.6, music_finale: 0.65, music_boss: 0.7, music_ending_a: 0.7, music_ending_b: 0.7, explore: 0.38 };
+/** Per-track trims (the generated tracks range from -14.5 to -28 dB mean; forest explore is the reference). */
+const TRIM = { music_explore_facility: 0.5, music_tension: 0.6, music_finale: 0.45, music_boss: 0.5 };
+const BASE = { music_menu: 0.8, music_tension: 0.6, music_finale: 0.65, music_boss: 0.7, music_ending_a: 0.7, music_ending_b: 0.7, explore: 0.38 };
 
 /** Enemy sound sets per kind (Enemy.kind). Brute / Crawler / boss are planned: the files already exist. */
 const KINDS = {
-  echo: { alert: ['echo_alert_1', 'echo_alert_2'], strike: 'echo_attack_swipe', dissolve: 'echo_dissolve', loop: 'echo_murmur_loop', loopVol: 0.55, step: 'echo_step_1', stride: 1.2, stepVol: 0.45 },
+  echo: { alert: ['echo_alert_1', 'echo_alert_2'], strike: 'echo_attack_swipe', dissolve: 'echo_dissolve', loop: 'echo_murmur_loop', loopVol: 0.4, step: 'echo_step_1', stride: 1.2, stepVol: 0.45, hit: 'echo_hit_static' },
   listener: { alert: 'listener_roar', strike: 'listener_slam', dissolve: 'listener_dissolve', loop: 'listener_breath_loop', loopVol: 0.8, step: ['listener_step_1', 'listener_step_2'], stride: 1.9, stepVol: 0.9, hit: 'listener_hit_groan', ref: 4 },
   brute: { alert: 'brute_roar', strike: 'brute_smash', dissolve: 'echo_dissolve', dissolveRate: 0.7, step: 'brute_step', stride: 1.8, stepVol: 0.8, ref: 4 },
   crawler: { alert: 'crawler_screech', strike: 'crawler_leap', dissolve: 'echo_dissolve', dissolveRate: 1.3, loop: 'crawler_skitter_loop', loopVol: 0.5, ref: 2 },
@@ -39,6 +44,8 @@ const MARKS = [
   [/^node_[A-Z0-9]+$/, [['node_locked', { volume: 0.8 }]]],
   ['converge', [['core_converge', { volume: 0.95 }], ['barrier_drop', { volume: 0.6, at: 1.4 }]]],
   ['radio_silent', [['radio_power_down', { volume: 0.7 }]]],
+  ['scanner_unlocked', [['scanner_ping_found', { volume: 0.45 }]]],
+  ['echo_defeated', [['radio_squelch', { volume: 0.35, at: 0.6 }]]],
 ];
 
 /**
@@ -51,6 +58,9 @@ const MARKS = [
  *   events.emit('tunnel:rockfall' | 'tunnel:creak', { position? })
  *   enemy kinds 'brute' | 'crawler' | 'boss' (Enemy.kind) get their sound sets automatically.
  */
+/** Names the game asks for that are served by another file. */
+const ALIAS = { signal_lock: 'puzzle_solved' };
+
 const PLANNED = {
   'boss:roar': ['boss_roar', { volume: 1, shake: 0.4 }],
   'boss:intro': ['boss_roar', { volume: 1 }],
@@ -80,6 +90,7 @@ export class AudioManager extends AudioSystem {
   constructor(game) {
     super();
     this.game = game;
+    this.log = import.meta.env.DEV || game.smoke ? (window.__audioLog = new AudioLog()) : null;
     const s = game.settings;
     this.mixMusic = s.musicVolume ?? 0.6;
     this.mixVoice = s.voiceVolume ?? 1;
@@ -98,7 +109,13 @@ export class AudioManager extends AudioSystem {
     this.hurtFlip = 0;
     this.unlocked = false;
     this.charge = null;
+    this.lastTune = null;
+    this.tuneAt = 0;
+    Howler.autoSuspend = false; // procedural loops (hood radio, scanner hum) run outside Howler
+    this.steps = new Footsteps(this);
+    this.life = new AmbientLife(this);
     this.#wire();
+    this.#wireFocus();
     this.#wireUi();
     setTimeout(() => this.#preload(), 1200);
   }
@@ -135,6 +152,7 @@ export class AudioManager extends AudioSystem {
   }
 
   setAmbience(name, volume = 0.5) {
+    if (name && name !== this.ambienceName) this.log?.note(name, 'amb', !!this.get(name, { loop: true, volume: 0 }), volume * this.mixSfx);
     this.ambRaw = volume;
     super.setAmbience(name, volume * this.mixSfx);
   }
@@ -145,6 +163,7 @@ export class AudioManager extends AudioSystem {
     const file = assets.find('assets/audio', new RegExp(`^${name}\\.(mp3|ogg|wav|m4a)$`, 'i'))[0];
     const clip = file ? new VoiceClip(this, name, assets.url(file)) : null;
     this.clips.set(name, clip);
+    if (!clip) this.log?.note(name, 'vo', false);
     return clip;
   }
 
@@ -155,7 +174,21 @@ export class AudioManager extends AudioSystem {
 
   /** Random variant + small rate jitter. */
   play(name, opts = {}) {
-    return super.play(pick(name), { ...opts, rate: (opts.rate ?? 1) * (opts.jitter === false ? 1 : jitter(0.03)) });
+    let n = pick(name);
+    if (ALIAS[n] && !this.has(n)) n = ALIAS[n];
+    this.log?.note(n, 'sfx', !!this.get(n), (opts.volume ?? 1) * this.mixSfx);
+    return super.play(n, { ...opts, rate: (opts.rate ?? 1) * (opts.jitter === false ? 1 : jitter(0.03)) });
+  }
+
+  /** Player steps come from Footsteps (distance walked + surface); the base class bob-phase hook is muted. */
+  footstep() {}
+
+  /** First user gesture (CLICK TO START): resume the shared AudioContext, then the menu music starts. */
+  unlock() {
+    this.unlocked = true;
+    const ctx = this.context();
+    if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+    this.musicTick = 0;
   }
 
   #get3d(name) {
@@ -170,6 +203,7 @@ export class AudioManager extends AudioSystem {
   play3d(name, position, { volume = 1, rate = 1, loop = false, ref = 2.5, max = 45 } = {}) {
     const n = pick(name);
     const h = this.#get3d(n);
+    this.log?.note(n, '3d', !!h, volume * this.mixSfx);
     if (!h || !position) return null;
     const id = h.play();
     h.volume(volume * this.mixSfx, id);
@@ -216,7 +250,18 @@ export class AudioManager extends AudioSystem {
     super.screech(volume);
   }
 
+  staticBurst(duration, volume = 0.25, freq) {
+    this.log?.note('synth:static', 'synth', true, volume);
+    super.staticBurst(duration, volume, freq);
+  }
+
+  rumble(duration, volume = 0.35) {
+    this.log?.note('synth:rumble', 'synth', true, volume);
+    super.rumble(duration, volume);
+  }
+
   beep(freq = 1400, duration = 0.05, volume = 0.12) {
+    this.log?.note('synth:beep', 'synth', true, volume);
     // beeps replaced by samples (their marks/events play the file)
     const replaced = (freq === 1500 && this.has('keycard_ok')) || (freq === 660 && this.has('elevator_ride')) || (freq === 1800 && this.has('pickup_cell'))
       || (freq === 240 && this.has('access_denied') && (this.play('access_denied', { volume: 0.6 }), true))
@@ -227,6 +272,7 @@ export class AudioManager extends AudioSystem {
 
   // --- music ---------------------------------------------------------------------------------
   setMusic(name, base = 0.5, fade = 2.2) {
+    base *= TRIM[name] ?? 1;
     if (this.music?.name === name) {
       this.music.base = base;
       return;
@@ -239,6 +285,7 @@ export class AudioManager extends AudioSystem {
     this.music = null;
     if (!name) return;
     const h = this.get(name, { loop: true, volume: 0 });
+    this.log?.note(name, 'music', !!h, base * this.mixMusic);
     if (!h) return;
     if (!h.playing()) h.play();
     this.music = { name, howl: h, base };
@@ -254,6 +301,7 @@ export class AudioManager extends AudioSystem {
   #wantMusic() {
     const g = this.game;
     if (this.endingTrack) return [this.endingTrack, BASE[this.endingTrack] ?? 0.7, 3];
+    if (g.state === 'loading') return [null, 0, 1]; // CLICK TO START: silent until the gesture
     if (g.state === 'title') return ['music_menu', BASE.music_menu, 2.5];
     if (this.boss) return ['music_boss', BASE.music_boss, 1.2];
     const key = g.scenes?.currentKey;
@@ -277,18 +325,34 @@ export class AudioManager extends AudioSystem {
     const hunting = (g.enemies?.list ?? []).some((e) => !e.dead && (e.state === 'detect' || e.state === 'chase' || e.state === 'attack' || e.state === 'search'));
     this.combat = hunting ? 5 : Math.max(0, this.combat - dt);
 
-    const duck = g.state === 'paused' ? 0.35 : g.state === 'dead' ? 0.2 : 1;
+    // music ducks under voice lines, pause and death
+    const duck = (g.state === 'paused' ? 0.35 : g.state === 'dead' ? 0.2 : 1) * (g.dialogue?.current ? 0.5 : 1);
     if (duck !== this.musicDuck) {
+      const down = duck < this.musicDuck;
       this.musicDuck = duck;
-      this.#applyMusicVolume(500);
+      this.#applyMusicVolume(down ? 350 : 1400);
     }
     if ((this.musicTick -= dt) <= 0) {
       this.musicTick = 0.3;
       const [name, base, fade] = this.#wantMusic();
-      if (name !== (this.music?.name ?? null) || (this.music && this.music.base !== base)) this.setMusic(name, base, fade);
+      if (name !== (this.music?.name ?? null) || (this.music && this.music.base !== base * (TRIM[name] ?? 1))) this.setMusic(name, base, fade);
     }
     this.#updateEnemies(dt);
     this.#updateHeartbeat();
+    this.steps.update();
+    this.life.update(dt);
+    this.#updateTuning();
+  }
+
+  /** Dial ticks while a frequency puzzle is open (FrequencyPuzzle.freq, 0.1 MHz steps). */
+  #updateTuning() {
+    const m = this.game.modal;
+    const f = m && !m.solved && typeof m.freq === 'number' ? Math.round(m.freq * 10) : null;
+    if (f !== null && this.lastTune !== null && f !== this.lastTune && performance.now() - this.tuneAt > 35) {
+      this.tuneAt = performance.now();
+      this.beep(2300 + (f % 7) * 40, 0.012, 0.035);
+    }
+    this.lastTune = f;
   }
 
   #updateEnemies(dt) {
@@ -334,6 +398,7 @@ export class AudioManager extends AudioSystem {
     const want = this.game.state === 'playing' && !hp?.dead && ratio < 0.35;
     if (want && !this.heart) {
       const h = this.get('heartbeat_low_loop', { loop: true, volume: 0 });
+      this.log?.note('heartbeat_low_loop', 'sfx', !!h, this.mixSfx);
       if (h) {
         const id = h.play();
         this.heart = { h, id };
@@ -363,7 +428,6 @@ export class AudioManager extends AudioSystem {
     const g = this.game;
     on('scanner:toggle', ({ active }) => this.play(active ? 'scanner_on' : 'scanner_off', { volume: 0.5 }));
     on('scanner:marking', () => this.play('scanner_ping_found', { volume: 0.55 }));
-    on('player:jump', () => this.play('player_jump', { volume: 0.3 }));
     on('player:damaged', () => this.play(['player_hurt_1', 'player_hurt_2'][this.hurtFlip++ % 2], { volume: 0.8 }));
     on('player:died', () => {
       this.play('signal_lost_sting', { volume: 0.9 });
@@ -379,7 +443,12 @@ export class AudioManager extends AudioSystem {
     });
     on('game:pause', () => this.musicTick = 0);
     on('viewmodel:equip', () => this.play('equip_swap', { volume: 0.45 }));
-    on('puzzle:lock', () => this.play('puzzle_solved', { volume: 0.6 }));
+    // (puzzle:lock: FrequencyPuzzle plays 'signal_lock' itself -> ALIAS puzzle_solved)
+    on('objective:set', () => this.later(0.25, () => this.play('ui_objective', { volume: 0.42 })));
+    on('echo_first_encounter', ({ position }) => this.play3d('echo_emerge_ground', position, { volume: 0.75, ref: 5, max: 60 }));
+    on('game:pause', () => this.#muffleWorld(true));
+    on('game:resume', () => this.#muffleWorld(false));
+    on('dialogue:line', (l) => l?.radio && !l.id && this.staticBurst(0.12, 0.05, 2600)); // text-only radio line
     on('mark', ({ name }) => {
       for (const [m, sounds] of MARKS) {
         if (typeof m === 'string' ? m !== name : !m.test(name)) continue;
@@ -450,6 +519,43 @@ export class AudioManager extends AudioSystem {
         this.charge = null;
       }
     });
+  }
+
+  /** Pause: the world goes muffled under the menu; back to clear on resume. */
+  #muffleWorld(on) {
+    if (!this.ctx) return;
+    const f = this.lowpass.frequency;
+    const t = this.ctx.currentTime;
+    f.cancelScheduledValues(t);
+    f.setValueAtTime(f.value, t);
+    f.setTargetAtTime(on ? 900 : 20000, t, on ? 0.08 : 0.15);
+    if (on) this.beep(620, 0.06, 0.05);
+  }
+
+  /** Tab hidden: suspend the context (nothing plays to an empty room). Visible / focus: resume and restart music. */
+  #wireFocus() {
+    const wake = () => {
+      if (document.hidden || !this.unlocked) return;
+      const ctx = Howler.ctx;
+      let woke = false;
+      if (ctx && ctx.state !== 'running') {
+        ctx.resume().catch(() => {});
+        woke = true;
+      }
+      const m = this.music;
+      if (m && !m.howl.playing()) {
+        m.howl.play();
+        woke = true;
+      }
+      if (woke) this.#applyMusicVolume(800);
+      if (this.ambience && this.game.state === 'playing' && !this.ambience.playing()) this.ambience.play();
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.unlocked) Howler.ctx?.suspend?.().catch(() => {});
+      else wake();
+    });
+    window.addEventListener('focus', wake);
+    window.addEventListener('pointerdown', wake, { capture: true });
   }
 
   /** Button hover / click ticks (procedural), choice-card confirm sample. Waits for the first gesture. */

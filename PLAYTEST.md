@@ -35,3 +35,6 @@ Status: open · fixed · won't fix.
 | 2026-12-16 | Team playtest | web-09 (pre-release) | Mara spoke from the radio before it was picked up | major | fixed |
 | 2026-12-16 | Team playtest | web-09 (pre-release) | Flashlight burnt signs, trees and the car to white up close | major | fixed |
 | 2026-12-16 | Team playtest | web-09 (pre-release) | Supply case did not read as a weapon crate; cabin did not read as a relay station | minor | fixed |
+| 2026-12-16 | Team playtest | web-10 (pre-release) | No footsteps at all (the files peaked at -20..-32 dBFS and played at 0.4 gain) | major | fixed |
+| 2026-12-16 | Team playtest | web-10 (pre-release) | No music in the main menu (the browser blocked audio until NEW GAME, which also ends the menu) | major | fixed |
+| 2026-12-16 | Team playtest | web-10 (pre-release) | The world felt silent: ambience beds at -38..-52 dB, no environment one-shots | major | fixed |

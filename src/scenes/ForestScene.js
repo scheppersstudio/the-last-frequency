@@ -1150,6 +1150,7 @@ export class ForestScene extends BaseScene {
     rs.colliders.forEach((c) => this.physics.addBox(c.position, c.size));
     this.windowLightPos = rs.lampPos; // after the pickup the pooled light hangs under the door lamp
     this.relayTip = rs.tip;
+    events.emit('audio:anchors', { generator: rs.genPos, lamp: rs.lampPos, tower: new THREE.Vector3(TOWER_X, heightAt(TOWER_X, TOWER_Z) + 24, TOWER_Z) });
   }
 
   /** Small props don't cast shadows (each caster is an extra draw in the shadow pass). */

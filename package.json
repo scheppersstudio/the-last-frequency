@@ -16,7 +16,8 @@
     "test:reactor": "npm run build && node scripts/reactor.mjs",
     "shots": "npm run build && node scripts/shots.mjs",
     "look": "npm run build && node scripts/look.mjs",
-    "gen:audio": "node scripts/gen-audio.mjs"
+    "gen:audio": "node scripts/gen-audio.mjs",
+    "test:audio": "npm run build && node scripts/audio-coverage.mjs"
   },
   "dependencies": {
     "@dgreenheck/ez-tree": "^1.1.0",

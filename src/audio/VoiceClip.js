@@ -51,6 +51,7 @@ export class VoiceClip {
   }
 
   play() {
+    this.mgr?.log?.note(`vo/${this.id}`, 'vo', true, this.mgr.mixVoice);
     const id = this.nextId++;
     this.live.set(id, { stopped: false, nodes: [], timer: 0 });
     this.#start(id);

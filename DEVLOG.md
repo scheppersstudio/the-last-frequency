@@ -329,3 +329,27 @@
 - **Fixes:** the light is positioned explicitly. The radio yaw uses +Z. The front wall is found by a raycast on solid planks. The rig moved ahead of the held items. The probe is guarded with try/catch.
 - **Decisions:** the radio also comes up for the call right after pickup (her line plays "through the held radio"), then goes down. The scanner can now be used with the gun out (two hands).
 - **Results** (`npm run look`, Medium, after): start 83 draws 60 FPS, car 61/60, sign 81/60, crate 87/60, mid 80/60, tower 85/60, cabin 79/60 (all at the vsync cap; before: 86/46, 62/52, n/a, n/a, 83/50, 76/58, 70/52). `test:smoke` and `test:opening` pass (radio 3.0 s, scanner 4.5 s, Echo 23.5 s).
+
+## 2026-12-16: A2 audio fixes (start screen, footsteps, full coverage, ambience)
+- **Goal:** fix three playtest bugs (no footsteps, no menu music, a silent world), measure what plays, and fill every gap. Scope: `src/audio/*`, audio assets, `gen-audio`, the start/menu screen; other files only got one-line emits (combat work runs in parallel on another PC).
+- **Built:**
+  - `src/audio/AudioLog.js`: debug-only `window.__audioLog` (dev / `?smoke`). It records every sound request with played / why not (missing file, locked context, volume 0), taps `events.emit` to see which events made sound, and feeds `npm run test:audio` (`scripts/audio-coverage.mjs`, scripted opening → forest → facility → reactor → menu, plus a CLICK TO START check). Report: `reports/A2-audio-coverage.md`.
+  - CLICK TO START screen before the main menu (`UI.showStart`, one line in `Game.init`). The click resumes the shared AudioContext, then the menu music starts. Music stays silent behind the gate. When the tab is hidden the context is suspended; on visible / focus it resumes, and music restarts if it was stopped. `Howler.autoSuspend` is off so the procedural loops keep running.
+  - `src/audio/Footsteps.js`: steps by distance walked (0.72 m walk, 0.95 m sprint, 0.55 m crouch, which is also quieter) instead of the head-bob phase. Surface detection: forest road → asphalt (new samples), forest ground → dirt/leaves, facility → concrete, or metal on the scene's metal materials (lift, plates), reactor → metal. It never picks the same variant twice in a row, with ±8 % pitch and ±12 % gain. Jump and the new landing sample play on their events.
+  - `src/audio/AmbientLife.js`: 3D one-shots around the player every 6–20 s, held back during voice lines, modals and combat (the reactor is allowed during waves). Forest: owl, distant howl, branch snap, leaves, wind gust, tower creak and static (at the tower), far thunder. Facility: drips, vent shifts, far metal bangs, light buzz, far alarm. Reactor: energy crackle, deep pulse. Positional loops: the relay-station generator and its door lamp (from a new `audio:anchors` emit in ForestScene), and buzz on the two nearest facility lights.
+  - Silent events now sound: objective chime, Echo hit static, the first Echo's ground emerge, scanner unlocked, Echo defeated (radio squelch), and pause (world muffled + tick). Frequency-puzzle dial ticks are added, and `signal_lock` (asked for, never generated) is aliased to `puzzle_solved`.
+  - Mix: music ducks to 50 % under any voice line (350 ms down, 1.4 s back); per-track music trims (the facility, tension, finale and boss tracks were 6–12 dB hotter than forest); menu music raised (0.55 → 0.8); Echo murmur loop lowered after levelling.
+- **Tools / models:** Claude Code (Opus 5.5, personal account), ElevenLabs Sound Effects v3 via `npm run gen:audio` (23 new prompts in `sounds.js`), ffmpeg (`scripts/audio/normalize.mjs`), Playwright.
+- **Problems:**
+  - The log showed footsteps *were* requested every step. The files peaked at -20..-32 dBFS and played at 0.4 gain, so they came out at about -35 dB, under the music.
+  - The ambience beds sat at -38..-52 dB mean, and Mara's radio lines were 15–19 dB under everyone else's.
+  - The menu music was blocked by autoplay until the NEW GAME click, which is also the moment the menu music fades out.
+  - `metalness` could not be used for surface detection (every textured PBR material has metalness 1).
+  - Headless Chromium does not enforce the autoplay block, so the gate check only proves the screen → menu → running-context flow.
+- **Fixes:**
+  - `normalize.mjs` (idempotent): SFX peaking below -12 dBFS go to a -2 dBFS peak (max +24 dB); ambience to -30 dB mean; voice lines below -26 dB to -23 dB mean. That changed 49 + 17 + 16 files.
+  - Facility metal is detected by material identity (`scene.mats.rust / dark / steel`).
+- **Decisions:** stride 0.72 m rather than 0.7 m (walk speed is 3.2 m/s, so it is already about 4.4 steps/s). The head-bob `player:footstep` event stays for gameplay listeners but no longer makes sound. Planned-feature sounds (boss, Brute, Crawler, cannon, tunnel) stay unplayed until their code lands.
+- **Coverage** (`npm run test:audio`, before → after): distinct sounds played 52 → 84; non-planned manifest sounds never played 32 → 20 (the rest are wired, but outside the run: Listener alert, endings, reactor nodes); events with no sound 7 → 0; failed requests 0 → 0.
+- **Credits:** 689 ElevenLabs credits (7,956 of 131,000 used, 123,044 left).
+- **Checks:** `npm run build`, `test:smoke`, `test:opening` pass (radio, scanner and Echo times unchanged).

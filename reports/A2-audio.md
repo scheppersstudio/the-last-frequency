@@ -1,0 +1,14 @@
+# A2 audio fixes: start screen, footsteps, full coverage, ambience
+- **Cause of "no footsteps":** they did play, but the files peaked at -20..-32 dBFS × 0.4 gain (about -35 dB). The ambience beds were -38..-52 dB, and Mara's lines were 15–19 dB under the rest. `scripts/audio/normalize.mjs` (ffmpeg, idempotent) levelled 82 files.
+- **Menu music:** a CLICK TO START screen resumes the AudioContext, then the menu music starts. Hiding the tab suspends audio; focus resumes it and restarts the music.
+- **Footsteps** (`src/audio/Footsteps.js`): by distance (0.72 / 0.95 / 0.55 m), on asphalt / dirt / concrete / metal, with no repeats and pitch/gain jitter, plus jump and land.
+- **Environment life** (`src/audio/AmbientLife.js`): 3D one-shots every 6–20 s, never during voice lines (forest 8, facility 5, reactor 3). It also loops the generator and lamp hum at the relay, and buzz on the nearest facility lights.
+- **New sounds:** objective chime, Echo hit, first-Echo emerge, pause muffle, puzzle dial ticks, `signal_lock` alias.
+- **Mix:** music ducks 50 % under voices, per-track music trims, menu music 0.8.
+- **Coverage** (`npm run test:audio` → `reports/A2-audio-coverage.md`), before → after:
+  - distinct sounds played: 52 → 84
+  - manifest sounds never played: 32 → 20 (wired, but outside the scripted run)
+  - silent events: 7 → 0
+- **ElevenLabs:** 23 new SFX for 689 credits (123,044 of 131,000 left).
+- **Checks:** build, `test:smoke` and `test:opening` pass.
+- **Not checkable headless:** the real autoplay block, and how the mix sounds. Please listen once with headphones.

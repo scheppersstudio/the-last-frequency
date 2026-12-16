@@ -155,6 +155,7 @@ html, body {
 }
 .screen .menu button:hover { border-color: var(--ui-scan); color: #fff; background: rgba(60, 120, 180, 0.3); box-shadow: 0 0 14px rgba(120, 200, 255, 0.25); }
 .screen { cursor: default; }
+.screen.start { cursor: pointer; } /* CLICK TO START: the whole screen is the button */
 .screen .settings { display: flex; flex-direction: column; gap: 16px; font-size: 15px; letter-spacing: 0.2em; color: var(--ui-dim); }
 .screen .settings label { display: flex; flex-direction: column; gap: 6px; }
 .screen .settings input[type=range] { width: 320px; accent-color: #8fd3ff; }

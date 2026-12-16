@@ -872,5 +872,213 @@ export const SOUNDS = [
   "loop": false,
   "prio": "P3",
   "planned": true
+ },
+ // --- A2 (added by hand): footsteps on asphalt, land, UI/objective, Echo hit, environment life ---
+ {
+  "id": "footstep_asphalt_1",
+  "folder": "sfx",
+  "prompt": "Single boot footstep on old cracked asphalt road with grit, cold night, one step only, close microphone, dry, no music",
+  "dur": 0.5,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "footstep_asphalt_2",
+  "folder": "sfx",
+  "prompt": "Single boot footstep on worn asphalt with small loose gravel, one step only, close microphone, dry, no music",
+  "dur": 0.5,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "footstep_asphalt_3",
+  "folder": "sfx",
+  "prompt": "Single heavy boot step on a wet asphalt road, slight scuff, one step only, close microphone, dry, no music",
+  "dur": 0.5,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "player_land",
+  "folder": "sfx",
+  "prompt": "Person landing on the ground after a short jump, boots thud with a small scuff and cloth rustle, close microphone, dry, no music, no voice",
+  "dur": 0.6,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "ui_objective",
+  "folder": "sfx",
+  "prompt": "Soft low two-tone radio chime with a faint static tail, new objective notification for a dark horror game, subtle, no music",
+  "dur": 1.2,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "echo_hit_static",
+  "folder": "sfx",
+  "prompt": "Sharp burst of electrical static and a distorted ghostly crackle, energy bolt hitting a creature made of radio noise, no blood, no voice, no music",
+  "dur": 0.8,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "amb_owl_hoot",
+  "folder": "sfx",
+  "prompt": "A single distant owl hooting twice in a cold dark pine forest at night, far away, natural reverb, no music",
+  "dur": 2.5,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "amb_wolf_howl",
+  "folder": "sfx",
+  "prompt": "One distant lone wolf howl echoing over a misty forest valley at night, very far away, eerie, no music",
+  "dur": 5,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "amb_branch_snap",
+  "folder": "sfx",
+  "prompt": "A dry branch snapping in dark woods a few metres away, as if something stepped on it, short, no music, no voice",
+  "dur": 1.2,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "amb_leaves_rustle",
+  "folder": "sfx",
+  "prompt": "Dry leaves and undergrowth rustling briefly in the dark, a small animal moving through bushes, close, no music",
+  "dur": 2.5,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "amb_wind_gust",
+  "folder": "sfx",
+  "prompt": "A cold gust of wind rushing through tall pine trees at night, swelling then fading, branches creaking softly, no music",
+  "dur": 5,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "amb_tower_creak",
+  "folder": "sfx",
+  "prompt": "Old rusty steel radio tower creaking and groaning in the wind, slow metallic stress, distant, no music",
+  "dur": 3,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "amb_tower_static",
+  "folder": "sfx",
+  "prompt": "Faint distorted radio static and a broken fragment of a carrier tone from an old antenna, crackling, distant, no voice, no music",
+  "dur": 3,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "amb_thunder_far",
+  "folder": "sfx",
+  "prompt": "Very distant low thunder rumble rolling over hills at night, no rain, deep and soft, no music",
+  "dur": 6,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "amb_water_drip",
+  "folder": "sfx",
+  "prompt": "Slow water drips falling into a shallow puddle in an empty concrete bunker, echoing, three or four drops, no music",
+  "dur": 2,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "amb_vent_shift",
+  "folder": "sfx",
+  "prompt": "Industrial ventilation duct hum changing pitch, airflow surging and settling in an abandoned underground facility, no music",
+  "dur": 4,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "amb_metal_bang_far",
+  "folder": "sfx",
+  "prompt": "A distant heavy metal bang echoing down a long concrete corridor in an underground bunker, single impact with long reverb, no music",
+  "dur": 2.5,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "amb_electric_buzz",
+  "folder": "sfx",
+  "prompt": "Short crackling electrical buzz and flicker of a failing fluorescent light tube, sparking, no music",
+  "dur": 2,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "amb_alarm_beep_far",
+  "folder": "sfx",
+  "prompt": "Far-off muffled electronic alarm beeping three times behind thick walls in a bunker, echoing, no music, no voice",
+  "dur": 3,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "amb_energy_crackle",
+  "folder": "sfx",
+  "prompt": "Arcing blue energy crackle and high voltage discharge from a strange reactor core, sizzling, no music",
+  "dur": 2.5,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "amb_deep_pulse",
+  "folder": "sfx",
+  "prompt": "One deep resonant sub-bass pulse from a giant humming machine core, slow throb that fades, ominous, no music",
+  "dur": 4,
+  "loop": false,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "amb_generator_hum_loop",
+  "folder": "sfx",
+  "prompt": "Small diesel generator running steadily outdoors at night, constant low engine hum with light rattle, seamless loop, no music",
+  "dur": 6,
+  "loop": true,
+  "prio": "P1",
+  "planned": false
+ },
+ {
+  "id": "amb_light_buzz_loop",
+  "folder": "sfx",
+  "prompt": "Constant electrical buzz of an old fluorescent ceiling lamp with mains hum, seamless loop, no music",
+  "dur": 4,
+  "loop": true,
+  "prio": "P1",
+  "planned": false
  }
 ];

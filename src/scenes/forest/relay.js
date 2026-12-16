@@ -174,7 +174,7 @@ export function buildRelayStation({ box, frontZ, doorX, ground, towardTower, rng
   group.add(tip, halo);
   mats.glow.color.setRGB(2.2, 1.25, 0.55);
   group.updateMatrixWorld(true);
-  return { group, colliders, lampPos, tip, halo };
+  return { group, colliders, lampPos, tip, halo, genPos: new THREE.Vector3(gx, gy + 0.5, gz) };
 }
 
 /** Diamond chain-link mesh (alpha-tested). */

@@ -223,6 +223,28 @@ export class UI {
 
   // --- menus (buttons with data-a="<action>", handlers passed in) -----------------
 
+  /** CLICK TO START gate before the main menu: the browser needs a gesture before audio (and pointer lock). */
+  showStart(onStart) {
+    this.#showScreen(`
+      <h1>THE LAST FREQUENCY</h1>
+      <p class="cta">CLICK TO START</p>
+      <p style="font-size:14px">Headphones recommended.</p>`, {}, 'start');
+    const go = (e) => {
+      if (e.type === 'keydown' && (e.repeat || /^F\d+$/.test(e.key))) return;
+      e.preventDefault();
+      e.stopPropagation();
+      cleanup();
+      onStart();
+    };
+    const cleanup = () => {
+      this.screen?.removeEventListener('click', go);
+      window.removeEventListener('keydown', go);
+    };
+    this.screen.addEventListener('click', go);
+    window.addEventListener('keydown', go);
+    this.screenCleanup = cleanup;
+  }
+
   /** Main menu: New Game / Settings / Credits. */
   showTitle(h) {
     this.#showScreen(`
@@ -231,8 +253,7 @@ export class UI {
         <button data-a="new">NEW GAME</button>
         <button data-a="settings">SETTINGS</button>
         <button data-a="credits">CREDITS</button>
-      </div>
-      <p style="font-size:14px">Headphones recommended.</p>`, h);
+      </div>`, h);
   }
 
   showPause(h) {

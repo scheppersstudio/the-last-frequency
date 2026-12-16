@@ -1,0 +1,845 @@
+{
+ "played": {
+  "forest_ambience": 2,
+  "amb_generator_hum_loop": 2,
+  "amb_light_buzz_loop": 3,
+  "music_explore_forest": 3,
+  "ui_objective": 8,
+  "footstep_dirt": 12,
+  "player_jump": 1,
+  "player_land": 3,
+  "footstep_asphalt": 16,
+  "amb_wolf_howl": 1,
+  "flashlight_click": 2,
+  "radio_pickup": 1,
+  "scanner_ping_found": 1,
+  "vo/f_mara_01": 1,
+  "radio_switch_on": 1,
+  "radio_squelch": 15,
+  "vo/f_elias_01": 1,
+  "scanner_on": 1,
+  "synth:beep": 19,
+  "equip_swap": 1,
+  "emitter_case_open": 1,
+  "synth:static": 14,
+  "scanner_off": 1,
+  "vo/f_mara_02": 1,
+  "emitter_fire_1": 1,
+  "vo/f_unknown_01": 1,
+  "pickup_cell": 1,
+  "echo_emerge_ground": 1,
+  "echo_alert_2": 2,
+  "echo_murmur_loop": 6,
+  "music_tension": 2,
+  "vo/f_elias_02": 1,
+  "echo_step_1": 29,
+  "player_hurt_1": 2,
+  "echo_hit_static": 3,
+  "echo_dissolve": 1,
+  "vo/f_elias_pack": 1,
+  "amb_tower_creak": 4,
+  "amb_wind_gust": 3,
+  "amb_branch_snap": 4,
+  "amb_thunder_far": 1,
+  "amb_tower_static": 1,
+  "amb_owl_hoot": 1,
+  "hatch_open": 1,
+  "facility_hum": 1,
+  "music_explore_facility": 1,
+  "vo/fa_mara_04": 1,
+  "footstep_concrete": 8,
+  "puzzle_solved": 1,
+  "power_on": 1,
+  "amb_vent_shift": 3,
+  "lab_door_open": 1,
+  "paper": 3,
+  "vo/fa_unknown_02": 1,
+  "vo/st_facility": 1,
+  "keycard_ok": 1,
+  "security_door_open": 1,
+  "listener_breath_loop": 2,
+  "listener_step_2": 1,
+  "player_hurt_2": 2,
+  "vo/fa_mara_05": 1,
+  "heartbeat_low_loop": 2,
+  "listener_step_1": 1,
+  "amb_metal_bang_far": 1,
+  "vo/st_kessler_2": 1,
+  "amb_water_drip": 4,
+  "amb_electric_buzz": 2,
+  "amb_alarm_beep_far": 1,
+  "elevator_ride": 1,
+  "reactor_drone": 1,
+  "music_explore_reactor": 1,
+  "vo/r_mara_06": 1,
+  "footstep_metal": 5,
+  "music_finale": 1,
+  "vo/r_elias_04": 1,
+  "echo_alert_1": 1,
+  "amb_energy_crackle": 3,
+  "amb_deep_pulse": 3,
+  "vo/r_unknown_03": 1,
+  "signal_lost_sting": 1,
+  "vo/ui_elias_gameover": 1,
+  "music_menu": 1,
+  "ui_start_game": 1,
+  "vo/st_wake": 1
+ },
+ "failed": {},
+ "events": {
+  "scene:loading": {
+   "count": 4,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    1.0061000000014901,
+    57.62139999999851,
+    89.7875,
+    105.26589999999851
+   ],
+   "near": 2
+  },
+  "audio:anchors": {
+   "count": 2,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    1.7946000000014901,
+    106.3691000000015
+   ],
+   "near": 0
+  },
+  "scene:loaded": {
+   "count": 4,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    2.4672000000029803,
+    60.97760000000149,
+    91.47120000000298,
+    107.0755
+   ],
+   "near": 3
+  },
+  "objective:set": {
+   "count": 8,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    2.46770000000298,
+    27.64879999999702,
+    35.05029999999702,
+    60.97879999999702,
+    69.49889999999851,
+    77.66779999999702,
+    91.472,
+    107.07570000000298
+   ],
+   "near": 7
+  },
+  "checkpoint:saved": {
+   "count": 9,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    2.4677999999970197,
+    26.81120000000298,
+    27.64879999999702,
+    35.05029999999702,
+    60.97879999999702,
+    69.49889999999851,
+    77.66779999999702,
+    91.47279999999702,
+    107.07570000000298
+   ],
+   "near": 8
+  },
+  "interact:focus": {
+   "count": 5,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    2.4777000000029803,
+    10.0655,
+    48.231,
+    57.62160000000149,
+    111.21370000000299
+   ],
+   "near": 3
+  },
+  "scanner:signal": {
+   "count": 6066,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    2.4782999999970197,
+    5.27989999999851,
+    5.302,
+    5.31720000000298,
+    5.33229999999702,
+    5.3507000000029805,
+    5.377700000002981,
+    5.39910000000149,
+    5.42439999999851,
+    5.44339999999851,
+    5.457,
+    5.47229999999702,
+    5.48589999999851,
+    5.50020000000298,
+    5.51579999999702,
+    5.53279999999702,
+    5.5491000000014905,
+    5.56660000000149,
+    5.58279999999702,
+    5.5985,
+    5.61639999999851,
+    5.6325,
+    5.65,
+    5.66579999999702,
+    5.68239999999851,
+    5.699,
+    5.71529999999702,
+    5.73229999999702,
+    5.7488999999985095,
+    5.76520000000298,
+    5.78210000000149,
+    5.79839999999851,
+    5.81479999999702,
+    5.832399999998509,
+    5.84860000000149,
+    5.865,
+    5.88239999999851,
+    5.898700000002981,
+    5.9145,
+    5.93239999999851
+   ],
+   "near": 15
+  },
+  "dialogue:line": {
+   "count": 18,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    8.11639999999851,
+    16.27960000000149,
+    23.964,
+    27.64779999999702,
+    32.58070000000298,
+    35.61379999999702,
+    40.1635,
+    43.49710000000149,
+    48.88110000000149,
+    62.58020000000298,
+    71.73070000000298,
+    75.64670000000298,
+    80.82960000000149,
+    85.796,
+    92.87879999999701,
+    96.66179999999702,
+    98.5955,
+    111.78320000000298
+   ],
+   "near": 16
+  },
+  "mark:radio_line": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    8.11639999999851
+   ],
+   "near": 0
+  },
+  "player:step": {
+   "count": 41,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    10.16529999999702,
+    10.515,
+    10.84910000000149,
+    11.06739999999851,
+    11.29829999999702,
+    11.5155,
+    11.74829999999702,
+    11.9645,
+    12.18139999999851,
+    12.93210000000149,
+    13.48160000000149,
+    13.66570000000298,
+    13.83210000000149,
+    14.01579999999702,
+    14.1815,
+    14.36489999999851,
+    14.53210000000149,
+    14.71489999999851,
+    14.88239999999851,
+    15.2325,
+    33.14729999999702,
+    33.71420000000298,
+    33.93189999999851,
+    34.16439999999851,
+    34.38070000000298,
+    34.61360000000149,
+    34.83060000000149,
+    48.22979999999702,
+    63.898,
+    64.1636000000015,
+    64.4136000000015,
+    64.64639999999851,
+    64.86270000000297,
+    65.09629999999702,
+    65.31320000000298,
+    65.54670000000299,
+    94.812,
+    95.11189999999851,
+    95.34520000000298,
+    95.562
+   ],
+   "near": 19
+  },
+  "player:footstep": {
+   "count": 28,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    10.33179999999702,
+    10.832,
+    11.14810000000149,
+    11.48170000000298,
+    11.81439999999851,
+    12.1315,
+    13.415,
+    13.69810000000149,
+    13.96510000000149,
+    14.23210000000149,
+    14.49829999999702,
+    14.76510000000149,
+    15.46470000000298,
+    33.71389999999851,
+    34.03060000000149,
+    34.365,
+    34.69689999999851,
+    63.66279999999702,
+    64.0305,
+    64.39620000000298,
+    64.729,
+    65.04539999999851,
+    65.37889999999851,
+    94.66229999999702,
+    95.02839999999851,
+    95.36189999999851,
+    95.67820000000297,
+    96.02779999999701
+   ],
+   "near": 11
+  },
+  "dialogue:end": {
+   "count": 12,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    10.53129999999702,
+    23.59779999999702,
+    27.28110000000149,
+    32.21379999999702,
+    35.26879999999702,
+    39.8145,
+    43.14760000000149,
+    48.53179999999702,
+    68.49629999999702,
+    75.163,
+    80.47920000000298,
+    96.3121000000015
+   ],
+   "near": 10
+  },
+  "player:jump": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "player_jump": 1
+   },
+   "times": [
+    12.33120000000298
+   ],
+   "near": 1
+  },
+  "player:land": {
+   "count": 3,
+   "sounds": 6,
+   "names": {
+    "player_land": 1,
+    "footstep_dirt": 1,
+    "footstep_asphalt": 1
+   },
+   "times": [
+    12.9315,
+    33.147,
+    48.2295
+   ],
+   "near": 3
+  },
+  "flashlight:toggle": {
+   "count": 2,
+   "sounds": 2,
+   "names": {
+    "flashlight_click": 1
+   },
+   "times": [
+    15.98120000000298,
+    16.28079999999702
+   ],
+   "near": 2
+  },
+  "mark:radio_pickup": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "radio_pickup": 1
+   },
+   "times": [
+    16.279
+   ],
+   "near": 1
+  },
+  "mark:scanner_unlocked": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "scanner_ping_found": 1
+   },
+   "times": [
+    16.27929999999702
+   ],
+   "near": 1
+  },
+  "objective:complete": {
+   "count": 9,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    16.27929999999702,
+    35.04970000000298,
+    42.31460000000149,
+    57.62120000000298,
+    69.49829999999702,
+    77.6675,
+    77.6675,
+    89.78739999999851,
+    89.78739999999851
+   ],
+   "near": 9
+  },
+  "scanner:toggle": {
+   "count": 2,
+   "sounds": 2,
+   "names": {
+    "scanner_on": 1,
+    "scanner_off": 1
+   },
+   "times": [
+    25.298,
+    26.81410000000149
+   ],
+   "near": 2
+  },
+  "mark:scanner_used": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    25.2985
+   ],
+   "near": 1
+  },
+  "viewmodel:equip": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "equip_swap": 1
+   },
+   "times": [
+    26.81020000000298
+   ],
+   "near": 1
+  },
+  "mark:emitter_pickup": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "emitter_case_open": 1
+   },
+   "times": [
+    26.8105
+   ],
+   "near": 1
+  },
+  "weapon:pulse": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    29.36439999999851
+   ],
+   "near": 1
+  },
+  "mark:cell_0": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "pickup_cell": 1
+   },
+   "times": [
+    32.59710000000149
+   ],
+   "near": 1
+  },
+  "mark:echo_trigger": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    35.04820000000298
+   ],
+   "near": 1
+  },
+  "echo_first_encounter": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "echo_emerge_ground": 1
+   },
+   "times": [
+    35.0485
+   ],
+   "near": 1
+  },
+  "enemy:state": {
+   "count": 16,
+   "sounds": 3,
+   "names": {
+    "echo_alert_2": 1,
+    "echo_alert_1": 1
+   },
+   "times": [
+    35.04960000000149,
+    35.06579999999702,
+    35.06589999999851,
+    35.89739999999851,
+    39.88579999999702,
+    40.907,
+    69.4975,
+    69.49779999999701,
+    69.52529999999702,
+    77.24529999999702,
+    77.66720000000298,
+    85.9793999999985,
+    88.01170000000297,
+    97.2951000000015,
+    97.99529999999702,
+    101.81229999999702
+   ],
+   "near": 14
+  },
+  "player:damaged": {
+   "count": 4,
+   "sounds": 4,
+   "names": {
+    "player_hurt_1": 1,
+    "player_hurt_2": 1
+   },
+   "times": [
+    39.27760000000149,
+    80.6815,
+    81.085,
+    101.757
+   ],
+   "near": 4
+  },
+  "enemy:hit": {
+   "count": 3,
+   "sounds": 3,
+   "names": {
+    "echo_hit_static": 1
+   },
+   "times": [
+    39.88529999999702,
+    40.40389999999851,
+    40.90670000000298
+   ],
+   "near": 3
+  },
+  "enemy:dissolving": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "echo_dissolve": 1
+   },
+   "times": [
+    40.90779999999702
+   ],
+   "near": 1
+  },
+  "enemy:dissolved": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    42.3145
+   ],
+   "near": 1
+  },
+  "mark:echo_defeated": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    42.31460000000149
+   ],
+   "near": 1
+  },
+  "mark:hatch": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "hatch_open": 1
+   },
+   "times": [
+    57.621
+   ],
+   "near": 1
+  },
+  "mark:facility_start": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    60.97879999999702
+   ],
+   "near": 1
+  },
+  "mark:puzzle_open": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    65.60370000000297
+   ],
+   "near": 1
+  },
+  "puzzle:lock": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    67.68389999999852
+   ],
+   "near": 1
+  },
+  "mark:power": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "power_on": 1
+   },
+   "times": [
+    69.49779999999701
+   ],
+   "near": 1
+  },
+  "document:read": {
+   "count": 3,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    71.1816000000015,
+    72.80470000000298,
+    74.415
+   ],
+   "near": 3
+  },
+  "mark:read_doc_03": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    71.18170000000298
+   ],
+   "near": 1
+  },
+  "mark:read_doc_02": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    72.80470000000298
+   ],
+   "near": 1
+  },
+  "mark:read_doc_04": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    74.415
+   ],
+   "near": 1
+  },
+  "mark:card": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "keycard_ok": 1
+   },
+   "times": [
+    76.84829999999702
+   ],
+   "near": 1
+  },
+  "mark:door_open": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "security_door_open": 1
+   },
+   "times": [
+    77.66720000000298
+   ],
+   "near": 1
+  },
+  "game:pause": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "synth:beep": 1
+   },
+   "times": [
+    84.09479999999702
+   ],
+   "near": 1
+  },
+  "game:resume": {
+   "count": 2,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    84.9025,
+    111.1975
+   ],
+   "near": 2
+  },
+  "mark:elevator": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "elevator_ride": 1
+   },
+   "times": [
+    89.78710000000149
+   ],
+   "near": 1
+  },
+  "mark:reactor_start": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    91.4725
+   ],
+   "near": 1
+  },
+  "mark:waves_start": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    96.09079999999702
+   ],
+   "near": 1
+  },
+  "mark:node_A_open": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    96.09089999999851
+   ],
+   "near": 1
+  },
+  "mark:echo_1": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    97.2955
+   ],
+   "near": 1
+  },
+  "player:died": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "signal_lost_sting": 1
+   },
+   "times": [
+    101.75710000000149
+   ],
+   "near": 1
+  },
+  "mark:death": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    101.75720000000298
+   ],
+   "near": 1
+  },
+  "mark:echo_2": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    101.8125
+   ],
+   "near": 1
+  },
+  "game:over": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    102.90060000000149
+   ],
+   "near": 0
+  },
+  "game:title": {
+   "count": 1,
+   "sounds": 0,
+   "names": {},
+   "times": [
+    108.01
+   ],
+   "near": 0
+  },
+  "game:new": {
+   "count": 1,
+   "sounds": 1,
+   "names": {
+    "ui_start_game": 1
+   },
+   "times": [
+    111.19729999999701
+   ],
+   "near": 1
+  }
+ },
+ "errors": [],
+ "gate": {
+  "startScreen": true,
+  "before": "closed,running",
+  "after": "closed,running",
+  "menu": true
+ }
+}
