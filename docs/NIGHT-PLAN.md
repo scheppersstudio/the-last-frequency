@@ -58,3 +58,8 @@ Play them with `game.dialogue.play('n_hide_01')` (or a list). Suggested triggers
 - **Dilshan PC:** two hooks now live in `ReactorScene.js`: HEART in `#converge()` (2.2 s after the third node) and CHOICE in `#choose()` before `offerChoice()`. Move them if you want other triggers. Please add `cutsceneAnchor(id)` for `reactor.entry / mara_wide / mara_close / mara / core / eye`; the fallbacks work but are generic.
 - **Sun:** ForestScene can call `this.game.cutscenes?.play('OPENING')` after the cold open. `forest.sky` needs a real anchor: the fallback is blocked by the trees.
 - **Enemy clips for stealth (Dilshan PC):** Echo / Sleeper / Brute / Listener have `Listen`, `Search`, `Alert` (once), `Grab` (loop). Set the state to `listen` | `search` | `alert` | `grab` (or `qte`) and the clip follows, or call `enemy.playClip('grab')`. The Crawler is procedural, so it has none.
+
+## Requests
+- **Sun → forest:** add a clear `forest.sky` camera point (`cutsceneAnchor('forest.sky')`) for the OPENING cutscene. The current high shot is blocked by the trees.
+- **Dilshan PC → reactor:** add `cutsceneAnchor()` points for `reactor.entry`, `reactor.mara_wide`, `reactor.mara_close`, `reactor.mara`, `reactor.core`, `reactor.eye` (used by HEART and CHOICE; generic fallbacks until then).
+- **Dilshan PC → facility/reactor:** test:fullrun fails only on "falls out of the map" (facility stairwell, reactor at 7, 5.3) during bot teleports. It predates N1/N3 (same result on 040e49d).

@@ -1,0 +1,11 @@
+# N3 night (Dilshan laptop): cutscenes, hands, creatures. Test pass on merged main 69d4eba
+- Cutscene.js plays OPENING / HEART / CHOICE (letterbox, camera paths, fades, lines, hold Space/Esc to skip). HEART + CHOICE are hooked into the reactor; the forest calls OPENING.
+- Hands: Tripo forearm (arm_glove.glb) on the emitter, radio and cannon, plus a support hand; view-model depth layer (no wall clipping); charge pose, switch roll, first-gun pickup.
+- Creatures: Listen / Search / Alert / Grab clips (procedural, from each rig's Idle) on Echo / Sleeper / Brute / Listener; walk/run speed matched to stride; eye halos.
+- test:smoke PASSED · test:opening PASSED · test:reactor PASSED (boss down in 41 s, endings A + B).
+- test:fullrun FAILED, but only on its "falls out of the map" check: it reached ending A and the menu, with no console errors and no failed sounds.
+- These falls predate tonight: the commit before tonight (040e49d) fails the same way at the same facility (stairwell) and reactor (7, 5.3) spots. They happen during bot teleports, not in my parts.
+- No fixes were needed in Cutscene.js, the view-model/hands, the clips or look.js.
+- Open: forest.sky (Sun) and reactor.* cutsceneAnchor (Dilshan PC) camera points; see Requests in docs/NIGHT-PLAN.md.
+- Open: the fullrun fall check needs a look by the facility/reactor owner (Dilshan PC): the bot teleport or the floor colliders.
+- Tripo use tonight: 1 text-to-model (Smart Mesh, textured) + 1 GLB export; no text-to-motion.
