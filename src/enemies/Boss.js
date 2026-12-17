@@ -14,12 +14,14 @@ const CFG = {
 /** Per phase (1..3): movement, slam rhythm, charges, shockwaves. */
 const PHASES = [
   null,
-  { speed: 2.4, windup: 0.95, slamCd: 2.6, waves: 1, charge: false },
-  { speed: 2.7, windup: 0.85, slamCd: 2.3, waves: 1, charge: false },
-  { speed: 3.5, windup: 0.62, slamCd: 1.7, waves: 2, charge: true },
+  { speed: 2.4, windup: 1.0, slamCd: 2.6, waves: 1, charge: false },
+  { speed: 2.7, windup: 0.9, slamCd: 2.3, waves: 1, charge: false },
+  { speed: 3.5, windup: 0.85, slamCd: 1.7, waves: 2, charge: true }, // 15Q: 0.62 s could not be escaped
 ];
 const HEAR = { walk: 16, sprint: 34, shot: 46, cannon: 60, land: 22, touch: 3.2 };
-const SLAM = { range: 4.4, reach: 2.7, radius: 3.4, damage: 35, ring: 15, ringSpeed: 8.5, ringMax: 13, arc: 1.2 };
+// 15Q fairness: reach 2.7 → 2.2, radius 3.4 → 2.0 (max 4.2 m) and longer windups (the hit area reached 6.1 m, past the 4.4 m trigger:
+// backing off on the screech never escaped, 16/16 hits in a test; now it can be dodged, standing still still hurts)
+const SLAM = { range: 4.4, reach: 2.2, radius: 2.0, damage: 35, ring: 15, ringSpeed: 8.5, ringMax: 13, arc: 1.2 };
 const CHARGE = { speed: 11, max: 1.7, damage: 30, hit: 2.1, wind: 0.85, cd: 6, min: 6, maxDist: 17 };
 const CRYSTAL_HP = 34;
 /** Damage per hit: [weapon][part] (part: crystal | body). Only charged cannon beams really crack crystals. */
@@ -374,7 +376,7 @@ export class Boss extends Listener {
       }
       case 'windup':
         if (this.stateTime > P.windup) this.setState('slam');
-        return { move: 0, face: this.stateTime < P.windup * 0.6 ? toPlayer : null };
+        return { move: 0, face: this.stateTime < P.windup * 0.4 ? toPlayer : null }; // commits early: a sidestep can work
       case 'slam':
         if (!this.slammed) this.#slam();
         if (this.fight >= 3 && !this.secondRing && this.stateTime > 0.45) {

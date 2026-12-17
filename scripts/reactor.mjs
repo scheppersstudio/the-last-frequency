@@ -99,7 +99,13 @@ try {
   await until(() => window.__game?.state === 'playing', 'playing');
   await page.evaluate(() => {
     const g = window.__game;
-    window.__log = { objectives: [], lines: [] };
+    window.__log = { objectives: [], lines: [], dmg: [] };
+    const dmg = g.health.damage.bind(g.health); // who hurt the bot (printed when it dies)
+    g.health.damage = (n, src) => {
+      const b = g.enemies.list.find((e) => e.kind === 'boss');
+      window.__log.dmg.push([+g.playTime.toFixed(1), n, src?.kind ?? String(src ?? '?'), b?.state ?? '-', b ? +Math.hypot(b.feet.x - g.player.position.x, b.feet.z - g.player.position.z).toFixed(1) : null]);
+      return dmg(n, src);
+    };
     const set = g.objectives.set.bind(g.objectives);
     g.objectives.set = (id, text, title) => { window.__log.objectives.push([id, title, text]); return set(id, text, title); };
     const say = g.ui.setSubtitle.bind(g.ui);
@@ -134,10 +140,11 @@ try {
     const p = g.player.position;
     const rings = g.combatFx.activeRings.map((r) => Math.hypot(p.x - r.origin.x, p.z - r.origin.z) - r.r);
     const ammo = g.pickups.list.filter((x) => x.type === 'ammo' && x.obj.visible).map((x) => [x.obj.position.x, x.obj.position.z, Math.hypot(x.obj.position.x - p.x, x.obj.position.z - p.z)]).sort((u, w) => u[2] - w[2]);
-    return { x: b.feet.x, z: b.feet.z, state: b.state, phase: b.fight, hp: b.hpFraction, crystals, rings, ammo };
+    const meds = g.pickups.list.filter((x) => x.type === 'health' && x.obj.visible).map((x) => [x.obj.position.x, x.obj.position.z, Math.hypot(x.obj.position.x - p.x, x.obj.position.z - p.z)]).sort((u, w) => u[2] - w[2]);
+    return { x: b.feet.x, z: b.feet.z, state: b.state, phase: b.fight, hp: b.hpFraction, crystals, rings, ammo, meds, slamCd: b.slamCd };
   });
   const bt0 = (await state()).t;
-  let bossShot = false, jumps = 0;
+  let bossShot = false, jumps = 0, backOffs = 0;
   for (;;) {
     const s = await state();
     const b = await boss();
@@ -149,6 +156,19 @@ try {
       await page.keyboard.press('Space');
       jumps++;
       await page.waitForTimeout(250);
+      continue;
+    }
+    if (s.hp < 45 && b.meds[0]) { // hurt: grab a health cell, like a player would
+      await d.walkTo(b.meds[0][0], b.meds[0][1], 0.5, 15).catch(() => {});
+      continue;
+    }
+    // the slam: back off on the windup screech, and don't stand still charging a beam in its reach
+    const bd = Math.hypot(b.x - s.x, b.z - s.z);
+    if ((b.state === 'windup' && bd < 6.5) || (b.state === 'stalk' && bd < 5)) {
+      const side = (backOffs++ % 2) ? 'KeyA' : 'KeyD';
+      await page.keyboard.down('KeyS'); await page.keyboard.down(side);
+      await page.waitForTimeout(b.state === 'windup' ? 700 : 500);
+      await page.keyboard.up('KeyS'); await page.keyboard.up(side);
       continue;
     }
     // phase 2 adds first
@@ -176,7 +196,7 @@ try {
   }
   await until(() => window.__game.metrics.boss_dead !== undefined, 'boss_dead', 10_000);
   const sb = await state();
-  console.log(`[reactor] boss down in ${(sb.m.boss_dead - sb.m.boss_start).toFixed(0)} s · beams ${d.stats.beams} · jumps ${jumps} · hp ${Math.round(sb.hp)}`);
+  console.log(`[reactor] boss down in ${(sb.m.boss_dead - sb.m.boss_start).toFixed(0)} s · beams ${d.stats.beams} · jumps ${jumps} · back-offs ${backOffs} · hp ${Math.round(sb.hp)}`);
   await until(() => window.__game.objectives.current?.id === 'heart-nodes', 'nodes online after the boss', 20_000);
 
   // 3. three nodes round the ring, one small Echo wave on the way
@@ -247,6 +267,7 @@ try {
   errors.push(`reactor script: ${err.message}`);
   await page.screenshot({ path: shot('08-fail') }).catch(() => {});
   console.error('[reactor] last state', JSON.stringify(await state().catch(() => null)));
+  console.error('[reactor] damage taken [t, amount, source, boss state, boss dist]', JSON.stringify(await page.evaluate(() => window.__log?.dmg).catch(() => null)));
 } finally {
   await browser.close();
   await new Promise((r) => server.httpServer.close(r));
