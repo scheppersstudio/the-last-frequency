@@ -93,6 +93,8 @@ export const DIALOGUE = {
   n_hide_03: { speaker: 'MARA', radio: true, whisper: true, text: "Breathe slow. It's moving on." },
   n_hide_04: { speaker: 'MARA', radio: true, text: "It's gone. Go, Dad, now." },
   n_hide_elias: { speaker: 'ELIAS', radio: false, whisper: true, text: 'Not a sound. Not one.' },
+  // first-time tips (N2b, src/systems/Tutorial.js)
+  n_tip_crouch: { speaker: 'MARA', radio: true, whisper: true, text: "They're blind, Dad. Stay low and they can't find you." },
   // noise warnings
   n_noise_01: { speaker: 'ELIAS', radio: false, whisper: true, text: 'Too loud.' },
   n_noise_02: { speaker: 'ELIAS', radio: false, whisper: true, text: 'Damn it. They heard that.' },
