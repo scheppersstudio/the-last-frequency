@@ -727,3 +727,22 @@
   - Warm low light and per-prop exposure (the map was blown out, the tape was neon green).
 - **Ending B eye (src/cinematics/stage.js):** a floor grate over an almond eye with a slit pupil, light shafts rising through the bars, and soft dust falling on each rumble, then black → title → "Something is waking."
 - **Tests:** test:cutscenes (coldopen, opening, heart, choice, endingB; camera rules pass), smoke, test:opening, test:reactor, test:audio, test:gate pass. Videos: reports/C3-*.mp4.
+
+## 2026-12-18 · C3 part 2: Ending A "The Silence Ends", peaceful epilogue (Sun)
+- **Brief:** don't show the car; show the result of the choice, the world getting its peace back, in fixed shots. Bittersweet: the world is saved, Mara stays.
+- **New EpilogueScene** (src/scenes/EpilogueScene.js): a small dawn valley of its own: a meadow ridge, forest, the radio tower, the cabin with the facility hatch, and a town down in the valley. END_A_DAWN has 5 shots (30 s) joined by cross-dissolves, each with a slow straight push-in:
+  1. **dawn:** the forest from the ridge. Every scene material runs through a saturation grade, so the trees start grey and cold, and colour flows back in as the sun comes up on them. Mara: "You did it, Dad. I can hear the world again."
+  2. **tower:** low, looking up the tower; a flock (12 birds, bent "M" wings, flapping) crosses the frame; birdsong swells.
+  3. **facility:** the cabin and the hatch (warning sign, striped frame), quiet in low morning mist.
+  4. **town:** gabled houses with tiled roofs and chimneys, a church spire and a water tower; the windows light up one by one. The score steps back, and a soft old song plays from a radio somewhere (`src/audio/radioSong.js`: band-pass, soft saturation, a flickering static bed).
+  5. **radio:** Elias's radio on a rock, its little screen reading MARA · CH 07, the signal line flat. One last breath of static ripples the line once, the LED flickers, then nothing (`radio_silent` mark). Fade to black, then the title card.
+- The light runs through the whole epilogue: the sky lifts from night blue to a warm horizon, the sun warms, and the haze goes from cold grey to peach.
+- **New audio** (ElevenLabs, from sounds.js): `radio_song_dawn` (30 s, a gentle 1950s-style instrumental) and `dawn_birdsong` (14 s swell).
+- `stage.js` now forwards shot stages to the scene (`stageEnter` / `stageUpdate`), so a scene can stage its own shots. EndingSystem preloads the epilogue's models while END_A plays.
+- **Tests:** test:cutscenes endingA (camera rules), test:reactor (ending A: sequence → epilogue → title → credits → menu, `radio_silent`), smoke, test:opening, test:audio.
+- **Also (other cutscenes):**
+  - Cold open: the first shot shows her voice found in the noise. The round dial ring locks onto the words (archive `bare` mode, no chrome) instead of plain full-screen static.
+  - END_A dissolves in close on Mara as she becomes light; its first shot pushes in.
+  - END_B: the tubes shot pushes in, Mara dissolves in, the grate pushes in. The room's cyan light strips are hidden during the grate shot (they read as a stray diagonal line; found with a hide-and-count pixel probe).
+  - HEART/CHOICE unchanged (playtest: good).
+- **Tests:** test:fullrun PASSED (no falls, no failed sounds; bot 3:48; Mara 13, Elias 13 lines).

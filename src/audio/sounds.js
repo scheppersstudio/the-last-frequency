@@ -1514,5 +1514,23 @@ export const SOUNDS = [
   "loop": true,
   "prio": "N4",
   "planned": false
+ },
+ {
+  "id": "radio_song_dawn",
+  "folder": "music",
+  "prompt": "A gentle old-fashioned 1950s love song instrumental: soft nylon guitar, warm upright bass, brushed drums and a tender piano melody, slow and hopeful, like a song on a small kitchen radio on a quiet sunrise morning, intimate, instrumental, no vocals",
+  "dur": 30,
+  "loop": false,
+  "prio": "C3",
+  "planned": false
+ },
+ {
+  "id": "dawn_birdsong",
+  "folder": "amb",
+  "prompt": "Morning birdsong chorus slowly swelling: many songbirds waking one after another, a soft wind through the trees, open and peaceful, nature at sunrise",
+  "dur": 14,
+  "loop": false,
+  "prio": "C3",
+  "planned": false
  }
 ];

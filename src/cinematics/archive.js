@@ -18,6 +18,7 @@ const CSS = `
 .arc.vizmode canvas.viz { display: block; }
 .arc.vizmode img { visibility: hidden; }
 .arc.vizmode .rec, .arc.vizmode .tc, .arc.vizmode .cam, .arc.vizmode canvas.wave { display: none; } /* the display draws its own header */
+.arc.bare .rec, .arc.bare .tc, .arc.bare .cam, .arc.bare canvas.wave { display: none; } /* spec.bare: only the dial (cold open) */
 .arc.vizmode .vig { background: radial-gradient(ellipse 90% 85% at 50% 50%, transparent 62%, rgba(2,4,6,.6) 100%); }
 .arc .lines { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.2) 0 1px, transparent 1px 3px); }
 .arc .vig { position: absolute; inset: 0; background: radial-gradient(ellipse 80% 75% at 50% 50%, transparent 50%, rgba(2,4,6,.78) 100%); }
@@ -83,6 +84,7 @@ export class ArchiveFeed {
     this.el.classList.toggle('tapemode', spec.mode === 'tape');
     this.el.classList.toggle('lostmode', spec.mode === 'lost');
     this.el.classList.toggle('vizmode', spec.mode === 'lost' || spec.mode === 'lullaby');
+    this.el.classList.toggle('bare', !!spec.bare);
     this.label.textContent = spec.mode === 'lost' ? 'NO CARRIER' : spec.label ?? '';
     this.rec.textContent = spec.mode === 'tape' ? 'PLAY' : spec.mode === 'lost' ? 'SIGNAL' : 'REC';
     this.level = 0;

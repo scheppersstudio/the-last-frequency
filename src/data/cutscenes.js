@@ -9,7 +9,7 @@
  *   id, dur (s),
  *   camera: { at, push?, fov? }        // TRIPOD: anchor `at` gives position + look target, fixed for the
  *           | 'black' | 'archive'      // whole shot; `push` = straight push-in in metres (≤0.3 m/s)
- *   archive: { image, cam, time, mode?: 'tape' | 'lost', label? } // camera 'archive' (src/cinematics/archive.js)
+ *   archive: { image, cam, time, mode?: 'tape' | 'lost' | 'lullaby', label?, bare? } // camera 'archive' (src/cinematics/archive.js)
  *   stage:  id                         // shot-only effects (src/cinematics/stage.js)
  *   in:     seconds                    // C3: cross-dissolve from the last frame of the 3D shot before
  *   lines:  [{ id, at, cut? }]         // dialogue ids (src/data/dialogue.js), at = s into the shot; cut ends the running line
@@ -38,8 +38,11 @@ export const ANCHORS = {
   'reactor.tubes': 'the tubes on the walkway',
   'reactor.pit': 'the floor grate over the pit, looking down',
   // epilogue (EpilogueScene.cutsceneAnchor)
-  'epilogue.road': 'the crashed car on the forest road at dawn',
-  'epilogue.seat': 'inside the car, the radio on the dashboard',
+  'epilogue.dawn': 'C3: the dead forest at sunrise from the ridge, colour returning',
+  'epilogue.tower': 'C3: low, looking up at the radio tower; birds cross the frame',
+  'epilogue.facility': 'C3: the cabin and the facility hatch, quiet in the morning mist',
+  'epilogue.town': 'C3: the town far down the valley, windows lighting up',
+  'epilogue.radio': "C3: close on Elias's radio on a rock, tuned to her, silent",
 };
 
 export const CUTSCENES = {
@@ -56,10 +59,11 @@ export const CUTSCENES = {
       {
         id: 'signal',
         dur: 3,
-        camera: 'black',
+        camera: 'archive', // C3: her voice found in the noise: the dial ring locks onto it (no chrome)
+        archive: { image: null, mode: 'tape', bare: true, label: 'INCOMING SIGNAL' },
         sfx: [{ ev: 'cutscene:static', at: 0.05, payload: { level: 1 } }, { ev: 'cutscene:static', at: 1.4, payload: { level: 0.35 } }],
         lines: [{ id: 'n_hook_mara_call', at: 0.2 }], // VO 7.0 s (words end at 6.8): runs on over the title cards
-        fx: [{ kind: 'static', at: 0.05, dur: 2.95, value: 0.5 }, { kind: 'glitch', at: 0.2, dur: 2.6, value: 0.7 }],
+        fx: [{ kind: 'static', at: 0.05, dur: 1.2, value: 0.6 }, { kind: 'static', at: 1.25, dur: 1.75, value: 0.22 }, { kind: 'glitch', at: 0.2, dur: 2.6, value: 0.5 }],
       },
       {
         id: 'title',
@@ -239,9 +243,10 @@ export const CUTSCENES = {
     instant: false,
     letterbox: true,
     shots: [
-      { id: 'hum', dur: 4, camera: { at: 'reactor.medium', fov: 55 }, stage: 'hum_fades' },
+      { id: 'hum', dur: 4, camera: { at: 'reactor.medium', push: 0.5, fov: 55 }, stage: 'hum_fades' },
       {
         id: 'dissolve',
+        in: 1.0, // C3: dissolve in close on her
         dur: 6,
         camera: { at: 'reactor.close', push: 0.5, fov: 42 },
         stage: 'mara_dissolve',
@@ -252,21 +257,33 @@ export const CUTSCENES = {
   },
 
   // Ending A, part 2: the wreck on the forest road at dawn; the radio goes silent.
+  // C3 "The Silence Ends": the result of the choice — the world gets its peace back, Mara stays.
   END_A_DAWN: {
     id: 'END_A_DAWN',
     scene: 'epilogue',
-    maxDur: 18,
+    maxDur: 31,
     skippable: false,
     instant: false,
     letterbox: true,
     shots: [
-      { id: 'road', dur: 5.5, camera: { at: 'epilogue.road', fov: 50 }, fx: [{ kind: 'white-in', at: 0, dur: 2.5 }] },
-      { id: 'radio', dur: 6, camera: { at: 'epilogue.seat', fov: 60 }, stage: 'radio_dash', lines: [{ id: 'endA_mara', at: 0.6 }] },
       {
-        id: 'quiet',
-        dur: 5,
-        camera: { at: 'epilogue.road', push: 0.6, fov: 50 },
-        fx: [{ kind: 'fade-out', at: 3.6, dur: 1.4 }],
+        id: 'dawn',
+        dur: 6.5,
+        camera: { at: 'epilogue.dawn', push: 1.4, fov: 48 },
+        stage: 'ep_dawn',
+        lines: [{ id: 'endA_mara', at: 1.8 }],
+        fx: [{ kind: 'white-in', at: 0, dur: 2.5 }],
+      },
+      { id: 'tower', in: 1.4, dur: 5.5, camera: { at: 'epilogue.tower', push: 0.9, fov: 52 }, stage: 'ep_tower' },
+      { id: 'facility', in: 1.4, dur: 5, camera: { at: 'epilogue.facility', push: 0.7, fov: 42 }, stage: 'ep_facility' },
+      { id: 'town', in: 1.6, dur: 6.5, camera: { at: 'epilogue.town', push: 1.2, fov: 30 }, stage: 'ep_town' },
+      {
+        id: 'radio',
+        in: 1.8,
+        dur: 6.5,
+        camera: { at: 'epilogue.radio', push: 0.12, fov: 32 },
+        stage: 'ep_radio',
+        fx: [{ kind: 'fade-out', at: 5, dur: 1.5 }],
       },
     ],
   },
@@ -283,15 +300,15 @@ export const CUTSCENES = {
       {
         id: 'tubes',
         dur: 6,
-        camera: { at: 'reactor.tubes', fov: 60 },
+        camera: { at: 'reactor.tubes', push: 0.7, fov: 60 },
         stage: 'tubes_open',
         sfx: [{ ev: 'tube:crack', at: 1.6 }, { ev: 'sleeper:wake', at: 3.4 }],
       },
-      { id: 'mara', dur: 5.5, camera: { at: 'reactor.close', fov: 42 }, lines: [{ id: 'endB_mara', at: 0.6 }] },
+      { id: 'mara', in: 1.0, dur: 5.5, camera: { at: 'reactor.close', push: 0.3, fov: 42 }, lines: [{ id: 'endB_mara', at: 0.6 }] },
       {
         id: 'eye',
         dur: 6,
-        camera: { at: 'reactor.pit', fov: 46 },
+        camera: { at: 'reactor.pit', push: 0.5, fov: 46 },
         stage: 'eye_opens',
         sfx: [{ ev: 'tunnel:rockfall', at: 0.6 }, { ev: 'tunnel:rockfall', at: 3.6 }],
         fx: [{ kind: 'shake', at: 0.8, value: 0.7 }, { kind: 'shake', at: 3.6, value: 1 }, { kind: 'fade-out', at: 5.6, dur: 0.4 }],

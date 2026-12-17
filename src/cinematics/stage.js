@@ -49,11 +49,21 @@ export function enterStage(game, id) {
     if (!focus) live.road = s.wreck?.view('car.road');
   }
   if (id === 'tubes_open') live.tubes = buildTubes(game, s);
-  if (id === 'eye_opens') live.eye = buildEye(s);
+  if (id === 'eye_opens') {
+    live.eye = buildEye(s);
+    // C3: the room's cyan light strips read as a stray diagonal line across the grate shot
+    const strips = [];
+    s.root.traverse((o) => o.isMesh && o.visible && o.material?.emissive?.getHex() === 0x4fd8ff && strips.push(o));
+    strips.forEach((o) => (o.visible = false));
+    const done = live.eye.dispose;
+    live.eye.dispose = () => (strips.forEach((o) => (o.visible = true)), done());
+  }
+  s?.stageEnter?.(id); // C3: a scene can stage its own shots (EpilogueScene)
 }
 
 export function updateStage(game, id, t, dur, dt) {
   const s = game.scenes.current;
+  if (id) s?.stageUpdate?.(id, t, dur, dt);
   if (game.scenes.currentKey === 'reactor' && s.maraGroup) {
     // she looks into the camera and holds still; her own update() ran just before this
     const m = s.maraGroup;

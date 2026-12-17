@@ -684,7 +684,7 @@ function mapTexture() {
 }
 
 /** A strip of masking tape on the dashboard (C3): torn ends, crinkles, "MARA" in black marker, an arrow to the dial. */
-function tapeTexture() {
+export function tapeTexture() {
   const tex = canvasTexture(512, 144, (g) => {
     g.clearRect(0, 0, 512, 144);
     g.beginPath();

@@ -11,8 +11,9 @@ const SKIP_KEYS = ['Space', 'Escape', 'Enter'];
 /**
  * Final choice + the two endings (fixed-shot cutscenes in src/data/cutscenes.js, ~30 s, skippable
  * with Space/Esc/Enter):
- *  A: the hum fades, Mara dissolves into light, white → the wreck on the forest road at dawn,
- *     endA_mara on the dashboard radio, the radio goes silent.
+ *  A: the hum fades, Mara dissolves into light, white → dawn (C3, EpilogueScene): colour returns
+ *     to the forest (endA_mara), birds past the tower, the facility quiet, a town waking with a
+ *     radio song, and Elias's radio on a rock, tuned to her, silent.
  *  B: the tubes open, endB_mara, something below opens its eye, black.
  * Both: "THE LAST FREQUENCY" title → credits roll → main menu.
  * `phase` (choice / sequence / epilogue / title / credits) is readable by tests.
@@ -97,6 +98,7 @@ export class EndingSystem {
   async #endingA() {
     const g = this.game;
     g.cameraOverride = null;
+    import('../scenes/EpilogueScene.js').then((m) => m.preloadEpilogue(g.loader)).catch(() => {}); // C3: load the dawn while END_A plays
     await g.cutscenes.play('END_A');
     if (this.skipped) return;
     await g.ui.fadeOut(0.01, 'white'); // the cutscene ends white: no flash of the room
