@@ -1,11 +1,15 @@
 import { QUALITY_LEVELS, QUALITY_PRESETS } from '../core/Quality.js';
 import { MODEL_CREDITS, TEAM_CREDITS } from '../data/credits.js';
+import { events } from '../core/EventBus.js';
 
 /** DOM overlay: crosshair, prompt, subtitles, objective, fades, title/pause screens. */
 export class UI {
   constructor() {
     const root = document.getElementById('ui');
     root.classList.add('hud-off');
+    // cutscenes and the cold open: no gameplay HUD at all (subtitles stay); style.css 'in-cutscene'
+    events.on('cutscene:start', () => document.body.classList.add('in-cutscene'));
+    events.on('cutscene:end', () => document.body.classList.remove('in-cutscene'));
     root.innerHTML = `
       <div id="crosshair" class="hidden"></div>
       <div id="prompt" class="hidden"></div>

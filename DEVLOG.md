@@ -665,3 +665,8 @@
 - **FPS:** this laptop was heavily loaded (menu at 18 fps, so ≥40 could not be measured here). A/B at forest-start: before 17.0 / 11.0, after 15.4 / 15.7 avg: within the noise. Cost: +8 draws, +5k tris.
 - **Merge:** Sun voiced `n_hook_mara_call` meanwhile (7.0 s, words end at 6.8 s). Her voice now runs on over the title cards, and Elias cuts in at 7.05 s (new `cut: true` on cutscene lines clears the running line first), so the cold open stays at 10.0 s (shots 3 / 3 / 4 s).
 - **Tests:** test:cutscenes (all 6, camera rules), test:smoke, test:opening pass on the merged tree.
+
+## 2026-12-18 · C2b: no gameplay HUD during cutscenes
+- **Goal:** the N2 NOISE meter (and the rest of the HUD) showed through the cold open and cutscenes.
+- **Built:** `UI` listens to `cutscene:start` / `cutscene:end` and toggles `body.in-cutscene`; one CSS rule hides every child of `#ui` except `#subtitle`, plus N4's `#memories-count`. Chained cutscenes and aborts emit `cutscene:end`, so the HUD always comes back. Verified on `reports/C2-coldopen.mp4` / `C2-opening.mp4` (re-recorded): no meter in any shot, HUD back in play.
+- **Tests:** test:cutscenes, test:smoke pass.

@@ -74,7 +74,7 @@ C2 no longer uses `n_hook_mara` ("DAD!"), `n_hook_elias`, `n_cs_open_kessler_1` 
 (voiced 2026-12-18: `n_hook_mara_call`, `n_tip_crouch`, `c2_hook_elias`, `c2_log_mara`, `c2_mara_years`, `c2_mara_close`)
 
 ## C2 note for Dilshan PC
-- The N2 noise meter ("NOISE" bar, bottom left) stays on screen during cutscenes (see `reports/C2-coldopen-*.png`). `ui.setHudVisible(false)` hides the rest of the HUD; could the meter follow it (or hide while `game.cutscenes.active`)?
+- Done in C2b: during any cutscene (`cutscene:start` → `cutscene:end`) `body.in-cutscene` hides everything in `#ui` except the subtitles (incl. the N2 noise meter, tips, QTE, markers) and N4's `#memories-count` (`src/ui/UI.js` + `style.css`). New HUD pieces inside `#ui` are hidden automatically.
 
 ## C1 hooks in other sessions' files
 - `FacilityScene.js`: one line, `swapLostFigure(...)` (the Lost is a person now).

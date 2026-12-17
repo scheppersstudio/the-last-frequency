@@ -276,3 +276,7 @@ body.modal-open #ui #crosshair, body.modal-open #ui #prompt, body.modal-open #ui
 /* frequency puzzle: scanner log corner panel */
 #terminal .scanlog { position: absolute; right: 26px; bottom: 16px; text-align: right; font-size: 12px; letter-spacing: 0.2em; color: var(--ui-dim, #9fb3c8); }
 #terminal .scanlog b { display: block; font-size: 15px; letter-spacing: 0.12em; color: #d8efff; font-weight: 600; }
+
+/* C2: during cutscenes (cutscene:start → cutscene:end) only the subtitles stay: no crosshair, prompts,
+   objective, scanner, vitals, weapons, boss bar, N2 noise meter / tips / QTE / markers, memory counter */
+body.in-cutscene #ui > :not(#subtitle), body.in-cutscene #memories-count { display: none !important; }
