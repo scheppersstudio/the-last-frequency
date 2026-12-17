@@ -5,6 +5,7 @@ import { RAPIER } from '../core/Physics.js';
 import { events } from '../core/EventBus.js';
 import { assets } from '../core/assets.js';
 import { SIZES, normalizeObject } from '../core/normalize.js';
+import { addStealthClips, measureStride } from './clips.js';
 import { LOOKS, eyeMaterial, isEyeMaterial, frontPoint, nearestBone, alignedMount, glowTexture } from './look.js';
 
 export const ECHO_CFG = {
@@ -38,6 +39,7 @@ export const ECHO_CFG = {
 const CLIP_PATTERNS = {
   idle: /^idle/i, walk: /^walk/i, shamble: /shamble/i, run: /^(run|sprint|chase)/i,
   attack: /^(attack|swipe|slash)/i, hit: /^(hit|hurt|stun)/i, twitch: /twitch/i, roar: /roar|scream/i,
+  listen: /^listen$/i, search: /^search$/i, alert: /^alert$/i, grab: /^grab$/i, // N3 stealth clips (clips.js)
 };
 /** Clips shorter than this (single-frame exports) are only used as held poses. */
 const MIN_CLIP = 0.2;
@@ -55,6 +57,15 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 
 const glbCache = new Map();
+const haloMats = new Map();
+/** Additive glow round each eye (one shared material per kind), so the eyes read in the dark. */
+function eyeHaloMaterial(kind) {
+  if (!haloMats.has(kind)) {
+    const c = eyeMaterial(kind).color.clone().multiplyScalar(0.14);
+    haloMats.set(kind, new THREE.SpriteMaterial({ map: glowTexture(), color: c, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  }
+  return haloMats.get(kind);
+}
 
 /**
  * The Echo: patrol (with idle pauses) → detect (sight cone 20 m, hears sprinting within 12 m)
@@ -80,6 +91,8 @@ export class Echo extends Enemy {
   static STATE_CLIPS = {
     idle: ['idle'], patrol: ['shamble', 'walk'], detect: ['idle'], chase: ['run', 'walk', 'shamble'],
     attack: ['attack'], stunned: ['hit', 'idle'], dissolve: ['hit', 'idle'], emerge: ['shamble', 'walk'],
+    // stealth states (N3 clips Listen / Search / Alert / Grab; Idle where a rig has none)
+    listen: ['listen', 'idle'], search: ['search', 'idle'], alert: ['alert', 'idle'], grab: ['grab', 'attack'], qte: ['grab', 'attack'],
   };
   /** Material colour multiplier (variants: the Brute is darker). */
   static TINT = 1;
@@ -214,6 +227,7 @@ export class Echo extends Enemy {
 
   setupModel(gltf) {
     fixClipUnits(gltf);
+    addStealthClips(gltf);
     const model = cloneSkinned(gltf.scene);
     this.model = model;
     this.glitch = [];
@@ -248,7 +262,20 @@ export class Echo extends Enemy {
       if (clip) this.clips[key] = { action: this.mixer.clipAction(clip), pose: clip.duration < MIN_CLIP };
     }
     this.currentKey = null;
+    // feet that don't slide: each locomotion clip's ground speed, so playback follows the real speed
+    this.strides = {};
+    for (const k of ['walk', 'shamble', 'run']) {
+      const c = this.clips[k];
+      if (c && !c.pose) this.strides[k] = measureStride(this, c.action.getClip());
+    }
     this.#playClip(this.state);
+  }
+
+  /** Plays a clip by name now ('listen' | 'search' | 'alert' | 'grab' | any CLIP_PATTERNS key); false if missing. */
+  playClip(key) {
+    if (!this.clips?.[key]) return false;
+    this.#fadeTo(key);
+    return true;
   }
 
   /** Model forward in world space (bind pose, before the MODEL_YAW turn). */
@@ -280,6 +307,10 @@ export class Echo extends Enemy {
       eye.position.copy(side).multiplyScalar(k * spread).applyQuaternion(mount.getWorldQuaternion(new THREE.Quaternion()).invert());
       eye.position.divide(mount.getWorldScale(new THREE.Vector3()));
       eye.scale.set(r, r * 0.6, r).divide(mount.getWorldScale(new THREE.Vector3()));
+      const glow = new THREE.Sprite(eyeHaloMaterial(this.constructor.LOOK));
+      glow.scale.set(5, 8, 5); // eye space (the eye is r × 0.6r × r)
+      glow.raycast = () => {};
+      eye.add(glow);
       mount.add(eye);
       this.eyes.push(eye);
     }
@@ -322,7 +353,7 @@ export class Echo extends Enemy {
   #fadeTo(key, state = this.state) {
     const entry = this.clips[key];
     const action = entry.action;
-    const once = key === 'attack' || key === 'hit' || key === 'twitch' || key === 'roar';
+    const once = key === 'attack' || key === 'hit' || key === 'twitch' || key === 'roar' || key === 'alert';
     if (!once && key === this.currentKey) {
       action.timeScale = this.clipSpeed(key, state, entry); // same loop, new pace (Crawler: Walk for every state)
       return;
@@ -629,6 +660,11 @@ export class Echo extends Enemy {
       const shaking = this.state === 'stunned' && this.stateTime < 0.5;
       this.visual.rotation.z = shaking ? (Math.random() - 0.5) * 0.12 : 0;
       this.visual.position.x = shaking ? (Math.random() - 0.5) * 0.05 : 0;
+    }
+    // locomotion playback follows the ground speed (no sliding feet)
+    const stride = this.strides?.[this.currentKey];
+    if (stride && this.speed > 0.15 && this.state !== 'emerge') {
+      this.clips[this.currentKey].action.timeScale = THREE.MathUtils.clamp(this.speed / stride, 0.35, 2.6);
     }
     this.mixer.update(dt);
     const t = (this.glitchTime = (this.glitchTime ?? 0) + dt);

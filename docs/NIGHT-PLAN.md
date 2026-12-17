@@ -52,3 +52,9 @@ Play them with `game.dialogue.play('n_hide_01')` (or a list). Suggested triggers
 2. Part 2 — VO for every `n_` line (KESSLER voice added), loudness matched.
 3. Part 3 — every sound in AUDIO-EVENTS.md + ambience variety, test:audio.
 4. Part 4 — forest: cold open, emitter visibility, faster first fight; tests + screenshots `reports/N1-*.png`.
+
+## Notes from Dilshan laptop (N3)
+- **Cutscenes:** `game.cutscenes.play(id)` (or `import { playCutscene } from 'src/systems/Cutscene.js'`) → Promise<true when ended/skipped, false when aborted>. While one runs, Game freezes control, combat and enemies.
+- **Dilshan PC:** two hooks now live in `ReactorScene.js`: HEART in `#converge()` (2.2 s after the third node) and CHOICE in `#choose()` before `offerChoice()`. Move them if you want other triggers. Please add `cutsceneAnchor(id)` for `reactor.entry / mara_wide / mara_close / mara / core / eye`; the fallbacks work but are generic.
+- **Sun:** ForestScene can call `this.game.cutscenes?.play('OPENING')` after the cold open. `forest.sky` needs a real anchor: the fallback is blocked by the trees.
+- **Enemy clips for stealth (Dilshan PC):** Echo / Sleeper / Brute / Listener have `Listen`, `Search`, `Alert` (once), `Grab` (loop). Set the state to `listen` | `search` | `alert` | `grab` (or `qte`) and the clip follows, or call `enemy.playClip('grab')`. The Crawler is procedural, so it has none.
