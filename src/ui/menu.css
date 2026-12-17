@@ -198,3 +198,10 @@
 .screen.mm.mm-loading.ready { cursor: pointer; }
 .screen.mm.mm-loading.ready .mm-lstate { color: #fff; animation: mm-pulse 2s infinite; }
 .screen.mm.mm-loading.ready .mm-lstate s { background: #7cc4ff; box-shadow: 0 0 8px #7cc4ff; animation: none; }
+/* N2b: pause "? HELP" page */
+.mm-panel[data-kind='help'] { width: min(620px, 46vw); }
+.mm-help .mm-keys { font-size: 14px; gap: 7px 16px; }
+.mm-help h3 { margin: 20px 0 10px; font-size: 14px; letter-spacing: 0.3em; color: #9fd2ff; }
+.mm-help dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; line-height: 1.35; }
+.mm-help dt { font-weight: 700; letter-spacing: 0.08em; color: #e9ecef; white-space: nowrap; }
+.mm-help dd { margin: 0; color: rgba(210, 218, 228, 0.82); }

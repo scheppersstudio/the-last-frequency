@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Howler } from 'howler';
+import { MECHANICS } from '../systems/Tutorial.js';
 import { QUALITY_LEVELS, QUALITY_PRESETS } from '../core/Quality.js';
 import { MODEL_CREDITS, TEAM_CREDITS } from '../data/credits.js';
 import { pathX, heightAt } from '../world/forest/layout.js';
@@ -26,8 +27,10 @@ const TIPS = [
 /** Matches the real bindings (Player, WeaponSystem, ScannerSystem, InteractionSystem, Game). */
 const CONTROLS = [
   ['W A S D', 'Move'], ['Mouse', 'Look'], ['Arrow keys', 'Look (keyboard)'], ['Shift', 'Sprint'], ['Space', 'Jump'],
-  ['C / Ctrl', 'Crouch (move silently)'], ['E', 'Interact'], ['F', 'Flashlight'], ['R', 'Radio scanner'],
-  ['Left mouse', 'Shoot · hold to charge the cannon'], ['1 / 2 · Wheel', 'Switch weapon'], ['Esc', 'Pause'],
+  ['C / Ctrl', 'Crouch (move silently)'], ['E', 'Interact · hide / leave a hiding spot'], ['Space (hidden)', 'Hold your breath'],
+  ['F', 'Flashlight'], ['R', 'Radio scanner · hold on an Echo to tune'],
+  ['Left mouse', 'Shoot · hold to charge the cannon'], ['Right mouse', 'Scanner up: throw a lure · down: stun the tuned frequency'],
+  ['E (mash) / Space', 'Break free of a grab / dodge'], ['1 / 2 · Wheel', 'Switch weapon'], ['Esc', 'Pause'], ['?', 'Help (pause)'],
 ];
 
 const _v = new THREE.Vector3();
@@ -227,7 +230,7 @@ export class MainMenu {
 
   /** Pause menu. h: {resume, restart, menu, change(key, value)}. */
   showPause(h) {
-    const items = [['resume', 'RESUME'], ['restart', 'RESTART FROM CHECKPOINT'], ['settings', 'SETTINGS'], ['controls', 'CONTROLS'], ['menu', 'MAIN MENU']];
+    const items = [['resume', 'RESUME'], ['restart', 'RESTART FROM CHECKPOINT'], ['help', '? HELP'], ['settings', 'SETTINGS'], ['controls', 'CONTROLS'], ['menu', 'MAIN MENU']];
     const root = this.#root('pause', `<div class="mm-paused"><i></i>PAUSED</div>${this.#menu(items)}`);
     this.#wireMenu(root, h);
     this.#mount(root, () => {});
@@ -369,7 +372,7 @@ export class MainMenu {
     };
     setFocus(0, false);
     const run = (a) => {
-      if (a === 'settings' || a === 'controls' || a === 'credits') {
+      if (a === 'settings' || a === 'controls' || a === 'credits' || a === 'help') {
         this.#sound('click');
         return this.#panel(root, a, h);
       }
@@ -391,6 +394,7 @@ export class MainMenu {
       if (e.code === 'KeyW' || e.code === 'ArrowUp') setFocus(focus - 1);
       else if (e.code === 'KeyS' || e.code === 'ArrowDown') setFocus(focus + 1);
       else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') run(buttons[focus].dataset.a);
+      else if (e.key === '?' && root.querySelector('button[data-a="help"]')) run('help');
       else if (e.code === 'Escape' || e.code === 'Backspace') {
         if (root.querySelector('.mm-panel:not(.hidden)')) run('close');
         else return;
@@ -424,12 +428,16 @@ export class MainMenu {
           `<button data-q="${l}" class="${l === level ? 'active' : ''}">${QUALITY_PRESETS[l].label.toUpperCase()}</button>`).join('')}</div></div>`;
     } else if (kind === 'controls') {
       body = `<div class="mm-keys">${CONTROLS.map(([k, d]) => `<kbd>${k}</kbd><span>${d}</span>`).join('')}</div>`;
+    } else if (kind === 'help') {
+      // N2b: every control + how the new mechanics work
+      body = `<div class="mm-help"><div class="mm-keys">${CONTROLS.map(([k, d]) => `<kbd>${k}</kbd><span>${d}</span>`).join('')}</div>
+        <h3>HOW TO SURVIVE</h3><dl>${MECHANICS.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('')}</dl></div>`;
     } else {
       body = `<div class="mm-credits">${TEAM_CREDITS.map((t) => `<p>${esc(t)}</p>`).join('')}
         <h3>3D MODELS</h3><ul>${MODEL_CREDITS.map((m) => `<li><b>${esc(m.title)}</b> · ${esc(m.author)} · ${esc(m.licence)}</li>`).join('')}</ul>
         <p class="dim">Full list: CREDITS.md</p></div>`;
     }
-    p.innerHTML = `<h2><i></i>${kind.toUpperCase()}</h2>${body}<button class="mm-close" data-a="close">BACK <kbd>ESC</kbd></button>`;
+    p.innerHTML = `<h2><i></i>${kind === 'help' ? 'HELP' : kind.toUpperCase()}</h2>${body}<button class="mm-close" data-a="close">BACK <kbd>ESC</kbd></button>`;
     p.classList.remove('hidden');
     p.classList.remove('in');
     void p.offsetWidth;

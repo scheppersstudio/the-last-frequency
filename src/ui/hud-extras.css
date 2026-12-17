@@ -52,3 +52,13 @@
 .n2-hide .breath.hidden { display: none; }
 .n2-hide .tip { position: absolute; left: 50%; bottom: 10%; transform: translateX(-50%); font-size: 14px; letter-spacing: 0.12em; color: rgba(200, 220, 240, 0.7); }
 .n2-freq { position: absolute; left: 24px; bottom: 124px; font-size: 12px; letter-spacing: 0.16em; color: rgba(143, 211, 255, 0.75); }
+.n2-tip { position: absolute; left: 50%; top: 20%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px;
+  padding: 10px 18px; background: rgba(4, 10, 18, 0.72); border: 1px solid rgba(143, 211, 255, 0.35); border-left: 3px solid #8fd3ff;
+  font-size: 15px; font-weight: 600; letter-spacing: 0.12em; color: #e2eefc; animation: n2tip 0.35s ease-out; max-width: 70vw; }
+.n2-tip.hidden { display: none; }
+.n2-tip .keys { display: flex; align-items: center; gap: 6px; }
+.n2-tip .keys span { color: rgba(143, 211, 255, 0.6); }
+.n2-tip kbd { padding: 1px 8px; border: 1px solid rgba(143, 211, 255, 0.7); border-radius: 3px; font: 700 16px Rajdhani, sans-serif; color: #fff; }
+.n2-tip .skip { font-size: 11px; color: rgba(200, 220, 240, 0.5); white-space: nowrap; }
+.n2-tip .skip kbd { font-size: 11px; padding: 0 4px; }
+@keyframes n2tip { from { opacity: 0; transform: translate(-50%, -8px); } }

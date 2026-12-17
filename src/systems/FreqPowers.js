@@ -68,7 +68,6 @@ export class FreqPowers {
     this.beacons.push({ mesh, vel, landed: false, t: 0, next: 0, ping: 0 });
     g.audio.beep(900, 0.05, 0.05);
     g.mark('freq_lure');
-    if (!this.lureTold) this.lureTold = bark(g, 'n_freq_lure', { cooldown: 999 });
   }
 
   #updateBeacons(dt) {
@@ -141,7 +140,6 @@ export class FreqPowers {
       g.ui.toast(`TUNED ${f.toFixed(1)} MHz — ${NAMES[e.kind] ?? 'ECHO'} · SCANNER DOWN + RIGHT-CLICK: STUN`, 2.4);
       events.emit('freq:tuned', { freq: f, kind: e.kind });
       g.mark('freq_tuned');
-      if (!this.stunTold) this.stunTold = bark(g, 'n_freq_stun', { cooldown: 999 });
     }
   }
 
@@ -197,7 +195,6 @@ export class FreqPowers {
       const entry = g.interaction.register(box, { prompt: `Jam the signal (node ${n.id})`, distance: 2.6, onInteract: () => this.#jam(n) });
       this.jamEntries.push({ box, entry });
     }
-    this.jamTipT = 6;
   }
 
   #disarmJam() {
@@ -240,7 +237,6 @@ export class FreqPowers {
     this.stunCd -= dt;
     this.jamCd -= dt;
     if (this.beacons.length) this.#updateBeacons(dt);
-    if (this.jamTipT > 0 && (this.jamTipT -= dt) <= 0) bark(g, 'n_freq_jam', { cooldown: 999 });
     g.hudx?.setFreq?.(playing && g.scanner?.unlocked ? `LURES ${this.lures}${this.tuned ? ` · ${this.tuned.freq.toFixed(1)} MHz` : ''}` : '');
     if (!playing) return;
     const inp = g.input;

@@ -393,21 +393,6 @@ export class Hiding {
     cam.rotation.set(this.look.pitch + (this.holding ? Math.sin(this.enterT * 30) * 0.002 : 0), yaw, 0, 'YXZ');
   }
 
-  /** Per frame: Mara's first tip when a spot is close and an Echo is about. */
-  update(dt, playing) {
-    const g = this.game;
-    if (!playing || this.spot || !this.spots.length) return;
-    this.tipT = (this.tipT ?? 0) - dt;
-    if (this.tipT > 0) return;
-    this.tipT = 1;
-    const s = this.nearest(g.player.position, 5);
-    if (s && g.enemies.list.some((e) => !e.dead && e.kind !== 'boss' && e.feet.distanceTo(g.player.position) < 18)) {
-      bark(g, 'n_hide_01', { once: true });
-      if (!this.hinted) {
-        this.hinted = true;
-        g.ui.setHint?.(`[E] HIDE — they can't see you, only hear you`);
-        setTimeout(() => g.ui.setHint?.(null), 4000);
-      }
-    }
-  }
+  /** Per frame (the first-time hide tip lives in src/systems/Tutorial.js). */
+  update() {}
 }

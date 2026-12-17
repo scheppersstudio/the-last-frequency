@@ -37,7 +37,20 @@ export class HudExtras {
       <kbd></kbd><div class="label"></div><div class="mash"><i></i></div>`);
     this.hideEl = el('n2-hide hidden', '<div class="slats"></div><div class="breath"><span>HOLD BREATH</span><kbd>SPACE</kbd><div class="bar"><i></i></div></div><div class="tip"></div>');
     this.freqEl = el('n2-freq');
+    this.tipEl = el('n2-tip hidden', '<div class="keys"></div><div class="text"></div><div class="skip"><kbd>ENTER</kbd> SKIP</div>');
     this.hitT = 0;
+  }
+
+  /** First-time teaching card: {keys: ['C'], text} or null. */
+  tip(t) {
+    const e = this.tipEl;
+    e.classList.toggle('hidden', !t);
+    if (!t) return void (this.tipKey = null);
+    const k = t.keys.join('|') + t.text;
+    if (this.tipKey === k) return;
+    this.tipKey = k;
+    e.querySelector('.keys').innerHTML = t.keys.map((x) => `<kbd>${x}</kbd>`).join('<span>+</span>');
+    e.querySelector('.text').textContent = t.text;
   }
 
   /** Lure charges / tuned frequency line under the noise meter ('' hides it). */

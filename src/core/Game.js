@@ -31,6 +31,7 @@ import { NoiseSystem } from '../systems/NoiseSystem.js';
 import { Hiding } from '../systems/Hiding.js';
 import { QTE } from '../systems/QTE.js';
 import { FreqPowers } from '../systems/FreqPowers.js';
+import { Tutorial } from '../systems/Tutorial.js';
 import { UI } from '../ui/UI.js';
 import { DebugOverlay } from '../ui/DebugOverlay.js';
 import { MainMenu } from '../ui/MainMenu.js';
@@ -101,6 +102,7 @@ export class Game {
     this.hiding = new Hiding(this); // N2: lockers, desks, crates, ducts, bushes
     this.qte = new QTE(this); // N2: grabs, jammed door, rockfall, boss slam
     this.freq = new FreqPowers(this); // N2: lure beacon, tuned stun, boss jam
+    this.tutorial = new Tutorial(this); // N2b: first-time teaching tips
     // test-only damage multiplier (?smoke&dmg=4): lets the scripted boss fight finish quickly
     const dmg = Number(new URLSearchParams(location.search).get('dmg'));
     if (this.smoke && dmg > 0) this.weapon.damageScale = dmg;
@@ -407,6 +409,7 @@ export class Game {
     this.hiding.update(dt, playing);
     this.qte.update(dt, playing);
     this.freq.update(dt, playing);
+    this.tutorial.update(dt, live && !cut);
     this.waves.update(dt, world);
     this.pickups.update(dt, playing);
     this.effects.update(this.state === 'paused' ? 0 : dt);
