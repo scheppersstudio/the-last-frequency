@@ -588,3 +588,11 @@
 - **Tools:** Claude Code (Opus 5.5), Playwright headed + headless, ElevenLabs API, ffmpeg.
 - **Open:** headed fullrun with CONTINUE → ending B did not complete (killed); 12M log not exported.
 
+
+## 2026-12-17 · 16P Web pitch deck + gameplay clips (feature freeze: no game changes)
+- **Goal:** a 5-minute web pitch deck with looping gameplay clips, working offline and on GitHub Pages.
+- **Built:** `pitch/` (9 slides, plain HTML/CSS/JS, Rajdhani, scanlines + title glitch, F fullscreen, N notes); 9 clips + posters in `pitch/clips/`; local QR codes (`scripts/pitch-qr.mjs`); the only game change is a debug-only `?capture` helper (`src/core/Capture.js`, 3 lines in Game.js/main.js); `scripts/capture.mjs` records the clips; `scripts/pitch-shots.mjs` checks the slides.
+- **Tools / models:** Claude Code (Opus 5.5), Playwright headed Chromium, MediaRecorder + CDP screencast, ffmpeg, npm `qrcode`.
+- **Problems:** software VP9 at 1080p60 dropped frames (clips too short); the radio walk ran into a tree; the first Echo never triggered (z < −42); the generator shot was black; the menu clip showed the game's own title text.
+- **Fixes:** H.264 recorder first, with the screencast for HTML-heavy clips; start points from the spawn and the trigger; corridor + door instead of the generator; per-segment trims; the menu clip is cropped.
+- **Decisions:** HUD/subtitle clips use the screencast (HTML overlays are not in the canvas); the numbers on the slides are read from the repo (ai-logs, audio folders, src line count, 15Q-qa, 14S-fullrun).

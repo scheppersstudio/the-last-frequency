@@ -11,4 +11,4 @@ game.init().catch((err) => {
   if (boot) boot.textContent = 'Failed to start. WebGL2 is required (Chrome / Edge recommended).';
 });
 
-if (import.meta.env.DEV || game.smoke) window.__game = game;
+if (import.meta.env.DEV || game.smoke || game.capture) window.__game = game;

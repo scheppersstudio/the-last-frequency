@@ -29,6 +29,7 @@ import { Pickups } from '../systems/Pickups.js';
 import { UI } from '../ui/UI.js';
 import { DebugOverlay } from '../ui/DebugOverlay.js';
 import { MainMenu } from '../ui/MainMenu.js';
+import { installCapture } from './Capture.js';
 
 const FIXED_DT = PhysicsWorld.FIXED_DT;
 const MAX_STEPS = 5;
@@ -47,7 +48,9 @@ export class Game {
     this.transitioning = false;
     this.accumulator = 0;
     this.last = 0;
-    this.smoke = new URLSearchParams(location.search).has('smoke');
+    const q = new URLSearchParams(location.search);
+    this.capture = q.has('capture'); // debug: pitch clip recording (core/Capture.js)
+    this.smoke = q.has('smoke') || (this.capture && q.get('capture') !== 'menu');
     this.playTime = 0; // seconds of actual play since New Game (pauses/fades excluded)
     this.metrics = {}; // first-time milestones in playTime seconds (read by tests)
     this.shakeAmount = 0;
@@ -99,6 +102,7 @@ export class Game {
     this.checkpoints = new CheckpointSystem(this);
     this.#applySettings();
     this.health.reset();
+    if (this.capture) installCapture(this);
 
     this.input.onLockChange((locked) => {
       if (locked) this.#resume();
