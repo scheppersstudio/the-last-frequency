@@ -24,7 +24,7 @@ h1 { font-size: 150px; }
 h2 { font-size: 96px; margin-bottom: 40px; }
 h2.huge { font-size: 150px; }
 p, li, td { font-size: 34px; line-height: 1.3; }
-.big { font-size: 48px; font-weight: 600; line-height: 1.2; margin-bottom: 22px; }
+.big { font-size: 40px; font-weight: 600; line-height: 1.2; margin-bottom: 22px; }
 .big em { font-style: normal; color: var(--blue); }
 .small { font-size: 28px; color: var(--dim); margin-top: 26px; }
 b { font-weight: 700; color: var(--blue); }

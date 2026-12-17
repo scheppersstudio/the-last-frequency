@@ -596,3 +596,4 @@
 - **Problems:** software VP9 at 1080p60 dropped frames (clips too short); the radio walk ran into a tree; the first Echo never triggered (z < −42); the generator shot was black; the menu clip showed the game's own title text.
 - **Fixes:** H.264 recorder first, with the screencast for HTML-heavy clips; start points from the spawn and the trigger; corridor + door instead of the generator; per-segment trims; the menu clip is cropped.
 - **Decisions:** HUD/subtitle clips use the screencast (HTML overlays are not in the canvas); the numbers on the slides are read from the repo (ai-logs, audio folders, src line count, 15Q-qa, 14S-fullrun).
+- **16P update:** slide 2 now uses the team's new logline (secret project, human minds, the father's choice: save the world or his daughter), at 40 px. Slide 3's final-choice line and slide 2's notes match it. pitch-shots: all slides OK.
