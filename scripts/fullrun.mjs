@@ -64,17 +64,45 @@ async function end() {
 }
 
 // --- helpers --------------------------------------------------------------------------------------
-/** Teleport to (x, z) [+ feet y] and add the straight distance to the section path. */
-async function goTo(x, z, y = null) {
-  const d = await G(([x, z, y]) => {
-    const p = window.__game.player;
-    const d = Math.hypot(x - p.currPos.x, z - p.currPos.z);
-    p.currPos.set(x, (y ?? p.currPos.y) + 0.3, z);
-    p.prevPos.copy(p.currPos);
-    p.body.setTranslation(p.currPos, true);
-    return d;
-  }, [x, z, y]);
-  if (cur && d < 80) cur.path += d;
+/**
+ * Teleport to (x, z) near feet height `y` (default: where we are) and add the distance to the section path.
+ * Waits for the scene, then stands the capsule on the static floor found by a downward ray (currPos is the
+ * capsule CENTRE, not the feet). `around`: other spots to try if (x, z) has no floor. Never teleports
+ * over nothing: such spots are logged, as they may be real holes.
+ */
+async function goTo(x, z, y = null, around = [], scene = null) {
+  scene ??= await G(() => window.__game.scenes.currentKey); // the spot belongs to this scene
+  await until(() => !window.__game.transitioning && !window.__game.scenes.busy, 'scene ready to teleport');
+  await wait(100); // a physics step, so new colliders answer rays
+  const r = await G(([spots, y, scene]) => {
+    const g = window.__game, p = g.player;
+    if (g.scenes.currentKey !== scene) return { d: 0 }; // left that scene while waiting
+    const ref = y ?? p.currPos.y - p.centreToFeet;
+    const fixed = (col) => col.parent()?.isFixed() ?? true;
+    const floorAt = (x, z) => {
+      for (const up of [1.6, 0.8, 4, 10]) {
+        const from = ref + up;
+        const hit = g.physics.castRay({ x, y: from, z }, { x: 0, y: -1, z: 0 }, 40, p.collider, fixed);
+        if (hit && hit.distance > 0.01) return from - hit.distance; // 0 = the ray started inside a wall
+      }
+      return null;
+    };
+    for (const [i, [x, z]] of spots.entries()) {
+      const floor = floorAt(x, z);
+      if (floor === null) continue;
+      const d = Math.hypot(x - p.currPos.x, z - p.currPos.z);
+      p.currPos.set(x, floor + p.centreToFeet + 0.08, z);
+      p.prevPos.copy(p.currPos);
+      p.velocity.set(0, 0, 0);
+      p.body.setTranslation(p.currPos, true);
+      p.collider.setTranslation(p.currPos);
+      return { d, fallback: i ? [scene, +spots[0][0].toFixed(2), +ref.toFixed(2), +spots[0][1].toFixed(2)] : null };
+    }
+    return { d: 0, noFloor: [g.scenes.currentKey, +spots[0][0].toFixed(2), +ref.toFixed(2), +spots[0][1].toFixed(2)] };
+  }, [[[x, z], ...around], y, scene]);
+  if (r.fallback) log(`no floor at first spot, used another [scene, x, y, z] ${JSON.stringify(r.fallback)}`);
+  if (r.noFloor) log(`no floor under teleport spot [scene, x, y, z] ${JSON.stringify(r.noFloor)}`);
+  if (cur && r.d < 80) cur.path += r.d;
   await wait(350);
 }
 /** Interactable by prompt (exact or prefix): walk next to it, use it. */
@@ -86,10 +114,12 @@ async function use(prompt) {
     const v = e.object.getWorldPosition(g.player.position.clone());
     const pp = g.player.position;
     const dx = pp.x - v.x, dz = pp.z - v.z, l = Math.hypot(dx, dz) || 1;
-    return { x: v.x + (dx / l) * 1.3, z: v.z + (dz / l) * 1.3, y: v.y };
+    const a = Math.atan2(dz / l, dx / l);
+    const ring = [0, 1, -1, 2, -2, 3, -3, 4].map((k) => [v.x + Math.cos(a + (k * Math.PI) / 4) * 1.3, v.z + Math.sin(a + (k * Math.PI) / 4) * 1.3]);
+    return { ring, y: v.y, scene: g.scenes.currentKey };
   }, prompt);
   if (!at) return false;
-  await goTo(at.x, at.z, Math.max(at.y - 1.1, -50));
+  await goTo(...at.ring[0], Math.max(at.y - 1.1, -50), at.ring.slice(1), at.scene);
   return G((p) => {
     const g = window.__game;
     const e = g.interaction.targets.find((t) => (t.prompt === p || t.prompt.startsWith(p)) && t.enabled !== false);
