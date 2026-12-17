@@ -22,7 +22,8 @@
     "held": "npm run build && node scripts/held.mjs",
     "test:fullrun": "npm run build && node scripts/fullrun.mjs",
     "menu": "npm run build && node scripts/menu-shots.mjs",
-    "fps": "npm run build && node scripts/fps.mjs"
+    "fps": "npm run build && node scripts/fps.mjs",
+    "record": "npm run build && node scripts/record-60s.mjs"
   },
   "dependencies": {
     "@dgreenheck/ez-tree": "^1.1.0",
