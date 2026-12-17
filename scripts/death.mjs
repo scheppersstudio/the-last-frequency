@@ -77,14 +77,15 @@ try {
     p.body.setTranslation(p.currPos, true);
     p.yaw = 0;
   });
-  await until(() => window.__game.objectives.current?.id === 'first-echo' && window.__game.enemies.list.length === 1, 'echo encounter', 10_000);
+  await until(() => /^first-echo(-weapon)?$/.test(window.__game.objectives.current?.id) && window.__game.enemies.list.length === 1, 'echo encounter', 10_000);
   await until(() => window.__game.state === 'dead', 'death at the tower', 60_000);
   await until(() => !!document.querySelector('.screen.gameover [data-a="retry"]'), 'SIGNAL LOST (2)', 10_000);
   await page.click('.screen.gameover [data-a="retry"]');
   await until(() => window.__game.state === 'playing' && !window.__game.scenes.busy && !window.__game.transitioning, 'retry (2)', 30_000);
   const mid = await info();
   console.log('[death] mid-encounter retry', { objective: mid.objective, echoes: mid.echoes, z: mid.pos[2].toFixed(1), hp: mid.hp });
-  if (mid.objective !== 'first-echo') errors.push(`objective after mid retry: ${mid.objective}`);
+  // No emitter yet in this test, so the forest asks for the crate first (first-echo-weapon).
+  if (!/^first-echo(-weapon)?$/.test(mid.objective ?? '')) errors.push(`objective after mid retry: ${mid.objective}`);
   if (mid.echoes !== 1) errors.push(`expected the Echo to respawn, got ${mid.echoes}`);
   if (!(mid.pos[2] < -40)) errors.push(`mid retry position z=${mid.pos[2]}`);
 } catch (err) {
