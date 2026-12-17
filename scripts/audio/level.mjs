@@ -5,11 +5,18 @@
 import { spawnSync } from 'node:child_process';
 import { readdirSync, renameSync, unlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { SOUNDS } from '../../src/audio/sounds.js';
 
 const AUDIO = resolve(import.meta.dirname, '../../public/assets/audio');
 const dry = process.argv.includes('--dry');
 const VO = { target: -21, lo: -22, hi: -20, tp: -1.5 };
 const FIX = { 'sfx/crawler_screech': { target: -14, tp: -1 }, 'sfx/hatch_open': { target: null, tp: -1 } };
+// N1 sounds (prio 'N1' in src/audio/sounds.js): one-shots -18 LUFS, soft/close ones (breath, cloth, clicks,
+// ambience one-shots) -26, loops -24; true peak <= -1.5 dBTP. The game sets the final balance per event.
+const SOFT = /^(hide_|echo_click|echo_lost|amb_|noise_ping)/;
+for (const s of SOUNDS.filter((x) => x.prio === 'N1' && x.folder === 'sfx')) {
+  FIX[`sfx/${s.id}`] = { target: s.id === 'radio_static_violent' ? -19 : s.loop ? -24 : SOFT.test(s.id) ? -26 : -18, tp: -1.5 };
+}
 
 function measure(file) {
   const s = spawnSync('ffmpeg', ['-hide_banner', '-nostdin', '-i', file, '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' }).stderr ?? '';

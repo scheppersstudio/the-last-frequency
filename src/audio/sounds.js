@@ -1009,5 +1009,393 @@ export const SOUNDS = [
   "loop": true,
   "prio": "P1",
   "planned": false
+ },
+ // --- N1 (night round): docs/AUDIO-EVENTS.md + ambience variety
+ {
+  "id": "noise_ping_1",
+  "folder": "sfx",
+  "prompt": "One soft eerie sonar-like ping with a faint radio static tail, a sound wave rippling outward in the dark, short, no music",
+  "dur": 1.2,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "noise_ping_2",
+  "folder": "sfx",
+  "prompt": "One soft hollow sonar ping slightly lower in pitch with a whispery static ripple fading out, short, no music",
+  "dur": 1.2,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "hide_enter",
+  "folder": "sfx",
+  "prompt": "A man quickly squeezing into a tight hiding spot, cloth and jacket rustle against wood and metal, then one sharp breath held in, close, no music",
+  "dur": 1.6,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "hide_exit",
+  "folder": "sfx",
+  "prompt": "A man slowly exhaling a held breath and stepping out of a tight hiding spot, soft jacket rustle, cautious, close, no music",
+  "dur": 1.6,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "hide_breath_1",
+  "folder": "sfx",
+  "prompt": "A frightened man breathing shakily through his nose trying to stay silent, very close, trembling breath, no music",
+  "dur": 2.5,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "hide_breath_2",
+  "folder": "sfx",
+  "prompt": "A terrified man holding his breath then letting out a tiny shaking exhale, very close and quiet, no music",
+  "dur": 2.5,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "heartbeat_near_loop",
+  "folder": "sfx",
+  "prompt": "Deep muffled human heartbeat, steady lub-dub, heavy and close like heard from inside the chest, seamless loop, no music",
+  "dur": 4,
+  "loop": true,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "echo_alert_sting",
+  "folder": "sfx",
+  "prompt": "Short horror stinger: a sudden distorted radio screech with a deep low hit and reversed static swell, jump scare, 1 second",
+  "dur": 1.5,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "echo_click_1",
+  "folder": "sfx",
+  "prompt": "Unsettling creature echolocation: a rapid series of wet clicking tongue clicks mixed with faint radio static, listening, no music",
+  "dur": 1.4,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "echo_click_2",
+  "folder": "sfx",
+  "prompt": "Creepy creature clicking its throat to listen in the dark, slow dry clicks with a glitchy electronic static edge, no music",
+  "dur": 1.4,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "echo_click_3",
+  "folder": "sfx",
+  "prompt": "Inhuman clicks and a short static chirp, a blind creature tilting its head to listen, close, no music",
+  "dur": 1.4,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "echo_lost_exhale",
+  "folder": "sfx",
+  "prompt": "A low disappointed inhuman exhale dissolving into soft radio static, a creature giving up the hunt, no music",
+  "dur": 2.2,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "qte_prompt",
+  "folder": "sfx",
+  "prompt": "Sharp rising alarm tone with a heavy whoosh and distorted static grab, urgent struggle start, short, no music",
+  "dur": 1,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "qte_success",
+  "folder": "sfx",
+  "prompt": "A man shoving a creature off him, heavy body impact and a burst of radio static releasing, then a gasp, no music",
+  "dur": 1.5,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "qte_fail",
+  "folder": "sfx",
+  "prompt": "A heavy crunching distorted static impact with a deep thud and a man choking grunt, struggle lost, no music",
+  "dur": 1.4,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "crystal_hit_1",
+  "folder": "sfx",
+  "prompt": "A bullet striking a large glowing glass crystal: a bright glassy ping that rings out into a long resonant shimmering tone like a struck wine glass and tuning fork, magical, no music",
+  "dur": 2.5,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "crystal_hit_2",
+  "folder": "sfx",
+  "prompt": "A heavy energy blast hitting a huge resonant crystal: crisp glass chime with a deep humming resonance and harmonic singing tail, no music",
+  "dur": 2.5,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "crystal_break",
+  "folder": "sfx",
+  "prompt": "A huge glowing crystal cracking then shattering: sharp splintering crack, an explosion of breaking glass shards raining down, and a deep resonant harmonic boom fading out, no music",
+  "dur": 4,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "boss_pain_1",
+  "folder": "sfx",
+  "prompt": "A gigantic blind creature howling in pain, deep layered inhuman wail with distorted radio static and metallic resonance, no music",
+  "dur": 3,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "boss_pain_2",
+  "folder": "sfx",
+  "prompt": "Massive monster shrieking in agony, low groaning roar that cracks into a high static screech, huge cavern reverb, no music",
+  "dur": 3,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "freq_lure",
+  "folder": "sfx",
+  "prompt": "A warbling old radio tone hanging in the air, a hypnotic oscillating sine whistle with soft static, beckoning, sci-fi, no music",
+  "dur": 3,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "freq_stun",
+  "folder": "sfx",
+  "prompt": "A sharp sonic resonance burst, a powerful electronic thump with a ringing high-frequency shockwave and crackle, sci-fi weapon, no music",
+  "dur": 1.5,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "freq_jam",
+  "folder": "sfx",
+  "prompt": "A radio jammer switching on: a descending electronic sweep into a dense wall of harsh white static and warbling interference that fades, sci-fi, no music",
+  "dur": 2.5,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "gun_reveal_pulse",
+  "folder": "sfx",
+  "prompt": "A slow pulsing electronic signal beacon, soft cold beep with a humming energy swell every second, sci-fi device waiting to be picked up, seamless loop, no music",
+  "dur": 4,
+  "loop": true,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "gun_pickup",
+  "folder": "sfx",
+  "prompt": "Picking up a sci-fi energy weapon: metal latch clicks, a rising power-up hum that charges and settles, solid and satisfying, no music",
+  "dur": 2,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "cutscene_whoosh_1",
+  "folder": "sfx",
+  "prompt": "Cinematic transition whoosh with a dark low sub boom and a breath of radio static, trailer style, no music",
+  "dur": 1.5,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "cutscene_whoosh_2",
+  "folder": "sfx",
+  "prompt": "Fast dark cinematic swoosh, reversed reverb swell into a soft hit, horror trailer, no music",
+  "dur": 1.5,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "radio_static_violent",
+  "folder": "sfx",
+  "prompt": "Violent loud old radio static, harsh crackling white noise with sharp glitches, squeals and a desperate signal breaking through, no music",
+  "dur": 3,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "car_crash",
+  "folder": "sfx",
+  "prompt": "A car crashing at night: tyres screeching, a violent metal impact into a tree, shattering windshield glass, then a horn stuck blaring briefly and engine hiss, no music",
+  "dur": 4,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "title_sting_2049",
+  "folder": "sfx",
+  "prompt": "A dark cinematic title hit: deep sub boom with a long metallic drone and fading radio static, ominous, no melody",
+  "dur": 3.5,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "echo_pass_whoosh",
+  "folder": "sfx",
+  "prompt": "Something inhuman rushing fast past the camera: distorted static whoosh with a ghostly glitch screech, horror, no music",
+  "dur": 1.4,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "amb_tree_groan",
+  "folder": "sfx",
+  "prompt": "An old tall tree groaning and creaking deeply as it bends in the night wind, forest, no music",
+  "dur": 4,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "amb_far_steps_leaves",
+  "folder": "sfx",
+  "prompt": "Distant slow footsteps of something walking through dry leaves in a dark forest, then stopping, eerie, no music",
+  "dur": 4,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "amb_radio_ghost",
+  "folder": "sfx",
+  "prompt": "A faint distant ghostly radio voice murmuring unintelligible words through heavy static in a forest at night, eerie, no music",
+  "dur": 4,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "amb_crow_wings",
+  "folder": "sfx",
+  "prompt": "A few crows suddenly flapping away from a tree in the dark with one harsh caw, distant, no music",
+  "dur": 3,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "amb_metal_groan_1",
+  "folder": "sfx",
+  "prompt": "A deep distant metal groan of a huge steel structure under stress, long low creak echoing through an underground facility, no music",
+  "dur": 5,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "amb_metal_groan_2",
+  "folder": "sfx",
+  "prompt": "Far away a massive rusty steel beam bending and moaning, a low eerie metallic wail echoing in a deep shaft, no music",
+  "dur": 5,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "amb_pipe_knock",
+  "folder": "sfx",
+  "prompt": "Old pipes knocking and ticking inside a wall, a few hollow metal clanks, underground facility, no music",
+  "dur": 3,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "amb_door_slam_far",
+  "folder": "sfx",
+  "prompt": "A heavy metal door slamming somewhere far away in an empty concrete facility, long echo, no music",
+  "dur": 3,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "amb_rock_settle",
+  "folder": "sfx",
+  "prompt": "Rock and gravel trickling and settling in a dark mine tunnel, small stones falling, hollow echo, no music",
+  "dur": 3,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "amb_chain_rattle",
+  "folder": "sfx",
+  "prompt": "A hanging chain rattling and swinging slowly in a mine shaft, metallic, echoing, no music",
+  "dur": 3,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "amb_choir_whisper",
+  "folder": "sfx",
+  "prompt": "Many faint layered human whispers rising together like a distant choir inside a humming machine, eerie, no words, no music",
+  "dur": 5,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
+ },
+ {
+  "id": "amb_crystal_hum",
+  "folder": "sfx",
+  "prompt": "A large resonant crystal humming and singing softly, shimmering glassy overtones and a low drone, no music",
+  "dur": 5,
+  "loop": false,
+  "prio": "N1",
+  "planned": false
  }
 ];

@@ -13,6 +13,7 @@ export class AudioLog {
     this.list = [];
     this.events = {};
     this.cur = null;
+    window.__events = events; // debug-only (AudioLog exists in dev / ?smoke): test:audio fires the N1 events
     const emit = events.emit.bind(events);
     events.emit = (type, p) => {
       const key = type === 'mark' ? `mark:${p?.name}` : type;

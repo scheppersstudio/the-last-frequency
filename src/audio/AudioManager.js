@@ -59,6 +59,8 @@ const MARKS = [
  *   events.emit('tunnel:rockfall' | 'tunnel:creak', { position? })
  *   enemy kinds 'brute' | 'crawler' | 'boss' (Enemy.kind) get their sound sets automatically.
  */
+/** N1: listening clicks per enemy state: [min, max] seconds between clicks. */
+const LISTEN = { search: [1.4, 2.6], listen: [1.4, 2.6], idle: [4, 8], patrol: [4, 8] };
 /** Voice-over ducking: ambience bed and music gain while a line plays (−6 dB / −8.4 dB). */
 const VOICE_DUCK = { amb: 0.5, music: 0.38 };
 /** Scene ambience the scene file does not name itself: the tunnel reuses facility_hum, it has its own bed. */
@@ -391,6 +393,7 @@ export class AudioManager extends AudioSystem {
     }
     this.#updateEnemies(dt);
     this.#updateHeartbeat();
+    this.#updateNearHeart(dt);
     this.life.update(dt);
     this.#updateTuning();
   }
@@ -428,6 +431,17 @@ export class AudioManager extends AudioSystem {
         setTimeout(() => h.stop(id), 350);
         t.loop = null;
       }
+      // N1: Echoes listen with clicks (searching: often; idle / patrol: now and then), within 25 m
+      if (active && LISTEN[e.state] && e.kind !== 'boss') {
+        if ((t.clickT = (t.clickT ?? 1 + Math.random() * 2) - dt) <= 0) {
+          const [a, b] = LISTEN[e.state];
+          t.clickT = a + Math.random() * (b - a);
+          const near = pos && pos.distanceTo(_p) < 25;
+          if (near && performance.now() - (this.searchAt ?? 0) > 1200) {
+            this.play3d(['echo_click_1', 'echo_click_2', 'echo_click_3'], pos, { volume: e.state === 'search' ? 0.75 : 0.5, rate: e.kind === 'listener' ? 0.7 : 1, ref: 2.5, max: 30 });
+          }
+        }
+      }
       if (k.step && active && e.state !== 'stunned' && e.speed > 0.5) {
         t.stepT += dt * e.speed;
         if (t.stepT >= k.stride) {
@@ -440,6 +454,41 @@ export class AudioManager extends AudioSystem {
       if (list.includes(e)) continue;
       if (t.loop) t.loop.h.stop(t.loop.id);
       this.tracks.delete(e);
+    }
+  }
+
+  /** N1: a heartbeat that rises as the nearest active enemy closes in (14 m -> 3 m); 'heartbeat:near' can push it higher. */
+  #updateNearHeart(dt) {
+    const g = this.game;
+    let d = Infinity;
+    if (g.state === 'playing') {
+      for (const e of g.enemies?.list ?? []) {
+        if (e.dead || !e.feet || e.state === 'dissolve' || e.state === 'sleep' || e.state === 'emerge') continue;
+        d = Math.min(d, e.feet.distanceTo(_p));
+      }
+    }
+    let level = Math.max(0, Math.min(1, (14 - d) / 11));
+    if (this.heartNear) {
+      this.heartNear.t -= dt;
+      if (this.heartNear.t <= 0 || g.state !== 'playing') this.heartNear = null;
+      else level = Math.max(level, this.heartNear.level);
+    }
+    if (level > 0.02 && !this.nearHeart) {
+      const h = this.get('heartbeat_near_loop', { loop: true, volume: 0 });
+      if (h) {
+        this.log?.note('heartbeat_near_loop', 'sfx', true, this.mixSfx);
+        this.nearHeart = { h, id: h.play(), v: 0 };
+      }
+    }
+    const n = this.nearHeart;
+    if (!n) return;
+    const want = level * 0.85 * (this.heart ? 0.5 : 1); // under the low-health heartbeat when both run
+    n.v += (want - n.v) * Math.min(1, dt * 3);
+    n.h.volume(n.v * this.mixSfx, n.id);
+    n.h.rate(0.85 + level * 0.55, n.id);
+    if (level <= 0.02 && n.v < 0.01) {
+      n.h.stop(n.id);
+      this.nearHeart = null;
     }
   }
 
@@ -561,6 +610,7 @@ export class AudioManager extends AudioSystem {
       }
     });
     for (const [ev, d] of Object.entries(AUDIO_EVENTS)) safe(ev, (p) => this.#event(d, p));
+    on('echo:search', () => (this.searchAt = performance.now())); // the automatic clicks step aside
     safe('sfx', ({ name, position, volume = 1 }) => {
       if (typeof name !== 'string' || !this.has(name)) return; // unknown name: ignored
       if (position) this.play3d(name, position, { volume });

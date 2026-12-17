@@ -17,6 +17,11 @@ const SETS = {
     { id: 'amb_tower_creak', vol: 0.6, at: 'tower', ref: 14, w: 1.5, near: 70 },
     { id: 'amb_tower_static', vol: 0.45, at: 'tower', ref: 10, w: 1.5, near: 60 },
     { id: 'amb_thunder_far', vol: 0.32, flat: true, w: 0.8 },
+    // N1 variety
+    { id: 'amb_tree_groan', vol: 0.55, dist: [10, 22], y: 5, ref: 8, w: 1.5 },
+    { id: 'amb_far_steps_leaves', vol: 0.5, dist: [20, 32], y: 0.3, ref: 8, w: 1 },
+    { id: 'amb_radio_ghost', vol: 0.4, dist: [25, 40], y: 1.5, ref: 10, w: 0.8 },
+    { id: 'amb_crow_wings', vol: 0.45, dist: [20, 35], y: 10, ref: 10, w: 1 },
   ],
   facility: [
     { id: 'amb_water_drip', vol: 0.45, dist: [4, 10], y: 2.2, ref: 3, w: 3 },
@@ -24,6 +29,11 @@ const SETS = {
     { id: 'amb_metal_bang_far', vol: 0.4, dist: [18, 30], y: 1.5, ref: 12, w: 1.5 },
     { id: 'amb_electric_buzz', vol: 0.4, dist: [3, 7], y: 2.6, ref: 3, w: 1.5 },
     { id: 'amb_alarm_beep_far', vol: 0.25, dist: [25, 40], y: 2, ref: 14, w: 0.8 },
+    // N1: distant metal groans + variety
+    { id: 'amb_metal_groan_1', vol: 0.55, dist: [25, 40], y: 3, ref: 16, w: 1.5 },
+    { id: 'amb_metal_groan_2', vol: 0.55, dist: [25, 40], y: 3, ref: 16, w: 1.5 },
+    { id: 'amb_pipe_knock', vol: 0.45, dist: [4, 9], y: 2.5, ref: 3, w: 1.5 },
+    { id: 'amb_door_slam_far', vol: 0.4, dist: [25, 40], y: 1.5, ref: 14, w: 0.8 },
   ],
   // THE DEEP mine tunnel: dripping rock, timber creaks, distant rockfall, far metal (14S: was silent)
   tunnel: [
@@ -32,11 +42,20 @@ const SETS = {
     { id: 'tunnel_rockfall', vol: 0.3, dist: [25, 40], y: 1, ref: 15, w: 0.8 },
     { id: 'amb_metal_bang_far', vol: 0.35, dist: [20, 32], y: 1.5, ref: 12, w: 1 },
     { id: 'amb_vent_shift', vol: 0.25, dist: [8, 14], y: 2.8, ref: 5, w: 1 },
+    // N1
+    { id: 'amb_metal_groan_1', vol: 0.55, dist: [25, 40], y: 2, ref: 16, w: 1.5 },
+    { id: 'amb_metal_groan_2', vol: 0.55, dist: [25, 40], y: 2, ref: 16, w: 1 },
+    { id: 'amb_rock_settle', vol: 0.5, dist: [5, 12], y: 2.5, ref: 4, w: 1.5 },
+    { id: 'amb_chain_rattle', vol: 0.45, dist: [8, 16], y: 2.5, ref: 5, w: 1 },
   ],
   reactor: [
     { id: 'amb_energy_crackle', vol: 0.5, dist: [6, 14], y: 2, ref: 6, w: 3 },
     { id: 'amb_deep_pulse', vol: 0.5, flat: true, w: 2 },
     { id: 'amb_metal_bang_far', vol: 0.35, dist: [20, 30], y: 3, ref: 12, w: 1 },
+    // N1
+    { id: 'amb_metal_groan_2', vol: 0.5, dist: [25, 40], y: 4, ref: 16, w: 1.5 },
+    { id: 'amb_choir_whisper', vol: 0.4, flat: true, w: 1 },
+    { id: 'amb_crystal_hum', vol: 0.4, dist: [8, 16], y: 2, ref: 6, w: 1.5 },
   ],
 };
 const GAP = [6, 20];

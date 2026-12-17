@@ -9,6 +9,7 @@ import { chromium } from 'playwright';
 import { existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { SOUNDS } from '../src/audio/sounds.js';
+import { AUDIO_EVENTS, AUDIO_EVENT_SOUNDS } from '../src/audio/events.js';
 
 const root = resolve(import.meta.dirname, '..');
 const label = process.argv[2] ?? 'after'; // before | after | report (rebuild the .md from the saved JSON only)
@@ -55,6 +56,7 @@ const sweep = async (n) => {
 
 // --- CLICK TO START gate: a real browser blocks audio until a gesture --------------------------
 const gate = {};
+let n1 = {};
 if (run) {
   const b2 = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=user-gesture-required'] });
   const p2 = await b2.newPage({ viewport: { width: 1280, height: 720 } });
@@ -216,6 +218,39 @@ if (run) try {
   }
   await sweep(6);
   await wait(2000);
+
+  // N1: every event in docs/AUDIO-EVENTS.md, plus unknown events / bad payloads (must be ignored silently)
+  step('N1 audio events (docs/AUDIO-EVENTS.md)');
+  n1 = await page.evaluate(async (names) => {
+    const ev = window.__events;
+    const g = window.__game;
+    const p = g.player.position;
+    const at = { x: p.x + 2, y: p.y + 1, z: p.z - 2 };
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    let threw = null;
+    try {
+      ev.emit('n1:unknown_event', { position: at });
+      ev.emit('noise:ping', null);
+      ev.emit('crystal:hit', { position: 'nope' });
+      ev.emit('sfx', { name: 'no_such_sound' });
+      ev.emit('heartbeat:near', { level: 'x' });
+    } catch (e) {
+      threw = e.message;
+    }
+    for (const [n, k] of names) {
+      for (let i = 0; i < (k > 1 ? 8 : 1); i++) ev.emit(n, { position: at, level: 1 }); // variants are random picks
+      await sleep(120);
+    }
+    ev.emit('heartbeat:near', { level: 0.9 });
+    ev.emit('gun:reveal', { position: at, state: 'start' });
+    await sleep(600);
+    const heart = !!g.audio.nearHeart;
+    const pulse = !!g.audio.gunLoop;
+    ev.emit('gun:pickup');
+    ev.emit('cutscene:static', { level: 1 }); // the level-scaled path
+    return { threw, heart, pulse };
+  }, Object.entries(AUDIO_EVENTS).map(([n, d]) => [n, [].concat(d.sound).length]));
+  await wait(1500);
   await page.evaluate(() => window.__game.health.damage(999, 'test'));
   await wait(3500);
 
@@ -235,6 +270,13 @@ if (run) try {
   sum.mix = { limiter: mix.limiter, gaps: mix.gaps, duckMusic: med(mix.duckMusic), duckAmb: med(mix.duckAmb), voiceSamples: mix.duckMusic.length };
   step(`silence gaps (s, longest per scene): ${JSON.stringify(Object.fromEntries(Object.entries(mix.gaps).map(([k, v]) => [k, +v.toFixed(1)])))}`);
   step(`under voice: music ×${sum.mix.duckMusic?.toFixed(2)}, ambience ×${sum.mix.duckAmb?.toFixed(2)} (${sum.mix.voiceSamples} samples); limiter ${mix.limiter ? 'on' : 'MISSING'}`);
+  const n1Missing = AUDIO_EVENT_SOUNDS.filter((id) => !sum.played[id]);
+  const n1Failed = AUDIO_EVENT_SOUNDS.filter((id) => sum.failed[id]);
+  sum.n1 = { ...n1, missing: n1Missing, failed: n1Failed };
+  step(`N1: ${AUDIO_EVENT_SOUNDS.length - n1Missing.length}/${AUDIO_EVENT_SOUNDS.length} event sounds played; near heartbeat ${n1.heart ? 'on' : 'OFF'}; gun pulse ${n1.pulse ? 'on' : 'OFF'}; unknown/bad events ${n1.threw ? 'THREW ' + n1.threw : 'ignored'}`);
+  if (n1Missing.length || n1Failed.length || n1.threw || !n1.heart || !n1.pulse) {
+    errors.push(`[N1] missing ${n1Missing.join(', ') || '-'}; failed ${n1Failed.join(', ') || '-'}`);
+  }
   writeFileSync(resolve(root, `reports/A2-coverage-${label}.json`), JSON.stringify(sum, null, 1));
   step(`played ${Object.keys(sum.played).length} distinct, failed ${Object.keys(sum.failed).length}, events ${Object.keys(sum.events).length}`);
 } finally {
