@@ -77,6 +77,56 @@ export const DIALOGUE = {
   // ad-hoc lines that used to be hard-coded
   f_elias_pack: { speaker: 'ELIAS', radio: false, text: "Strap torn clean through. Whoever carried this didn’t stop to pick it up." },
   ui_elias_gameover: { speaker: 'ELIAS', radio: false, text: '...Mara...' },
+
+  // --- Night round (N1, mentor feedback). n_ = new lines; see docs/NIGHT-PLAN.md ----------------
+  // 5-second hook (cold open, ForestScene)
+  n_hook_mara: { speaker: 'MARA', radio: true, text: 'DAD!' },
+  n_hook_elias: { speaker: 'ELIAS', radio: false, text: 'Mara... hold on. I’m coming.' },
+  // the emitter (gun) pickup
+  n_gun_reveal: { speaker: 'ELIAS', radio: false, text: "That light... Kessler's crate. Something's still powered in there." },
+  n_gun_pickup: { speaker: 'ELIAS', radio: false, text: 'Finally. Something that hits back.' },
+  n_gun_hint: { speaker: 'MARA', radio: true, text: 'Aim at the static, Dad. Click to fire.' },
+  // hiding (Mara coaches, Elias reacts)
+  n_hide_01: { speaker: 'MARA', radio: true, text: "They can't see you, Dad. They hear you. Hide." },
+  n_hide_02: { speaker: 'MARA', radio: true, whisper: true, text: 'Stay still… it’s right there.' },
+  n_hide_03: { speaker: 'MARA', radio: true, whisper: true, text: "Breathe slow. It's moving on." },
+  n_hide_04: { speaker: 'MARA', radio: true, text: "It's gone. Go, Dad, now." },
+  n_hide_elias: { speaker: 'ELIAS', radio: false, whisper: true, text: 'Not a sound. Not one.' },
+  // noise warnings
+  n_noise_01: { speaker: 'ELIAS', radio: false, whisper: true, text: 'Too loud.' },
+  n_noise_02: { speaker: 'ELIAS', radio: false, whisper: true, text: 'Damn it. They heard that.' },
+  n_noise_03: { speaker: 'MARA', radio: true, text: "Dad, you're too loud! They're turning toward you." },
+  // QTE struggle (an Echo grabs Elias)
+  n_qte_01: { speaker: 'ELIAS', radio: false, text: 'Get off me!' },
+  n_qte_02: { speaker: 'ELIAS', radio: false, text: 'Argh... let... go!' },
+  n_qte_03: { speaker: 'MARA', radio: true, text: 'Push it off, Dad! Fight it!' },
+  n_qte_win: { speaker: 'ELIAS', radio: false, text: 'Not today.' },
+  // frequency powers (lure / stun / jam)
+  n_freq_lure: { speaker: 'MARA', radio: true, text: 'Throw a frequency away from you, Dad. They follow the sound.' },
+  n_freq_stun: { speaker: 'MARA', radio: true, text: 'Hit them with a burst on their own frequency. It stuns them.' },
+  n_freq_jam: { speaker: 'MARA', radio: true, text: "Jam the signal and they're deaf for a few seconds. Use it." },
+  n_freq_elias: { speaker: 'ELIAS', radio: false, text: "Let's see you listen to this." },
+  // boss crystals
+  n_boss_crystal_01: { speaker: 'MARA', radio: true, text: 'The crystals glow when they’re exposed — now!' },
+  n_boss_crystal_02: { speaker: 'MARA', radio: true, text: "It's open, Dad! Hit the glowing one!" },
+  n_boss_crystal_03: { speaker: 'MARA', radio: true, text: "It's covering them. Wait for the glow." },
+  n_boss_crystal_hit: { speaker: 'ELIAS', radio: false, text: 'That one cracked. Again!' },
+  n_boss_crystal_last: { speaker: 'MARA', radio: true, text: 'One more crystal. Just one more, Dad!' },
+  // cutscene OPENING (src/data/cutscenes.js)
+  n_cs_open_static: { speaker: 'UNKNOWN', radio: true, whisper: true, text: '...can you hear us...' },
+  n_cs_open_kessler_1: { speaker: 'KESSLER', radio: true, text: 'Log forty-one. Doctor Kessler. The signal is not noise. We sent it a tone. It listened back.' },
+  n_cs_open_kessler_2: { speaker: 'KESSLER', radio: true, text: 'Project Lullaby is approved. If it wants to listen, we will give it people to listen to. God forgive us.' },
+  n_cs_open_mara: { speaker: 'MARA', radio: true, text: "Dad, it's me. I found Kessler's station. The people are still down there. I'm going in. Don't come after me." },
+  n_cs_open_elias: { speaker: 'ELIAS', radio: false, text: 'Mara...' },
+  // cutscene HEART
+  n_cs_heart_elias: { speaker: 'ELIAS', radio: false, text: "Mara. What did they do to you..." },
+  n_cs_heart_mara: { speaker: 'MARA', radio: true, clear: true, text: "Don't pull the wires, Dad. I'm holding them. All of them." },
+  // cutscene CHOICE
+  n_cs_choice_mara_1: { speaker: 'MARA', radio: true, clear: true, text: "Kessler fed it people so it would sleep. I'm the lullaby now, Dad." },
+  n_cs_choice_mara_2: { speaker: 'MARA', radio: true, clear: true, text: 'Stabilise it and the world is safe, but I stay. Free us, and it wakes. Your choice.' },
+  // Kessler logs (KESSLER: older male scientist, heard on tapes / the radio)
+  n_kessler_log_02: { speaker: 'KESSLER', radio: true, text: 'Log fifty. The volunteers stopped talking. The signal speaks with their voices now.' },
+  n_kessler_log_03: { speaker: 'KESSLER', radio: true, text: 'If anyone finds this: it cannot see. It only hears. Be quiet, and you live.' },
 };
 
 /** Returns the line with its id, or throws for typos (caught early in dev). */

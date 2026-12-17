@@ -8,6 +8,7 @@ import { events } from '../core/EventBus.js';
 import { AudioLog } from './AudioLog.js';
 import { Footsteps } from './Footsteps.js';
 import { AmbientLife } from './AmbientLife.js';
+import { AUDIO_EVENTS } from './events.js';
 
 const _p = new THREE.Vector3();
 const _f = new THREE.Vector3();
@@ -475,6 +476,7 @@ export class AudioManager extends AudioSystem {
   // --- event wiring ---------------------------------------------------------------------------------
   #wire() {
     const on = (e, fn) => events.on(e, fn);
+    on('scene:loading', () => this.#gunPulse(null));
     on('scene:loaded', ({ key }) => {
       const amb = AMB_FOR_SCENE[key];
       if (amb && this.get(amb)) this.setAmbience(amb, this.ambRaw ?? 0.5);
@@ -550,6 +552,23 @@ export class AudioManager extends AudioSystem {
         if (o.shake) g.shake(o.shake);
       });
     }
+    // N1 audio events (src/audio/events.js, docs/AUDIO-EVENTS.md): never throw back into the emitter
+    const safe = (ev, fn) => on(ev, (p) => {
+      try {
+        fn(p ?? {});
+      } catch (e) {
+        console.warn(`[audio] ${ev} ignored:`, e?.message);
+      }
+    });
+    for (const [ev, d] of Object.entries(AUDIO_EVENTS)) safe(ev, (p) => this.#event(d, p));
+    safe('sfx', ({ name, position, volume = 1 }) => {
+      if (typeof name !== 'string' || !this.has(name)) return; // unknown name: ignored
+      if (position) this.play3d(name, position, { volume });
+      else this.play(name, { volume });
+    });
+    safe('heartbeat:near', ({ level = 0 }) => (this.heartNear = { level: Math.max(0, Math.min(1, +level || 0)), t: 1.5 }));
+    safe('gun:reveal', ({ position, state = 'start' }) => this.#gunPulse(state === 'stop' ? null : position));
+    safe('gun:pickup', () => this.#gunPulse(null));
     on('boss:start', () => (this.boss = true));
     on('boss:end', () => {
       this.boss = false;
@@ -573,6 +592,27 @@ export class AudioManager extends AudioSystem {
         this.charge = null;
       }
     });
+  }
+
+  /** One AUDIO_EVENTS entry: random variant, level/volume scaling, 3D when a position is given. */
+  #event(d, p) {
+    const level = d.level && typeof p.level === 'number' ? Math.max(0, Math.min(1, p.level)) : 1;
+    const volume = d.volume * level * (typeof p.volume === 'number' ? p.volume : 1);
+    if (volume <= 0) return;
+    const pos = p.position;
+    if (d.spatial && pos && typeof pos.x === 'number') this.play3d(d.sound, pos, { volume, ref: d.ref ?? 3, max: d.max ?? 45 });
+    else this.play(d.sound, { volume });
+  }
+
+  /** The emitter crate's pulsing signal (gun:reveal) until it is picked up / the scene changes. */
+  #gunPulse(position) {
+    if (this.gunLoop) {
+      const { h, id } = this.gunLoop;
+      h.fade(h.volume(id), 0, 300, id);
+      setTimeout(() => h.stop(id), 320);
+      this.gunLoop = null;
+    }
+    if (position && typeof position.x === 'number') this.gunLoop = this.play3d('gun_reveal_pulse', position, { volume: 0.7, loop: true, ref: 3, max: 40 });
   }
 
   /** Pause: the world goes muffled under the menu; back to clear on resume. */
