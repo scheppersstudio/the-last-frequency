@@ -67,14 +67,11 @@ Subtitle only until `public/assets/audio/vo/<id>.mp3` exists.
 
 | id | Speaker | Line | Where |
 |---|---|---|---|
-| `c2_hook_elias` | ELIAS (whisper, stunned, in the wreck) | "Three years… that's her voice." | cold open, seat shot |
-| `c2_log_mara` | MARA (recorded log, 2046: calm, decided, a tape recording, not the radio) | "The network is failing. If no one holds it, everything goes quiet. I'm going in, Dad. Don't come looking." | OPENING, shot `last_log` (keep it under 7 s) |
-| `c2_mara_years` | MARA (radio, live, fragile, three years apart) | "Dad… it's been so long. I can't feel time in here." | ForestScene radio pickup, after `f_elias_01` |
-| `c2_mara_close` | MARA (radio, live, urgent) | "I can only reach you because you're close. Follow my frequency." | radio pickup, before `f_mara_02` |
+| — | | none open | |
 
 C2 no longer uses `n_hook_mara` ("DAD!"), `n_hook_elias`, `n_cs_open_kessler_1` or `n_cs_open_mara` (kept in dialogue.js, unused).
 
-(voiced 2026-12-18: `n_hook_mara_call`, `n_tip_crouch`)
+(voiced 2026-12-18: `n_hook_mara_call`, `n_tip_crouch`, `c2_hook_elias`, `c2_log_mara`, `c2_mara_years`, `c2_mara_close`)
 
 ## C2 note for Dilshan PC
 - The N2 noise meter ("NOISE" bar, bottom left) stays on screen during cutscenes (see `reports/C2-coldopen-*.png`). `ui.setHudVisible(false)` hides the rest of the HUD; could the meter follow it (or hide while `game.cutscenes.active`)?

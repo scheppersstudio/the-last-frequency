@@ -145,4 +145,9 @@ export const VO = {
   // night lines (C1, N2b): Mara after three years apart — weak, emotional, through the radio
   n_hook_mara_call: { tag: '[weak, trembling, emotional, barely holding on, as if after years apart]', hero: true },
   n_tip_crouch: { tag: '[weak whisper, emotional, urgent but calm]', hero: true },
+  // C2 story timeline: Mara missing three years
+  c2_hook_elias: { tag: '[stunned whisper, voice catching, disbelief]', hero: true },
+  c2_log_mara: { tag: '[calm, decided, steady pace, a quiet tape recording]', hero: true },
+  c2_mara_years: { tag: '[weak, fragile, emotional, close to tears, after years apart]', hero: true },
+  c2_mara_close: { tag: '[weak but urgent, pushing through the static]', hero: true },
 };
