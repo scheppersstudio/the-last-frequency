@@ -120,7 +120,7 @@ try {
   await page.evaluate(() => window.__game.scenes.load('facility'));
   await until(() => window.__game.scenes.currentKey === 'facility' && !window.__game.transitioning, 'facility loaded');
   await page.keyboard.press('Digit1'); // emitter in hand
-  await until(() => window.__game.dialogue.current?.id === 'fa_mara_04' || window.__log.lines.some((l) => l[0] === 'MARA'), 'MARA line', 10_000);
+  await page.waitForTimeout(2500); // settle (Mara's arrival line fa_mara_04 is cut: reports/MARA-lines.md)
 
   // waypoints come from the scene (the layout lives in FacilityScene, not here)
   const nav = await page.evaluate(() => window.__game.scenes.current.nav);

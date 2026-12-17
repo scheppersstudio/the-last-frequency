@@ -681,3 +681,17 @@
   - After: walk heard at 4.2–4.3 m; careful crouch 0/3 heard; grab breaks free at 4/5/6 per s (2.5/1.8/1.5 s); locker safe with 4.5 s of breath left.
   - Bug found: `Echo.dispose()` left the physics capsule in the world, so a mid-scene `enemies.clear()` left invisible blockers. It now removes body, collider and controller (only from the live world).
 - **Tools:** Claude Code (Opus 5.5), Playwright.
+
+## 2026-12-18 · Mara talks less: dialogue gate + cuts (Sun)
+- **Feedback:** Mara talks all the way through the game; silence and atmosphere should carry the horror.
+- **Built:** `src/systems/DialogueDirector.js`. It's a gate inside `DialogueSystem.say`, so every MARA/ELIAS play call goes through it (scenes, StoryDirector, SelfTalk, tips, puzzle hints, boss barks). Priorities, cuts and shortenings live in `src/data/linePriority.js`; the full list with triggers is in `reports/MARA-lines.md`.
+  - **STORY:** always plays. Three long ones (f_mara_01, f_mara_key, r_mara_08) now stop at a sentence end, inside a pause, with the same voice file.
+  - **HELP:** the on-screen key prompt only. Mara says a tip once, after two fails (hurt, grabbed, spotted) or N s stuck, in a quiet moment. Puzzle hints still come at 20 s.
+  - **FLAVOUR:** never within 45 s of another Mara line, never while hiding, grabbed or hunted.
+  - **Boss:** at most 3 Mara lines (intro, "wait for the glow" once, phase 2).
+  - **Elias:** FLAVOUR lines 30 s apart and quiet while hiding.
+  - Dropped lines still run their onStart/onEnd (objectives, the choice prompt) and emit `dialogue:gated`. Cutscenes and signal memories are not gated.
+- **Cut:** 13 Mara lines that duplicated another line or talked over hiding, grabs or the boss: f_mara_guard, fa_mara_04, t_mara_02, t_mara_09, r_mara_boss, 3 boss crystal barks, b_mara_03, n_hide_02/03, n_qte_03, n4_relay_mara. Also Elias self-talk 15 → 10 plus 4 Elias barks. Line ids and voice files are kept.
+- **Result (bot fullrun, cutscenes skipped):** Mara 26 → 13 lines, Elias 17 → 13 (self-talk/flavour 6 → 2), 17 lines held back. Non-STORY Mara lines within 45 s of another: 15 → 0. Bot play time 4:49 → 3:34 (less waiting on dialogue).
+- **Problem:** the 45 s gap first counted from when a line was queued, so a hint played 40 s after a queued STORY line had started. **Fix:** the gap now counts from `dialogue:line`.
+- **Tests:** new `npm run test:gate` (8 rules). test:opening, test:reactor, test:audio, test:facility (no longer waits for the cut fa_mara_04), `npm run n4 relay` (lamps now in silence) and test:fullrun pass. test:fullrun now logs every line to `reports/MARA-fullrun-*.json`.

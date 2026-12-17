@@ -3,7 +3,8 @@ import { events } from '../core/EventBus.js';
 /**
  * Elias' self-talk: short lines (src/data/dialogue.js, ids st_*) fired from story events.
  * Each plays once per run, waits for a quiet moment (never talks over Mara) and is dropped if
- * it would arrive too late. Planned triggers for the next features: 'tunnel:enter', 'boss:intro'.
+ * it would arrive too late. Trimmed to ~60% for "Mara talks less" (st_wake, st_hatch, st_facility,
+ * st_reactor, st_tunnel cut); the DialogueDirector keeps Elias's lines 30 s apart and quiet while hiding. Planned triggers for the next features: 'tunnel:enter', 'boss:intro'.
  */
 export class SelfTalk {
   constructor(game) {
@@ -14,29 +15,24 @@ export class SelfTalk {
     on('game:new', () => {
       this.said.clear();
       this.pending = [];
-      this.say('st_wake', 0.6);
     });
     on('dialogue:end', ({ id }) => {
       if (id === 'f_mara_01') this.say('st_radio_wait', 9, { unless: 'radio_pickup' });
       else if (id === 'f_mara_03') this.say('st_echo', 1);
-      else if (id === 'fa_mara_04') this.say('st_facility', 2.5);
       else if (id === 'lost_01') this.say('st_lost', 1.5);
       else if (id === 'fa_mara_05') this.say('st_listener', 7);
-      else if (id === 'r_mara_07') this.say('st_reactor', 2.5);
       else if (id === 'r_mara_08') this.say('st_choice', 1.5);
     });
     on('mark', ({ name }) => {
       if (name === 'scanner_used') this.say('st_scanner', 7);
     });
     on('objective:set', ({ id }) => {
-      if (id === 'below-zero') this.say('st_hatch', 10, { unless: 'hatch' });
-      else if (id === 'the-heart') this.say('st_lift', 3, { unless: 'elevator' });
+      if (id === 'the-heart') this.say('st_lift', 3, { unless: 'elevator' });
     });
     on('document:read', ({ id }) => {
       if (id === 'doc_01') this.say('st_kessler_1', 2);
       else if (id === 'doc_02') this.say('st_kessler_2', 2);
     });
-    on('tunnel:enter', () => this.say('st_tunnel', 1)); // planned
     on('boss:intro', () => this.say('st_boss', 2)); // planned
   }
 

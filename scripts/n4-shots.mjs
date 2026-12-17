@@ -170,8 +170,8 @@ try {
     await page.waitForFunction(() => window.__game.scenes.current.markings.find((m) => m.id === 'mark_rock').found, null, { timeout: 6000 }).catch(() => {});
     await wait(900);
     await shot('relay-1-stone');
-    const stone = await G(() => ({ found: window.__game.scenes.current.markings.find((m) => m.id === 'mark_rock').found, said: window.__n4.events.some((e) => e[0] === 'dialogue:line' && e[1] === 'n4_stone_elias') || window.__game.dialogue.queue.some((l) => l.id === 'n4_stone_elias') }));
-    check(stone.found && stone.said, 'stone: scanner logs 88.6, Elias reads it (n4_stone_elias, plays or queued)');
+    const stone = await G(() => ({ found: window.__game.scenes.current.markings.find((m) => m.id === 'mark_rock').found, said: window.__n4.events.some((e) => e[0] === 'dialogue:line' && e[1] === 'n4_stone_elias') }));
+    check(stone.found && !stone.said, 'stone: scanner logs 88.6 (no voice line: cut, "Mara talks less")');
     await G(() => window.__game.dialogue.clear());
     // the first fight is over → the relay can be tuned
     await G(() => window.__game.scenes.current.relay.arm());
@@ -215,13 +215,12 @@ try {
     await page.waitForFunction(() => window.__game.scenes.current.relay.lamps.every((l) => l.level > 0.8), null, { timeout: 10_000 }).catch(() => {});
     await wait(600);
     await shot('relay-7-trail-lit');
-    await page.waitForFunction(() => window.__n4.events.some((e) => e[1] === 'n4_relay_mara'), null, { timeout: 15_000 }).catch(() => {});
     const took = (Date.now() - t0) / 1000;
     const ev = await G(() => window.__n4.events);
     const lamps = ev.filter((e) => e[0] === 'relay:lamp').length;
     check(ev.some((e) => e[0] === 'relay:power') && lamps === relay.lamps.length, `relay power + ${lamps}/${relay.lamps.length} lamps flicker on in order`);
-    check(ev.some((e) => e[1] === 'n4_relay_elias') && ev.some((e) => e[1] === 'n4_relay_mara'), 'Elias + Mara lines play');
-    check(took < 40, `whole moment (stone → tower → tuned → lamps → Mara) in ${took.toFixed(0)} s with test teleports (≤40 s)`);
+    check(!ev.some((e) => e[1] === 'n4_relay_elias' || e[1] === 'n4_relay_mara'), 'the lamps come on in silence (relay lines cut)');
+    check(took < 40, `whole moment (stone → tower → tuned → lamps) in ${took.toFixed(0)} s with test teleports (≤40 s)`);
     // looking back from the hatch end
     await standAndLook(relay.lamps.at(-1)[0] - 1, relay.lamps.at(-1)[2] + 3, [pathX(-50), 1.2, -50], 0);
     await wait(500);

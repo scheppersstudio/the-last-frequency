@@ -199,6 +199,10 @@ await G(() => {
     window.__fr.voice += dt;
     if (l !== lastLine) { lastLine = l; window.__fr.lines++; }
   }, 100);
+  // every line that starts (MARA-lines report: who talks how often), plus lines the dialogue gate held back
+  window.__said = [];
+  window.__events.on('dialogue:line', (l) => window.__said.push({ id: l.id ?? null, speaker: l.speaker, t: +g.playTime.toFixed(1), scene: g.scenes.currentKey }));
+  window.__events.on('dialogue:gated', (l) => window.__said.push({ id: l.id, speaker: l.speaker, t: +g.playTime.toFixed(1), scene: g.scenes.currentKey, gated: l.reason }));
 });
 // QA watchers (15Q): objective timeline (stuck objectives) and falls out of the map.
 await G(() => {
@@ -405,6 +409,12 @@ const md = [
   audio ? `Audio log: ${audio.played} distinct sounds played across the full run.` : '',
 ];
 writeFileSync(resolve(root, 'reports/14S-fullrun.md'), md.join('\n') + '\n');
+{
+  const said = await G(() => window.__said ?? []);
+  const who = (sp) => said.filter((l) => l.speaker === sp && !l.gated).length;
+  log(`lines spoken: MARA ${who('MARA')}, ELIAS ${who('ELIAS')}, held back by the gate ${said.filter((l) => l.gated).length}`);
+  writeFileSync(resolve(root, `reports/MARA-fullrun-${process.env.FR_TAG ?? 'last'}.json`), JSON.stringify(said, null, 0).replace(/},{/g, '},\n{'));
+}
 writeFileSync(resolve(root, 'reports/14S-fullrun.json'), JSON.stringify({ fromMenu, phases, phasesB, contOk, qa, endingT, rows, total: sum, low: sumLow, high: sumHigh, bot: botSum, verdict, audio }, null, 1));
 
 await browser.close();

@@ -1,5 +1,6 @@
 import { events } from '../core/EventBus.js';
 import { line as lookup } from '../data/dialogue.js';
+import { DialogueDirector } from './DialogueDirector.js';
 
 const READ_TIME = (text) => Math.max(2.4, 1.0 + text.length * 0.06);
 
@@ -9,12 +10,15 @@ const READ_TIME = (text) => Math.max(2.4, 1.0 + text.length * 0.06);
  *   say([{speaker, text}])                                  -> ad-hoc lines (signs, logs)
  * If assets/audio/vo/<id>.mp3 exists it plays and the subtitle lasts as long as the clip;
  * otherwise a reading-time duration is used. Emits 'dialogue:line' and 'dialogue:end'.
- * A line may carry onStart/onEnd callbacks.
+ * A line may carry onStart/onEnd callbacks, and `end` (s): stop the clip there (a shortened line).
+ * Every MARA / ELIAS line passes the DialogueDirector gate first (priority, cooldown, quiet in danger).
  */
 export class DialogueSystem {
-  constructor({ ui, audio }) {
+  constructor(game) {
+    const { ui, audio } = game;
     this.ui = ui;
     this.audio = audio;
+    this.director = new DialogueDirector(game, this);
     this.queue = [];
     this.current = null;
     this.timer = 0;
@@ -27,8 +31,11 @@ export class DialogueSystem {
     this.say(lines);
   }
 
-  say(lines) {
-    this.queue.push(...[lines].flat());
+  say(lines, { gated = false } = {}) {
+    lines = [lines].flat();
+    if (!gated) lines = lines.map((l) => this.director.admit(l)).filter(Boolean);
+    if (!lines.length) return;
+    this.queue.push(...lines);
     if (!this.current && this.gap <= 0) this.#next();
   }
 
@@ -45,6 +52,7 @@ export class DialogueSystem {
   }
 
   update(dt) {
+    this.director.update();
     if (!this.current) {
       if (this.queue.length && (this.gap -= dt) <= 0) this.#next();
       return;
@@ -68,7 +76,7 @@ export class DialogueSystem {
     this.current = this.queue.shift() ?? null;
     if (!this.current) return;
     const l = this.current;
-    this.timer = l.duration ?? READ_TIME(l.text);
+    this.timer = l.duration ?? (l.end ? l.end + 0.35 : READ_TIME(l.text));
     this.ui.setSubtitle(l.text, l.speaker, { radio: !!l.radio, whisper: !!l.whisper, clear: !!l.clear });
     const voice = l.voice ?? (l.id ? `vo/${l.id}` : null);
     const howl = voice ? this.audio?.voice(voice) : null;
@@ -76,7 +84,7 @@ export class DialogueSystem {
       this.voiceId = howl.play();
       this.voiceHowl = howl;
       const fit = () => {
-        if (this.current === l) this.timer = Math.max(1.2, howl.duration() + 0.35);
+        if (this.current === l) this.timer = Math.max(1.2, Math.min(howl.duration(), l.end ?? Infinity) + 0.35);
       };
       if (howl.state() === 'loaded') fit();
       else howl.once('load', fit);

@@ -13,6 +13,8 @@ import { events } from '../core/EventBus.js';
  *   boss:intro             -> story:boss_intro    (Mara: "It's the Listener...")
  *   boss:phase {phase: 2}  -> story:boss_phase2
  *   boss:death             -> story:boss_dead
+ * Cut for "Mara talks less" (src/data/linePriority.js): story:armory (t_mara_02 = t_elias_cannon) and
+ * story:boss_dead (b_mara_03: silence after the fight). The events still fire.
  * Objectives stay with the scenes (wording: src/data/objectives.js). Each beat plays once per run.
  */
 const BEATS = {
@@ -20,11 +22,9 @@ const BEATS = {
   'story:facility_power': { lines: ['fa_mara_power'], delay: 4.5 },
   'story:lost': { lines: ['fa_elias_lost'], delay: 9 },
   'story:tunnel_enter': { lines: ['t_mara_01'], delay: 9 },
-  'story:armory': { lines: ['t_mara_02'], delay: 2.5 },
   'story:tunnel_log': { lines: ['t_elias_01'], delay: 1 },
   'story:boss_intro': { lines: ['b_mara_01'], delay: 0.3 },
   'story:boss_phase2': { lines: ['b_mara_02', 'b_elias_01'], delay: 0.8 },
-  'story:boss_dead': { lines: ['b_mara_03'], delay: 6 },
 };
 
 export class StoryDirector {

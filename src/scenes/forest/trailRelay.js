@@ -51,15 +51,8 @@ export class TrailRelay {
     this.#buildBox();
     this.#buildLabel();
     this.#buildLamps();
-    this.offs = [
-      events.on('scanner:marking', ({ id } = {}) => {
-        if (id === 'mark_rock' && !this.stoneSaid) {
-          this.stoneSaid = true;
-          this.game.dialogue.play('n4_stone_elias');
-        }
-      }),
-      events.on('scene:loading', () => this.dispose()),
-    ];
+    // the stone's 88.6 and the lamps speak for themselves (feedback: less talking; st_scanner covers the numbers)
+    this.offs = [events.on('scene:loading', () => this.dispose())];
   }
 
   dispose() {
@@ -205,9 +198,7 @@ export class TrailRelay {
     }
     this.game.mark?.('relay_on');
     events.emit('relay:power', { position: this.boxTop.clone() });
-    this.game.dialogue.play('n4_relay_elias');
     this.lamps.forEach((l, i) => (l.at = this.t + 1.2 + i * LAMP_GAP));
-    this.maraAt = this.t + 1.2 + this.lamps.length * LAMP_GAP + 0.8;
   }
 
   update(dt) {
@@ -217,10 +208,6 @@ export class TrailRelay {
     if (this.ready && !this.on && !this.hinted && g.state === 'playing' && !g.scanner.active && g.player.position.distanceTo(this.o.box) < 14) {
       this.hinted = true;
       g.ui?.toast?.('[R] SCAN THE TOWER', 4);
-    }
-    if (this.maraAt && this.t >= this.maraAt) {
-      this.maraAt = null;
-      g.dialogue.play('n4_relay_mara');
     }
     for (const l of this.lamps) {
       const k = this.t - l.at;
