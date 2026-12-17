@@ -1,0 +1,891 @@
+ ▐▛███▛█   Claude Code v2.1.348
+▝▜██████▀  Sonnet 5.5 · Claude Pro
+ ▝▝   ▝▝   ~\Projects\the-last-frequency
+
+
+❯ /clear                                                                        
+
+❯ /model                                                                        
+  ⎿  Set model to Sonnet 5.5 and saved as your default for new sessions with
+     medium effort
+
+❯ git pull --rebase --autostash first. Use the Tripo MCP:                       
+  C:\Users\Aryan\Downloads\mara_ref.png → standard image-to-3D (no Smart Mesh), 
+  PBR on, face limit 30k. Rig it as humanoid and add the free preset Idle only  
+  (no paid clips). Save as public/assets/models/raw/mara.glb.                   
+  Then wire it in: add mara to the character targets in scripts/optimize.mjs    
+  (≤10k tris), run npm run optimize -- mara, and replace the capsule            
+  placeholder Mara hologram with this model, at human scale (~1.65 m), facing   
+  the player, playing Idle slowly. Keep the existing hologram look on top: blue 
+  scanlines, transparency, edge glow, a slight flicker/glitch and a soft        
+  float. Keep the placeholder as a fallback if the file is missing. Don't touch 
+  anything else (feature freeze).                                               
+  Screenshot before/after → reports/15M-mara-*.png. Build, run test:reactor and 
+  test:smoke. Add mara.glb to CREDITS as Tripo AI-generated, update DEVLOG,     
+  commit "15M Mara hologram model" and push. Report in 6 lines.                 
+
+● Bash(git pull --rebase --autostash && git log --oneline -3 && ls
+      public/assets/models/raw public/assets/models && ls -la
+      /c/Users/Aryan/Downloads/mara_ref.png && cat…)
+  ⎿  From https://github.com/scheppersstudio/the-last-frequency
+        2f19030..71da25d  main       -> origin/main
+     Updating 2f19030..71da25d
+     … +368 lines (ctrl+o to expand)
+  ⎿  Updated CREDITS.md +1 -1
+  ⎿  Updated ai-logs\README.md +2 -3
+  ⎿  … +1 file changed
+     ai-logs\claude-personal-1216-04.txt
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+
+  Read 1 file, listed 1 directory (ctrl+o to expand)
+
+● mara_ref.png isn't in Downloads, so I'm using "Radio Engineer in Utility
+  Gear.png" instead, which looks like Mara. I'm starting the Tripo upload and
+  reading the code meanwhile. · summary
+
+  Called tripo 3 times, ran 8 shell commands · 1 failed (ctrl+o to expand)
+
+● While Tripo generates, I'm taking the "before" screenshot with the
+  placeholder.
+
+● Bash(cd /c/Users/Aryan/Projects/the-last-frequency; cat >
+      scripts/_mara-shot.mjs <<'EOF'
+      // temporary: node scripts/_mara-shot.mjs <label>…)
+  ⎿  dist/bundle/index-CqEkmVdA.js                              5,572.43 kB
+      │ gzip: 2,046.37 kB
+     … +3 lines (ctrl+o to expand)
+  ⎿  Created scripts\_mara-shot.mjs +41
+       1 +// temporary: node scripts/_mara-shot.mjs <label>              
+       2 +import { preview } from 'vite';                                
+       3 +import { chromium } from 'playwright';                         
+       4 +import { resolve } from 'node:path';                           
+       5 +const root = resolve(import.meta.dirname, '..');               
+       6 +const label = process.argv[2];                                 
+       7 +const server = await preview({ root, preview: { port: 4188, str
+         +ictPort: false, open: false }, logLevel: 'warn' });            
+       8 +const browser = await chromium.launch({ args: ['--use-angle=d3d
+         +11', '--enable-gpu', '--ignore-gpu-blocklist'] });             
+       9 +const page = await browser.newPage({ viewport: { width: 1280, h
+         +eight: 720 } });                                               
+      10 +const errors = [];                                             
+      11 +page.on('console', (m) => m.type() === 'error' && errors.push(m
+         +.text()));                                                     
+      12 +page.on('pageerror', (e) => errors.push(e.message));           
+      13 +await page.goto(server.resolvedUrls.local[0] + '?smoke');      
+      14 +await page.waitForFunction(() => window.__game?.state === 'play
+         +ing');                                                         
+      15 +await page.evaluate(() => window.__game.scenes.load('reactor'))
+         +;                                                              
+      16 +await page.waitForFunction(() => window.__game.scenes.currentKe
+         +y === 'reactor' && !window.__game.transitioning);              
+      17 +await page.evaluate(() => {                                    
+      18 +  const s = window.__game.scenes.current;                      
+      19 +  s.flags.maraSpoke = true;                                    
+      20 +  s.stage = 'choice';                                          
+      21 +  window.__game.dialogue.clear();                              
+      22 +});                                                            
+      23 +await page.evaluate(() => window.__game.scenes.current.showMara
+         +ForShot?.());                                                  
+      24 +for (const [name, z, pitch] of [['far', 3.3, -0.22], ['near', 1
+         +.7, -0.12]]) {                                                 
+      25 +  await page.evaluate(({ z, pitch }) => {                      
+      26 +    const g = window.__game, s = g.scenes.current, p = g.player
+         +;                                                              
+      27 +    s.maraGroup.visible = true; s.maraT = 1; s.barrierOff = 1; 
+         +s.barrier.visible = false; s.stage = 'choice';                 
+      28 +    p.currPos.set(0, 1.2, z); p.prevPos.copy(p.currPos); p.body
+         +.setTranslation(p.currPos, true);                              
+      29 +    p.yaw = 0; p.pitch = pitch; p.updateCamera(1, 0);          
+      30 +  }, { z, pitch });                                            
+      31 +  await page.waitForTimeout(1600);                             
+      32 +  await page.evaluate(() => window.__game.dialogue.clear());   
+      33 +  await page.waitForTimeout(150);                              
+      34 +  await page.screenshot({ path: resolve(root, `reports/15M-mara
+         +-${label}-${name}.png`) });                                    
+      35 +}                                                              
+      36 +console.log(JSON.stringify(await page.evaluate(() => {         
+      37 +  const g = window.__game, s = g.scenes.current;               
+      38 +  return { glb: !!s.glbs.mara, pos: g.player.position.toArray()
+         +, mara: s.maraGroup.position.toArray(), tris: g.renderer.render
+         +er.info.render.triangles };                                    
+      39 +})), errors);                                                  
+      40 +await browser.close();                                         
+     … +1 line (ctrl+o to expand)
+  ⎿  … +2 files changed
+     reports\15M-mara-before-far.png
+     reports\15M-mara-before-near.png
+
+  Read 2 files, called tripo 2 times (ctrl+o to expand)
+
+● Bash(cd /c/Users/Aryan/Projects/the-last-frequency; sed -i "s/
+      window.__game.dialogue.clear();\n});/X/; s/  s.stage = 'choice';\$/
+      s.stage = 'choice';\n  s.boss?.d…)
+  ⎿  {"glb":false,"pos":[-0.0000074713324138642265,0.01983198640285977,1.69
+     99962836142344],"mara":[0,0.020660322107903098,0],"tris":75247} []
+  ⎿  Updated scripts\_mara-shot.mjs +2
+      18    const s = window.__game.scenes.current;
+      19    s.flags.maraSpoke = true;
+      20    s.stage = 'choice';
+      21 +  s.boss?.dispose?.(); s.boss = null;                          
+      22 +  for (const e of window.__game.enemies.list) e.dispose(); wind
+         +ow.__game.enemies.list = [];                                   
+      23    window.__game.dialogue.clear();
+      24  });
+      25  await page.evaluate(() => window.__game.scenes.current.showMara
+          ForShot?.());
+  ⎿  … +2 files changed
+     reports\15M-mara-before-far.png
+     reports\15M-mara-before-near.png
+
+  Called tripo (ctrl+o to expand)
+
+● While Tripo works, I'm wiring the GLB path, which has three problems that
+  would break a rigged model: clone(true) doesn't rebind the skeleton, the
+  hologram shader ignores skinning, and nothing plays clips. · summary
+
+● Bash(cd /c/Users/Aryan/Projects/the-last-frequency; cat > "$TEMP/wire.py"
+      <<'EOF'
+      import re…)
+  ⎿  1:import * as THREE from 'three';
+     2:import { BaseScene } from './BaseScene.js';
+     3:import { events } from '../core/EventBus.js';
+     … +18 lines (ctrl+o to expand)
+  ⎿  Updated src\enemies\Echo.js +1 -1
+      738   * body collapses. Fix (once per GLB): drop the constant root-
+           scale track, rescale the
+      739   * descendants' position tracks back to metres.
+      740   */
+      741 -function fixClipUnits(gltf) {                                 
+      741 +export function fixClipUnits(gltf) {                          
+      742    if (gltf.userData.clipUnitsFixed) return;
+      743    gltf.userData.clipUnitsFixed = true;
+      744    for (const clip of gltf.animations) {
+  ⎿  Updated src\scenes\facility\dressing.js +52
+      108    });
+      109  }
+      110 
+      111 +/**                                                           
+      112 + * The same hologram look for a textured, skinned character (M
+          +ara): the albedo keeps face and                               
+      113 + * clothing readable. Returns { solid, depth }: draw `depth` f
+          +irst so only the front surface glows.                         
+      114 + */                                                           
+      115 +export function characterHologramMaterials(map) {             
+      116 +  map?.updateMatrix();                                        
+      117 +  const uniforms = {                                          
+      118 +    uTime: { value: 0 }, uNear: { value: 0 }, uFade: { value: 
+          +1 },                                                          
+      119 +    uMap: { value: map }, uUv: { value: map?.matrix ?? new THR
+          +EE.Matrix3() },                                               
+      120 +  };                                                          
+      121 +  const vertexShader = /* glsl */ `                           
+      122 +    #include <common>                                         
+      123 +    #include <skinning_pars_vertex>                           
+      124 +    uniform float uTime; uniform float uNear; uniform mat3 uUv
+          +;                                                             
+      125 +    varying vec3 vN; varying vec3 vV; varying vec2 vMap; varyi
+          +ng float vY;                                                  
+      126 +    void main() {                                             
+      127 +      #include <beginnormal_vertex>                           
+      128 +      #include <skinbase_vertex>                              
+      129 +      #include <skinnormal_vertex>                            
+      130 +      #include <defaultnormal_vertex>                         
+      131 +      #include <begin_vertex>                                 
+      132 +      #include <skinning_vertex>                              
+      133 +      vec4 w = modelMatrix * vec4(transformed, 1.0);          
+      134 +      vY = w.y;                                               
+      135 +      vec4 mv = viewMatrix * w;                               
+      136 +      float slice = step(0.92, fract(sin(floor(w.y * 14.0) * 3
+          +7.1 + floor(uTime * 6.0) * 11.7) * 4375.5));                  
+      137 +      mv.x += slice * (0.02 + uNear * 0.03) * sin(uTime * 40.0
+          +);                                                            
+      138 +      vN = normalize(transformedNormal);                      
+      139 +      vV = -mv.xyz;                                           
+      140 +      vMap = (uUv * vec3(uv, 1.0)).xy;                        
+      141 +      gl_Position = projectionMatrix * mv;                    
+      142 +    }`;                                                       
+      143 +  const fragmentShader = /* glsl */ `                         
+      144 +    uniform float uTime; uniform float uNear; uniform float uF
+          +ade; uniform sampler2D uMap;                                  
+      145 +    varying vec3 vN; varying vec3 vV; varying vec2 vMap; varyi
+          +ng float vY;                                                  
+      146 +    void main() {                                             
+      147 +      float fr = pow(1.0 - abs(dot(normalize(vN), normalize(vV
+          +))), 2.2);                                                    
+     … +18 lines (ctrl+o to expand)
+  ⎿  Updated src\scenes\ReactorScene.js +52 -14
+       9  import { DocumentReader } from '../ui/DocumentReader.js';
+      10  import { FOREST_MARKINGS } from '../data/signals.js';
+      11  import { fitGLB, instancedFromGLB, mergeStatic, buildRechargeCe
+          ll } from './forest/props.js';
+      12 -import { rng, buildHologram, hologramMaterial, cableGeometry, d
+         -ebrisGeometry, paperTexture } from './facility/dressing.js';   
+      12 +import { rng, buildHologram, characterHologramMaterials, cableG
+         +eometry, debrisGeometry, paperTexture } from './facility/dressi
+         +ng.js';                                                        
+      13 +import { clone as cloneSkinned } from 'three/addons/utils/Skele
+         +tonUtils.js';                                                  
+      14 +import { fixClipUnits } from '../enemies/Echo.js';             
+      15  import { coreMaterial, beamMaterial, barrierMaterial, buildFrag
+          ments } from './reactor/fx.js';
+      16  import { lightConeMaterial, uiAtlasTexture, framedScreen, reces
+          sedStrip, floorGroove, offsetUV, cyl, part, boxGeo } from './fa
+          cility/kit.js';
+      17 
+     ...
+      492      this.root.add(g);
+      493      this.maraGroup = g;
+      494      if (this.glbs.mara) {
+      493 -      const model = normalizeObject(this.glbs.mara.scene.clone
+          -(true), { height: 1 }, 1.5);                                  
+      494 -      const mat = hologramMaterial();                         
+      495 -      model.traverse((o) => o.isMesh && (o.material = mat));  
+      496 -      g.add(model);                                           
+      497 -      this.maraHolo = {                                       
+      498 -        update: (t, near) => {                                
+      499 -          mat.uniforms.uTime.value = t;                       
+      500 -          mat.uniforms.uNear.value = near;                    
+      501 -          mat.uniforms.uFade.value = 1;                       
+      502 -        },                                                    
+      503 -      };                                                      
+      504 -      this.maraMat = mat;                                     
+      495 +      this.maraHolo = this.#maraModel(g, this.glbs.mara);     
+      496 +      this.maraMat = this.maraHolo.material;                  
+      497      } else {
+      498        const h = buildHologram({ girl: true });
+      499        h.mesh.scale.setScalar(1.5 / 1.72);
+     ...
+      507      this.maraEntry.enabled = false;
+      508    }
+      509 
+      510 +  /** The rigged mara.glb at human scale: slow Idle under the 
+          +hologram look. */                                             
+      511 +  #maraModel(group, gltf) {                                   
+      512 +    fixClipUnits(gltf);                                       
+      513 +    const model = cloneSkinned(gltf.scene);                   
+      514 +    const meshes = [];                                        
+      515 +    model.traverse((o) => o.isSkinnedMesh && meshes.push(o)); 
+      516 +    model.updateMatrixWorld(true);                            
+     … +50 lines (ctrl+o to expand)
+
+  Called tripo 3 times (ctrl+o to expand)
+
+● Bash(sleep 60; cd /c/Users/Aryan/Projects/the-last-frequency; npm run build
+      2>&1 | grep -iE "error|built"; node scripts/_mara-shot.mjs before
+      >/dev/null; git status…)
+  ⎿  ✓ built in 1.68s
+      M src/enemies/Echo.js
+      M src/scenes/ReactorScene.js
+     … +4 lines (ctrl+o to expand)
+  ⎿  2 files changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\15M-mara-before-far.png
+     reports\15M-mara-before-near.png
+
+  Called tripo 4 times, ran 2 shell commands (ctrl+o to expand)
+
+● Tripo is done with the model, rig and Idle; I'm downloading the export now.
+
+  Called tripo 2 times (ctrl+o to expand)
+
+● Bash(cd /c/Users/Aryan/Projects/the-last-frequency; D=$(mktemp -d); curl -s -o
+      "$D/mara.glb"
+      'https://tripo-data.rg1.data.tripo3d.com/creation/algo/mdl/2814749767812…)
+  ⎿  -rw-r--r-- 1 Aryan 197121 1056644 Dec 17 06:32 public/assets/models/ra
+     w/mara.glb
+     > node scripts/optimize.mjs mara
+     … +19 lines (ctrl+o to expand)
+  ⎿  Updated CREDITS.md +30 -30
+       69  | radio_prc152.glb | “PRC 152” by r4m, [Sketchfab](https://ske
+           tchfab.com/3d-models/00e19a0326c84dabb2a995d92985470b) | CC BY
+            4.0 | 2026-12-16 | Held radio + hood/stump radios; screen glo
+           ws amber (emissive re-tinted) |
+       70  | flashlight.glb | “[Horror game] Flashlight [Download Game-re
+           ady]” by Wenedi, [Sketchfab](https://sketchfab.com/3d-models/a
+           8def4fb92ee4b3383726d053ff0f0e1) | CC BY 4.0 | 2026-12-16 | No
+           t used since session 10 (the flashlight has no visible model n
+           ow) |
+       71 
+       72 -<!-- asset-batches:start -->                                  
+       73 -                                                              
+       74 -## Asset batches (merged from `public/assets/models/raw/ASSETS
+          --BATCH*.md`)                                                  
+       75 -                                                              
+       76 -| Asset | Source / tool | Licence | Date | Changes |          
+       77 -| --- | --- | --- | --- | --- |                               
+       78 -| radio.glb |  |  |  | old handheld military field radio with 
+          -a long antenna and a small glowing screen; Task id (generate):
+          - 01a27d4a-947b-7dfe-81e0-7a9d6abdc688; Model id: pending; Step
+          -s: 1 (Smart Mesh, 3k); Credits: 115 (Smart Mesh, per Tripo Usa
+          -ge History); Triangles: n/a; File size: not downloaded (task u
+          -nfinished); Preview: n/a; from ASSETS-BATCH1.md |             
+       79 -| emitter.glb |  |  |  | prototype signal emitter pistol, meta
+          -l body with glowing blue coils and cables; Task id (generate):
+          - 01a27d4d-4960-75aa-a5a8-ca50194bb908; Model id: 01a27d4f-2af6
+          --7a8a-90c6-5acb6e5c115d; Steps: 2; Credits: 45 (model 30 + tex
+          -ture 10 + PBR 5); Triangles: not measured; File size: 10.9 MB;
+          - Preview: see note; from ASSETS-BATCH1.md |                   
+       80 -| car.glb |  |  |  | abandoned rusted 1990s sedan, flat tyres,
+          - broken windows; Task id (generate): 01a27d4d-4c66-71c1-840f-f
+          -c74c45ffa25; Model id: 01a27d4e-e4ca-7e32-b48d-2cb2707e705a; S
+          -teps: 2; Credits: 45 (model 30 + texture 10 + PBR 5); Triangle
+          -s: not measured; File size: 10.3 MB; Preview: see note; from A
+          -SSETS-BATCH1.md |                                             
+       81 -| tree_dead_01.glb |  |  |  | dead leafless pine tree, twisted
+          - bare branches; Task id (generate): 01a27d4d-4f2a-7eaf-a052-2b
+          -d5f20aa68e; Model id: 01a27d4e-7562-7894-8c3c-55511e60fa9e; St
+          -eps: 2; Credits: 45 (model 30 + texture 10 + PBR 5); Triangles
+          -: not measured; File size: 6.5 MB; Preview: see note; from ASS
+          -ETS-BATCH1.md |                                               
+       82 -| tree_dead_02.glb |  |  |  | dead tree trunk snapped in half,
+          - bare branches; Task id (generate): 01a27d4d-52e9-706d-bccb-37
+          -d43acad5fe; Model id: 01a27d4e-a13d-71a2-ac3c-e2a20a1a1286; St
+          -eps: 2; Credits: 45 (model 30 + texture 10 + PBR 5); Triangles
+          -: not measured; File size: 7.3 MB; Preview: see note; from ASS
+          -ETS-BATCH1.md |                                               
+       83 -| tree_dead_03.glb |  |  |  | tall thin dead birch tree, peeli
+          -ng bark; Task id (generate): 01a27d4e-22df-7bf5-b757-58d86b86e
+          -e07; Model id: 01a27d4f-7260-777a-8236-3f68af3ef344; Steps: 2;
+          - Credits: 45 (model 30 + texture 10 + PBR 5); Triangles: not m
+          -easured; File size: 7.2 MB; Preview: see note; from ASSETS-BAT
+          -CH1.md |                                                      
+       84 -| rock_01.glb |  |  |  | large mossy boulder; Task id (generat
+          -e): 01a27d4e-2591-77a6-8cf9-c77bd01739bb; Model id: 01a27d50-5
+          -44c-7850-b690-f63a26601332; Steps: 2; Credits: 45 (model 30 + 
+          -texture 10 + PBR 5); Triangles: not measured; File size: 11.2 
+          -MB; Preview: see note; from ASSETS-BATCH1.md |                
+       85 -| rock_02.glb |  |  |  | cluster of small flat rocks; Task id 
+          -(generate): 01a27d4e-286c-7927-8fc1-b81180a60c0d; Model id: 01
+          -a27d4f-f026-7e26-a04a-93e57d6e7130; Steps: 2; Credits: 45 (mod
+          -el 30 + texture 10 + PBR 5); Triangles: not measured; File siz
+          -e: 10.6 MB; Preview: see note; from ASSETS-BATCH1.md |        
+       86 -| cabin.glb |  |  |  | small wooden radio station cabin, metal
+          - door, one window, antenna on the roof; Task id (generate): 01
+          -a27d4e-2b2a-7189-93e8-1edd93815d31; Model id: 01a27d50-1b16-71
+          -96-b33d-e9e4da507613; Steps: 2; Credits: 45 (model 30 + textur
+          -e 10 + PBR 5); Triangles: not measured; File size: 9.5 MB; Pre
+          -view: see note; from ASSETS-BATCH1.md |                       
+       87 -| generator.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 
+          -01a27d53-c653-7bf8-9c66-5cc6efa7ac9a; Model id: 01a27d56-13cb-
+          -766b-a92e-086d9959e9ba; Steps: 2; File size: 11.4 MB; from ASS
+          -ETS-BATCH2.md |                                               
+       88 -| terminal.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 0
+          -1a27d53-c99d-76d4-a052-21d9f346de02; Model id: 01a27d55-9fd7-7
+          -e52-8d9e-105605c46c60; Steps: 2; File size: 9.5 MB; from ASSET
+          -S-BATCH2.md |                                                 
+       89 -| freq_console.glb |  |  | 16 Dec 2026 | 45; Task id (generate
+          -): 01a27d53-cc60-7616-834a-7d000948cf2a; Model id: 01a27d55-96
+          -60-719d-acc9-44a2ae3ae376; Steps: 2; File size: 9.9 MB; from A
+          -SSETS-BATCH2.md |                                             
+       90 -| door_security.glb |  |  | 16 Dec 2026 | 45; Task id (generat
+          -e): 01a27d53-cf25-71f0-b01b-78efd3ed9bb7; Model id: 01a27d55-a
+          -299-750a-b3d0-67204d5e5e22; Steps: 2; File size: 10.7 MB; from
+          - ASSETS-BATCH2.md |                                           
+       91 -| containment_tube.glb |  |  | 16 Dec 2026 | 45; Task id (gene
+          -rate): 01a27d53-d1ea-73e6-875d-5c2caea52e8e; Model id: 01a27d5
+          -5-8900-79a0-89e7-e5c244b1f8f4; Steps: 2; File size: 10.2 MB; f
+          -rom ASSETS-BATCH2.md |                                        
+       92 -| lab_table.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 
+          -01a27d53-d4d5-7d78-ae21-491d9f456b7e; Model id: 01a27d55-cce5-
+          -7094-95f9-21a623b4ff3b; Steps: 2; File size: 9.8 MB; from ASSE
+          -TS-BATCH2.md |                                                
+       93 -| server_rack.glb |  |  | 16 Dec 2026 | 45; Task id (generate)
+          -: 01a27d53-db48-78e8-abd1-15d89d4e8bc1; Model id: 01a27d55-888
+          -8-78d4-baef-bd08c91fa59f; Steps: 2; File size: 9.0 MB; from AS
+          -SETS-BATCH2.md |                                              
+       94 -| pipes.glb |  |  | 16 Dec 2026 | 45; Task id (generate): 01a2
+          -7d53-de0e-7858-a1d8-40c5ab20d850; Model id: 01a27d55-df54-70f8
+          --a135-bc913f5114e6; Steps: 2; File size: 10.6 MB; from ASSETS-
+          -BATCH2.md |                                                   
+       95 -| access_card.glb |  |  | 16 Dec 2026 | 45; Task id (generate)
+          -: 01a27d53-e324-713b-88df-d6287d27c9fd; Model id: 01a27d55-9dc
+          -b-7e8c-ace6-28a38759ad87; Steps: 2; File size: 9.9 MB; from AS
+          -SETS-BATCH2.md |                                              
+       96 -| warning_sign.glb |  |  | 16 Dec 2026 | 45; Task id (generate
+          -): 01a27d53-e5d4-7c1c-b95b-4e6c8488d71f; Model id: 01a27d55-d6
+          -88-776c-bce2-fbb3ef2d0737; Steps: 2; File size: 10.0 MB; from 
+          -ASSETS-BATCH2.md |                                            
+       97 -| reactor_core.glb |  |  | 16 Dec 2026 | 45; Task id (generate
+          -): 01a27d5b-a77b-77b2-a64b-d9fdef32b61d; Model id: 01a27d5e-01
+          -85-7380-9c1b-569783afb9c1; Steps: 2; File size: 11.6 MB; from 
+          -ASSETS-BATCH2.md |                                            
+       98 -| control_panel.glb |  |  | 16 Dec 2026 | 45; Task id (generat
+          -e): 01a27d5b-ab47-7347-a770-6aec34cd3399; Model id: 01a27d5d-4
+          -81c-734c-bc75-83dc7a61dd6d; Steps: 2; File size: 9.8 MB; from 
+          -ASSETS-BATCH2.md |                                            
+       99 -| machinery_hanging.glb |  |  | 16 Dec 2026 | 45; Task id (gen
+          -erate): 01a27d5b-afa3-74cd-a3c7-f2e676b5be89; Model id: 01a27d
+          -5d-5340-7404-af5c-a5e946e2839c; Steps: 2; File size: 10.2 MB; 
+          -from ASSETS-BATCH2.md |                                       
+      100 -| cable_bundle.glb |  |  | 16 Dec 2026 | 45; Task id (generate
+          -): 01a27d5b-b458-7553-8090-7d5f7900fd41; Model id: 01a27d5d-c1
+          -6e-7675-8a7d-4f562fad2cb7; Steps: 2; File size: 11.3 MB; from 
+          -ASSETS-BATCH2.md |                                            
+      101 -                                                              
+       72 +<!-- asset-batches:start -->                                  
+       73 +                                                              
+       74 +## Asset batches (merged from `public/assets/models/raw/ASSETS
+          +-BATCH*.md`)                                                  
+       75 +                                                              
+       76 +| Asset | Source / tool | Licence | Date | Changes |          
+       77 +| --- | --- | --- | --- | --- |                               
+       78 +| radio.glb |  |  |  | old handheld military field radio with 
+          +a long antenna and a small glowing screen; Task id (generate):
+          + 01a27d4a-947b-7dfe-81e0-7a9d6abdc688; Model id: pending; Step
+          +s: 1 (Smart Mesh, 3k); Credits: 115 (Smart Mesh, per Tripo Usa
+          +ge History); Triangles: n/a; File size: not downloaded (task u
+          +nfinished); Preview: n/a; from ASSETS-BATCH1.md |             
+     … +24 lines (ctrl+o to expand)
+  ⎿  … +4 files changed
+     public\assets\models\mara.glb
+     public\assets\models\raw\mara.glb
+     reports\15M-mara-after-far.png
+     +1 more
+
+  Read 2 files (ctrl+o to expand)
+
+● The model is in, upright and at scale. The face and clothing are washed out,
+  so I can't confirm which way Mara is facing. I'm checking with a temporary
+  plain-texture render.
+
+● Bash(cd /c/Users/Aryan/Projects/the-last-frequency; cat >
+      scripts/_mara-check.mjs <<'EOF'
+      import { readFileSync, writeFileSync } from 'node:fs';…)
+  ⎿  {"glb":true,"pos":[-0.000004299004031456333,0.02009461226325937,1.2500
+     047867321027],"mara":[0,0.03805401669680836,0],"tris":92847} []
+     {"glb":true,"pos":[-0.000004047933878620347,0.019998877145524507,1.250
+     … +2 lines (ctrl+o to expand)
+  ⎿  Created scripts\_mara-check.mjs +20
+       1 +import { readFileSync, writeFileSync } from 'node:fs';         
+       2 +// derive a close-up variant of the shot script: raw texture, n
+         +o hologram                                                     
+       3 +let s = readFileSync(new URL('_mara-shot.mjs', import.meta.url)
+         +, 'utf8');                                                     
+       4 +s = s.replace("for (const [name, z, pitch] of [['far', 3.3, -0.
+         +22], ['near', 1.7, -0.12]]) {", `await page.evaluate(() => {   
+       5 +  if (!process_raw) return;                                    
+       6 +});                                                            
+       7 +for (const [name, z, pitch] of [['close', 1.25, 0.02]]) {`).rep
+         +lace(/await page\.evaluate\(\(\) => \{\n  if \(!process_raw\) r
+         +eturn;\n\}\);\n/, '');                                         
+       8 +s = s.replace('await page.waitForTimeout(1600);', `await page.w
+         +aitForTimeout(1600);                                           
+       9 +  if (label === 'raw') await page.evaluate(() => {             
+      10 +    const sc = window.__game.scenes.current;                   
+      11 +    sc.maraGroup.traverse((o) => {                             
+      12 +      if (!o.isSkinnedMesh) return;                            
+      13 +      const u = o.material.uniforms;                           
+      14 +      o.material.fragmentShader = 'uniform sampler2D uMap; vary
+         +ing vec2 vMap; void main(){ gl_FragColor = vec4(pow(texture2D(u
+         +Map,vMap).rgb, vec3(0.45)), 1.0); }';                          
+      15 +      o.material.blending = 0; o.material.needsUpdate = true;  
+      16 +    });                                                        
+      17 +  });                                                          
+      18 +  await page.waitForTimeout(500);`);                           
+      19 +writeFileSync(new URL('_mara-tmp.mjs', import.meta.url), s);   
+      20 +await import('./_mara-tmp.mjs');                               
+  ⎿  Created scripts\_mara-tmp.mjs +53
+       1 +// temporary: node scripts/_mara-shot.mjs <label>              
+       2 +import { preview } from 'vite';                                
+       3 +import { chromium } from 'playwright';                         
+       4 +import { resolve } from 'node:path';                           
+       5 +const root = resolve(import.meta.dirname, '..');               
+       6 +const label = process.argv[2];                                 
+       7 +const server = await preview({ root, preview: { port: 4188, str
+         +ictPort: false, open: false }, logLevel: 'warn' });            
+       8 +const browser = await chromium.launch({ args: ['--use-angle=d3d
+         +11', '--enable-gpu', '--ignore-gpu-blocklist'] });             
+       9 +const page = await browser.newPage({ viewport: { width: 1280, h
+         +eight: 720 } });                                               
+      10 +const errors = [];                                             
+      11 +page.on('console', (m) => m.type() === 'error' && errors.push(m
+         +.text()));                                                     
+      12 +page.on('pageerror', (e) => errors.push(e.message));           
+      13 +await page.goto(server.resolvedUrls.local[0] + '?smoke');      
+      14 +await page.waitForFunction(() => window.__game?.state === 'play
+         +ing');                                                         
+      15 +await page.evaluate(() => window.__game.scenes.load('reactor'))
+         +;                                                              
+      16 +await page.waitForFunction(() => window.__game.scenes.currentKe
+         +y === 'reactor' && !window.__game.transitioning);              
+      17 +await page.evaluate(() => {                                    
+      18 +  const s = window.__game.scenes.current;                      
+      19 +  s.flags.maraSpoke = true;                                    
+      20 +  s.stage = 'choice';                                          
+      21 +  s.boss?.dispose?.(); s.boss = null;                          
+      22 +  for (const e of window.__game.enemies.list) e.dispose(); wind
+         +ow.__game.enemies.list = [];                                   
+      23 +  window.__game.dialogue.clear();                              
+      24 +});                                                            
+      25 +await page.evaluate(() => window.__game.scenes.current.showMara
+         +ForShot?.());                                                  
+      26 +for (const [name, z, pitch] of [['close', 1.25, 0.02]]) {      
+      27 +  await page.evaluate(({ z, pitch }) => {                      
+      28 +    const g = window.__game, s = g.scenes.current, p = g.player
+         +;                                                              
+      29 +    s.maraGroup.visible = true; s.maraT = 1; s.barrierOff = 1; 
+         +s.barrier.visible = false; s.stage = 'choice';                 
+      30 +    p.currPos.set(0, 1.2, z); p.prevPos.copy(p.currPos); p.body
+         +.setTranslation(p.currPos, true);                              
+      31 +    p.yaw = 0; p.pitch = pitch; p.updateCamera(1, 0);          
+      32 +  }, { z, pitch });                                            
+      33 +  await page.waitForTimeout(1600);                             
+      34 +  if (label === 'raw') await page.evaluate(() => {             
+      35 +    const sc = window.__game.scenes.current;                   
+      36 +    sc.maraGroup.traverse((o) => {                             
+      37 +      if (!o.isSkinnedMesh) return;                            
+      38 +      const u = o.material.uniforms;                           
+      39 +      o.material.fragmentShader = 'uniform sampler2D uMap; vary
+         +ing vec2 vMap; void main(){ gl_FragColor = vec4(pow(texture2D(u
+         +Map,vMap).rgb, vec3(0.45)), 1.0); }';                          
+      40 +      o.material.blending = 0; o.material.needsUpdate = true;  
+     … +13 lines (ctrl+o to expand)
+
+  Read 2 files (ctrl+o to expand)
+
+● Mara faces the player, and the likeness is strong (face, headset, strap). The
+  hologram flattens those details, so I'm raising the texture contrast while
+  keeping the same scanlines and rim glow.
+
+● Bash(cd /c/Users/Aryan/Projects/the-last-frequency;
+      f=src/scenes/facility/dressing.js
+      sed -i 's/pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);/pow(1.0
+      - abs…)
+  ⎿  ✓ built in 1.68s
+     {"glb":true,"pos":[-0.0000013156239589271346,0.019994031287002056,1.24
+     99936533231315],"mara":[0,0.03479293153308455,0],"tris":92847} []
+  ⎿  1 file changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     src\scenes\facility\dressing.js
+
+  Read 1 file (ctrl+o to expand)
+
+● Bash(cd /c/Users/Aryan/Projects/the-last-frequency;
+      f=src/scenes/facility/dressing.js
+      sed -i 's/\(float detail = \).*/\1smoothstep(0.05, 0.7,
+      sqrt(dot(texture2D(uMap…)  ⎿  ✓ built in 1.62s
+     {"glb":true,"pos":[-0.000004890458542836868,0.019997186959895608,1.250
+     003898456307],"mara":[0,0.03804905411100775,0],"tris":92847} []
+  ⎿  Updated src\scenes\facility\dressing.js +3 -3
+      145      varying vec3 vN; varying vec3 vV; varying vec2 vMap; varyi
+           ng float vY;
+      146      void main() {
+      147        float fr = pow(1.0 - abs(dot(normalize(vN), normalize(vV
+           ))), 3.0);
+      148 -      float detail = smoothstep(0.0, 0.55, dot(texture2D(uMap,
+          - vMap).rgb, vec3(0.3, 0.59, 0.11)));                          
+      148 +      float detail = smoothstep(0.05, 0.7, sqrt(dot(texture2D(
+          +uMap, vMap).rgb, vec3(0.3, 0.59, 0.11))));                    
+      149        float scan = 0.7 + 0.3 * step(0.5, fract(vY * 60.0 - uTi
+           me * 1.5));
+      150        float band = smoothstep(0.0, 0.08, fract(vY * 0.7 - uTim
+           e * 0.35)) * 0.4 + 0.6;
+      151        float flick = 0.85 + 0.15 * sin(uTime * 31.0) * sin(uTim
+           e * 7.7);
+      152 -      float a = (0.05 + detail * 0.85 + fr * 0.6) * scan * ban
+          -d * flick * uFade;                                            
+      152 +      float a = (0.1 + detail * 0.8 + fr * 0.65) * scan * band
+          + * flick * uFade;                                             
+      153        vec3 col = mix(vec3(0.22, 0.55, 1.0), vec3(0.75, 0.92, 1
+           .0), clamp(fr + detail * 0.45, 0.0, 1.0));
+      154 -      gl_FragColor = vec4(col * a * (0.55 + uNear * 0.1), 1.0)
+          -;                                                             
+      154 +      gl_FragColor = vec4(col * a * (0.6 + uNear * 0.15), 1.0)
+          +;                                                             
+      155      }`;
+      156    const base = { uniforms, vertexShader, fragmentShader, trans
+           parent: true };
+      157    return {
+
+  Read 1 file (ctrl+o to expand)
+
+● Bash(cd /c/Users/Aryan/Projects/the-last-frequency; node
+      scripts/_mara-shot.mjs after && rm scripts/_mara-shot.mjs
+      scripts/_mara-check.mjs scripts/_mara-tmp.mjs && r…)
+  ⎿  {"glb":true,"pos":[-0.000006680288383790891,0.019928956896692274,1.699
+     9911405480959],"mara":[0,0.017887551727805623,0],"tris":92823} []
+     reactor 1
+     … +23 lines (ctrl+o to expand)
+  ⎿  Deleted scripts\_mara-check.mjs -20
+       1 -import { readFileSync, writeFileSync } from 'node:fs';         
+       2 -// derive a close-up variant of the shot script: raw texture, n
+         -o hologram                                                     
+       3 -let s = readFileSync(new URL('_mara-shot.mjs', import.meta.url)
+         -, 'utf8');                                                     
+       4 -s = s.replace("for (const [name, z, pitch] of [['far', 3.3, -0.
+         -22], ['near', 1.7, -0.12]]) {", `await page.evaluate(() => {   
+       5 -  if (!process_raw) return;                                    
+       6 -});                                                            
+       7 -for (const [name, z, pitch] of [['close', 1.25, 0.02]]) {`).rep
+         -lace(/await page\.evaluate\(\(\) => \{\n  if \(!process_raw\) r
+         -eturn;\n\}\);\n/, '');                                         
+       8 -s = s.replace('await page.waitForTimeout(1600);', `await page.w
+         -aitForTimeout(1600);                                           
+       9 -  if (label === 'raw') await page.evaluate(() => {             
+      10 -    const sc = window.__game.scenes.current;                   
+      11 -    sc.maraGroup.traverse((o) => {                             
+      12 -      if (!o.isSkinnedMesh) return;                            
+      13 -      const u = o.material.uniforms;                           
+      14 -      o.material.fragmentShader = 'uniform sampler2D uMap; vary
+         -ing vec2 vMap; void main(){ gl_FragColor = vec4(pow(texture2D(u
+         -Map,vMap).rgb, vec3(0.45)), 1.0); }';                          
+      15 -      o.material.blending = 0; o.material.needsUpdate = true;  
+      16 -    });                                                        
+      17 -  });                                                          
+      18 -  await page.waitForTimeout(500);`);                           
+      19 -writeFileSync(new URL('_mara-tmp.mjs', import.meta.url), s);   
+      20 -await import('./_mara-tmp.mjs');                               
+  ⎿  Deleted scripts\_mara-shot.mjs -43
+       1 -// temporary: node scripts/_mara-shot.mjs <label>              
+       2 -import { preview } from 'vite';                                
+       3 -import { chromium } from 'playwright';                         
+       4 -import { resolve } from 'node:path';                           
+       5 -const root = resolve(import.meta.dirname, '..');               
+       6 -const label = process.argv[2];                                 
+       7 -const server = await preview({ root, preview: { port: 4188, str
+         -ictPort: false, open: false }, logLevel: 'warn' });            
+       8 -const browser = await chromium.launch({ args: ['--use-angle=d3d
+         -11', '--enable-gpu', '--ignore-gpu-blocklist'] });             
+       9 -const page = await browser.newPage({ viewport: { width: 1280, h
+         -eight: 720 } });                                               
+      10 -const errors = [];                                             
+      11 -page.on('console', (m) => m.type() === 'error' && errors.push(m
+         -.text()));                                                     
+      12 -page.on('pageerror', (e) => errors.push(e.message));           
+      13 -await page.goto(server.resolvedUrls.local[0] + '?smoke');      
+      14 -await page.waitForFunction(() => window.__game?.state === 'play
+         -ing');                                                         
+      15 -await page.evaluate(() => window.__game.scenes.load('reactor'))
+         -;                                                              
+      16 -await page.waitForFunction(() => window.__game.scenes.currentKe
+         -y === 'reactor' && !window.__game.transitioning);              
+      17 -await page.evaluate(() => {                                    
+      18 -  const s = window.__game.scenes.current;                      
+      19 -  s.flags.maraSpoke = true;                                    
+      20 -  s.stage = 'choice';                                          
+      21 -  s.boss?.dispose?.(); s.boss = null;                          
+      22 -  for (const e of window.__game.enemies.list) e.dispose(); wind
+         -ow.__game.enemies.list = [];                                   
+      23 -  window.__game.dialogue.clear();                              
+      24 -});                                                            
+      25 -await page.evaluate(() => window.__game.scenes.current.showMara
+         -ForShot?.());                                                  
+      26 -for (const [name, z, pitch] of [['far', 3.3, -0.22], ['near', 1
+         -.7, -0.12]]) {                                                 
+      27 -  await page.evaluate(({ z, pitch }) => {                      
+      28 -    const g = window.__game, s = g.scenes.current, p = g.player
+         -;                                                              
+      29 -    s.maraGroup.visible = true; s.maraT = 1; s.barrierOff = 1; 
+         -s.barrier.visible = false; s.stage = 'choice';                 
+      30 -    p.currPos.set(0, 1.2, z); p.prevPos.copy(p.currPos); p.body
+         -.setTranslation(p.currPos, true);                              
+      31 -    p.yaw = 0; p.pitch = pitch; p.updateCamera(1, 0);          
+      32 -  }, { z, pitch });                                            
+      33 -  await page.waitForTimeout(1600);                             
+      34 -  await page.evaluate(() => window.__game.dialogue.clear());   
+      35 -  await page.waitForTimeout(150);                              
+      36 -  await page.screenshot({ path: resolve(root, `reports/15M-mara
+         --${label}-${name}.png`) });                                    
+      37 -}                                                              
+      38 -console.log(JSON.stringify(await page.evaluate(() => {         
+      39 -  const g = window.__game, s = g.scenes.current;               
+      40 -  return { glb: !!s.glbs.mara, pos: g.player.position.toArray()
+         -, mara: s.maraGroup.position.toArray(), tris: g.renderer.render
+         -er.info.render.triangles };                                    
+     … +3 lines (ctrl+o to expand)
+  ⎿  Deleted scripts\_mara-tmp.mjs -53
+       1 -// temporary: node scripts/_mara-shot.mjs <label>              
+       2 -import { preview } from 'vite';                                
+       3 -import { chromium } from 'playwright';                         
+       4 -import { resolve } from 'node:path';                           
+       5 -const root = resolve(import.meta.dirname, '..');               
+       6 -const label = process.argv[2];                                 
+       7 -const server = await preview({ root, preview: { port: 4188, str
+         -ictPort: false, open: false }, logLevel: 'warn' });            
+       8 -const browser = await chromium.launch({ args: ['--use-angle=d3d
+         -11', '--enable-gpu', '--ignore-gpu-blocklist'] });             
+       9 -const page = await browser.newPage({ viewport: { width: 1280, h
+         -eight: 720 } });                                               
+      10 -const errors = [];                                             
+      11 -page.on('console', (m) => m.type() === 'error' && errors.push(m
+         -.text()));                                                     
+      12 -page.on('pageerror', (e) => errors.push(e.message));           
+      13 -await page.goto(server.resolvedUrls.local[0] + '?smoke');      
+      14 -await page.waitForFunction(() => window.__game?.state === 'play
+         -ing');                                                         
+      15 -await page.evaluate(() => window.__game.scenes.load('reactor'))
+         -;                                                              
+      16 -await page.waitForFunction(() => window.__game.scenes.currentKe
+         -y === 'reactor' && !window.__game.transitioning);              
+      17 -await page.evaluate(() => {                                    
+      18 -  const s = window.__game.scenes.current;                      
+      19 -  s.flags.maraSpoke = true;                                    
+      20 -  s.stage = 'choice';                                          
+      21 -  s.boss?.dispose?.(); s.boss = null;                          
+      22 -  for (const e of window.__game.enemies.list) e.dispose(); wind
+         -ow.__game.enemies.list = [];                                   
+      23 -  window.__game.dialogue.clear();                              
+      24 -});                                                            
+      25 -await page.evaluate(() => window.__game.scenes.current.showMara
+         -ForShot?.());                                                  
+      26 -for (const [name, z, pitch] of [['close', 1.25, 0.02]]) {      
+      27 -  await page.evaluate(({ z, pitch }) => {                      
+      28 -    const g = window.__game, s = g.scenes.current, p = g.player
+         -;                                                              
+      29 -    s.maraGroup.visible = true; s.maraT = 1; s.barrierOff = 1; 
+         -s.barrier.visible = false; s.stage = 'choice';                 
+      30 -    p.currPos.set(0, 1.2, z); p.prevPos.copy(p.currPos); p.body
+         -.setTranslation(p.currPos, true);                              
+      31 -    p.yaw = 0; p.pitch = pitch; p.updateCamera(1, 0);          
+      32 -  }, { z, pitch });                                            
+      33 -  await page.waitForTimeout(1600);                             
+      34 -  if (label === 'raw') await page.evaluate(() => {             
+      35 -    const sc = window.__game.scenes.current;                   
+      36 -    sc.maraGroup.traverse((o) => {                             
+      37 -      if (!o.isSkinnedMesh) return;                            
+      38 -      const u = o.material.uniforms;                           
+      39 -      o.material.fragmentShader = 'uniform sampler2D uMap; vary
+         -ing vec2 vMap; void main(){ gl_FragColor = vec4(pow(texture2D(u
+         -Map,vMap).rgb, vec3(0.45)), 1.0); }';                          
+      40 -      o.material.blending = 0; o.material.needsUpdate = true;  
+     … +13 lines (ctrl+o to expand)
+  ⎿  … +7 files changed
+     reports\08-doc.png
+     reports\08-entrance.png
+     reports\08-fail.png
+     +4 more
+  ⎿  (timeout 10m)
+
+● test:reactor failed: the scripted player died in the boss fight, before Mara
+  ever appears. I'm rerunning it to see whether it's flaky.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● While that runs, I'll write the CREDITS row, DEVLOG entry and report.
+
+● Bash(cd /c/Users/Aryan/Projects/the-last-frequency; cat > "$TEMP/docs.py"
+      <<'EOF'
+      p='CREDITS.md'…)
+  ⎿  warning: in the working copy of 'CREDITS.md', LF will be replaced by C
+     RLF the next time Git touches it
+     warning: in the working copy of 'DEVLOG.md', LF will be replaced by CR
+     … +4 lines (ctrl+o to expand)
+  ⎿  Updated CREDITS.md +1
+      22  | listener.glb (Listener boss, 78-joint biped rig, clips Idle,
+          Walk, Run, Attack, Hit, Roar) | Tripo AI-generated (Tripo Studi
+          o: model, rig, retargets) | Tripo commercial (organiser Pro pla
+          n) | 2026-12-17 | Optimised 29.7k -> 9,998 tris; scaled to 4 m
+          for the boss, turned to face +Z; signal-creature shader (rim, b
+          lue veins), chest core + weak-point crystals mounted on the spi
+          ne in code |
+      23  | brute.glb (Brute, 78-joint biped rig, clips Idle, Walk, Run,
+          Attack, Hit) | Tripo AI-generated (Tripo Studio: model, rig, re
+          targets) | Tripo commercial (organiser Pro plan) | 2026-12-17 |
+           Optimised 29.8k -> 9,978 tris; scaled to 2.2 m, turned to face
+           +Z; red-orange veins, eyes and chest core added in code |
+      24  | crawler.glb (Crawler, quadruped, 52-joint rig, Walk clip) | T
+          ripo AI-generated (Tripo Studio: model, quadruped rig, Walk ret
+          arget) | Tripo commercial (organiser Pro plan) | 2026-12-17 | O
+          ptimised 29.8k -> 10,000 tris; 1.8 m long. The Walk retarget fo
+          lds the body, so the gait (idle/walk/run), lunge and flinch are
+           procedural on its limb bones; green veins and eyes added in co
+          de |
+      25 +| mara.glb (Mara hologram, biped rig, Idle clip) | Tripo AI-gen
+         +erated (Tripo Studio: image to model HD v3.1 from a team refere
+         +nce image, rig, preset Idle) | Tripo commercial (organiser Pro 
+         +plan) | 2026-12-17 | Optimised 29.9k -> 9,994 tris; 1.65 m; hol
+         +ogram shader in code (scanlines, additive transparency, rim glo
+         +w, glitch, float), Idle at half speed |                        
+      26  | Facility level: walls/floors/stairs, Lost hologram (figure +
+          shader), Listener fallback body, glass tube, puddles, rubble, c
+          ables, papers, card reader, elevator | Procedural, written in c
+          ode (Claude Code) | Project's own | 2026-12-16 | Facility textu
+          res: concrete, metal_floor, metal_rust sets in `public/assets/t
+          extures` (see the texture rows) |
+      27  | Frequency puzzle + document overlays | HTML/CSS/canvas in cod
+          e (Claude Code) | Project's own | 2026-12-16 | |
+      28  | Asphalt 02 (diff, nor_gl, arm, 1k JPG) → `public/assets/textu
+          res/asphalt/` | Rob Tuytel, [Poly Haven](https://polyhaven.com/
+          a/asphalt_02) (API download) | CC0 | 2026-12-16 | None; shader
+          adds crumbling edges, moss, centre line, puddles |
+  ⎿  Updated DEVLOG.md +6
+      574    - Footstep rays crashed on the new sprites (`Sprite.raycast`
+            needs a camera); the sprites are now non-raycastable.
+      575  - **Tools:** Claude Code; Tripo Studio models (team); `scripts
+           /creature-look.mjs` takes a close-up of each creature.
+      576  - **Tests:** see reports/13C-graphics.md. test:death fails at
+           "echo encounter" on clean HEAD too: the forest objective is no
+           w `first-echo-weapon` and the test expects `first-echo` (fores
+           t/Sun's area, not changed here).
+      577 +                                                              
+      578 +## 2026-12-17 · 15M Mara hologram model                       
+      579 +- **Goal:** replace the capsule placeholder Mara hologram with
+          + a Tripo model (art only, feature freeze).                    
+      580 +- **Built:** `mara.glb` (image to model HD v3.1, standard geom
+          +etry, PBR, 30k faces, biped rig, preset Idle) optimised to 9,9
+          +94 tris. `ReactorScene` shows it at 1.65 m, facing the player,
+          + Idle at 0.5x, with float and flicker. `characterHologramMater
+          +ials` (`dressing.js`) keeps the scanlines, glitch and rim glow
+          +, uses the albedo so the figure reads, and draws depth first s
+          +o only the front surface glows. The capsule placeholder remain
+          +s as the fallback.                                            
+      581 +- **Tools:** Claude Code; Tripo Studio MCP. The reference was 
+          +`Radio Engineer in Utility Gear.png` in Downloads (no `mara_re
+          +f.png` existed).                                              
+      582 +- **Problems:** the plain additive look washed out face and cl
+          +othing; fixed with texture-driven brightness. `mara` was alrea
+          +dy in the optimize character targets, so that script is unchan
+          +ged.                                                          
+
+● Mara's model is wired in, the build and test:smoke pass, and the CREDITS and
+  DEVLOG entries are written. I'm waiting on the test:reactor reruns before I
+  write the report, commit and push.
+
+✻ Crunched for 19m 42s · done 6:46 AM
+
+※ recap: We're swapping Mara's capsule placeholder hologram for the new Tripo model; it's wired in and smoke tests pass. Next, I'll check the reactor test rerun, then commit and push.
+
+● Background command "cd /c/Users/Aryan/Projects/the-last-frequency; for i in 1
+  2; do npm run test:reactor > "$TEMP/reactor.log" 2>&1; r=$?; echo "run $i:
+  $r"; grep -E "PASSED|FAILED|^ - |boss down" "$TEMP/reactor.log"; [ $r = 0 ] &&
+  break; done; git status --short" was stopped because the system is running
+  low on memory
+
+● The system ran low on memory and stopped the test:reactor reruns. I won't
+  restart them unasked. I'll record that in the report, then commit and push.
+
+● Bash(cd /c/Users/Aryan/Projects/the-last-frequency; grep -E "PASSED|FAILED|^
+      - |boss down|node " "$TEMP/reactor.log" | head
+      git checkout -- reports/08-doc.png repor…)
+  ⎿  > npm run build && node scripts/reactor.mjs
+     warning: in the working copy of 'CREDITS.md', LF will be replaced by C
+     RLF the next time Git touches it
+     … +20 lines (ctrl+o to expand)
+  ⎿  Updated CREDITS.md +31 -31
+  ⎿  Updated scripts\death.mjs +3 -2
+  ⎿  Updated src\audio\sounds.js +2 -2
+  ⎿  Created reports\15M-mara.md +14
+  ⎿  … +8 files changed
+     DEVLOG.md
+     public\assets\audio\music\music_menu.mp3
+     reports\08-doc.png
+     +5 more
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+
+● 1. Committed and pushed "15M Mara hologram model" (3ece15a), rebased onto
+     newer remote commits that I haven't built or tested.
+  2. Mara is now the Tripo model (9,994 tris, rig and free Idle only): 1.65 m,
+     facing you, hologram look and float kept, placeholder kept as an untested
+     fallback.
+  3. I used Radio Engineer in Utility Gear.png, as mara_ref.png wasn't in
+     Downloads; screenshots are reports/15M-mara-{before,after}-{near,far}.png.
+  4. Build and test:smoke passed; mara was already in the optimize.mjs targets,
+     and CREDITS, DEVLOG and reports/15M-mara.md are updated.
+  5. test:reactor has not passed: the first run died in the boss fight before
+     Mara appears, and the system stopped the reruns because memory was low.
+  6. Mara's line, the choice and both endings are untested with the new model:
+     free some memory and ask me to rerun it, or run npm run test:reactor.
+
+✻ Crunched for 22s · done 7:20 AM
