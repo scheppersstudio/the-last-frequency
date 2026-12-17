@@ -81,7 +81,7 @@ export const DIALOGUE = {
   // --- Night round (N1, mentor feedback). n_ = new lines; see docs/NIGHT-PLAN.md ----------------
   // 5-second hook (cold open, ForestScene)
   n_hook_mara: { speaker: 'MARA', radio: true, text: 'DAD!' },
-  n_hook_mara_call: { speaker: 'MARA', radio: true, text: 'Dad…? Dad, can you hear me?' }, // VO needed (C1)
+  n_hook_mara_call: { speaker: 'MARA', radio: true, text: 'Dad…? Dad, can you hear me?' },
   n_hook_elias: { speaker: 'ELIAS', radio: false, text: 'Mara... hold on. I’m coming.' },
   // the emitter (gun) pickup
   n_gun_reveal: { speaker: 'ELIAS', radio: false, text: "That light... Kessler's crate. Something's still powered in there." },

@@ -67,8 +67,7 @@ Subtitle only until `public/assets/audio/vo/<id>.mp3` exists.
 
 | id | Speaker | Line | Where |
 |---|---|---|---|
-| `n_hook_mara_call` | MARA (radio, distorted, breaking through static) | "Dad…? Dad, can you hear me?" | cold open, 2.3 s after black |
-| `n_tip_crouch` | MARA (radio, whisper, urgent but calm) | "They're blind, Dad. Stay low and they can't find you." | first-time crouch tip, the first Echo near after the first fight (N2b, `src/systems/Tutorial.js`) |
+| — | | none open (voiced 2026-12-18: `n_hook_mara_call`, `n_tip_crouch`) | |
 
 ## C1 hooks in other sessions' files
 - `FacilityScene.js`: one line, `swapLostFigure(...)` (the Lost is a person now).

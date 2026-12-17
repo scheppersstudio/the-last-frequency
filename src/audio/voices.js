@@ -142,4 +142,7 @@ export const VO = {
   n4_stone_elias: { tag: '[low, reading aloud, uneasy]' },
   n4_relay_elias: { tag: '[quiet, surprised, hopeful]' },
   n4_relay_mara: { tag: '[relieved, guiding, warm]' },
+  // night lines (C1, N2b): Mara after three years apart — weak, emotional, through the radio
+  n_hook_mara_call: { tag: '[weak, trembling, emotional, barely holding on, as if after years apart]', hero: true },
+  n_tip_crouch: { tag: '[weak whisper, emotional, urgent but calm]', hero: true },
 };
