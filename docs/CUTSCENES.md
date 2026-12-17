@@ -4,7 +4,7 @@ Three short in-engine cutscenes, written as data in **`src/data/cutscenes.js`**.
 
 | Cutscene | Length | Where / trigger | Ends with |
 |---|---|---|---|
-| **OPENING** | 33 s (≤40) | forest, after the cold open on NEW GAME (ForestScene calls it if `Cutscene.js` exists) | camera at `forest.eye`, control to the player |
+| **OPENING** | 39 s (≤40) | forest, after the cold open on NEW GAME (ForestScene calls it if `Cutscene.js` exists) | camera at `forest.eye`, control to the player |
 | **HEART** | 18 s (≤20) | reactor, the first time Elias sees Mara connected (reactor arrival) | camera at `reactor.eye`, gameplay |
 | **CHOICE** | 14 s (≤15) | reactor, after the third node, before the choice cards | `onEnd: 'choice'` → open the choice (ReactorScene `#choose`) |
 
@@ -28,11 +28,11 @@ The scene resolves an anchor id with `scene.cutsceneAnchor?.(id)` → `{ positio
 - Forest (Sun adds `cutsceneAnchor` to ForestScene): `forest.sky`, `forest.radio`, `forest.car_wide`, `forest.car_door`, `forest.eye`, `forest.tower`.
 - Reactor (**Dilshan PC, please expose**): `reactor.entry`, `reactor.mara_wide`, `reactor.mara_close`, `reactor.mara`, `reactor.core`, `reactor.eye`.
 
-## OPENING (33 s)
+## OPENING (39 s)
 | Shot | s | Camera | Sound / lines |
 |---|---|---|---|
 | static | 4 | black + heavy screen static, title "KESSLER STATION — LOG 41" | whoosh; UNKNOWN "...can you hear us..." |
-| kessler_log | 13 | high over the road, slow dolly down to the car, looking at the tower | **KESSLER** (log 41): "The signal is not noise. We sent it a tone. It listened back." … "Project Lullaby is approved. If it wants to listen, we will give it people to listen to. God forgive us." |
+| kessler_log | 19 | high over the road, slow dolly down to the car, looking at the tower | **KESSLER** (log 41): "The signal is not noise. We sent it a tone. It listened back." … "Project Lullaby is approved. If it wants to listen, we will give it people to listen to. God forgive us." |
 | mara_message | 10 | wide car → push in on the hood radio | MARA: "Dad, it's me. I found Kessler's station. The people are still down there. I'm going in. Don't come after me." |
 | wake | 6 | low at the driver door → rises to Elias's eyes, fade in | ELIAS: "Mara..." |
 

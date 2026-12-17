@@ -56,10 +56,10 @@ export const CUTSCENES = {
       },
       {
         id: 'kessler_log',
-        dur: 13,
+        dur: 19,
         camera: { from: 'forest.sky', to: 'forest.car_wide', target: 'forest.tower', fov: 50, ease: 'inOut' },
-        fx: [{ kind: 'fade-in', at: 0, dur: 1.5 }, { kind: 'static', at: 0, dur: 13, value: 0.15 }],
-        lines: [{ id: 'n_cs_open_kessler_1', at: 0.5 }, { id: 'n_cs_open_kessler_2', at: 6.8 }],
+        fx: [{ kind: 'fade-in', at: 0, dur: 1.5 }, { kind: 'static', at: 0, dur: 19, value: 0.15 }],
+        lines: [{ id: 'n_cs_open_kessler_1', at: 0.3 }, { id: 'n_cs_open_kessler_2', at: 9.9 }], // VO 9.2 s + 8.6 s
       },
       {
         id: 'mara_message',
@@ -94,7 +94,7 @@ export const CUTSCENES = {
         dur: 7,
         camera: { from: 'reactor.entry', to: 'reactor.mara_wide', target: 'reactor.core', fov: 55, ease: 'inOut' },
         sfx: [{ ev: 'cutscene:whoosh', at: 0 }, { ev: 'heartbeat:near', at: 1, payload: { level: 0.6 } }],
-        lines: [{ id: 'n_cs_heart_elias', at: 3.8 }],
+        lines: [{ id: 'n_cs_heart_elias', at: 3.4 }], // VO 3.4 s
       },
       {
         id: 'mara',

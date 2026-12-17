@@ -9,6 +9,7 @@ export const VOICES = {
   ELIAS: { name: 'Miles Reed – Calm Grit', id: 'AbC8oPOKZtEsnzX1POyd', backup: '3YzGaTGef0x5PLEK9yGq' }, // backup: Atlas
   UNKNOWN: { name: 'Tony Smyles – The Art of the Whisper', id: 'kIGjGXPDMVeeNzyvQ4hG', backup: null },
   'THE LOST': { name: 'Blondie – Whispery', id: 'NNlPuk2Pv2RnraA6G8yp', backup: '3YXAuwCx7wB8kSkKCqsu' }, // backup: Lyan
+  KESSLER: { name: 'AK – British Posh Well-Spoken Old Man', id: 'y0SYydk17lMbUIUvSf3N', backup: 'xJRVu5rCGFsjBiSE5TWn' }, // backup: Henry – Serious Professor
 };
 
 export const VO_MODELS = { hero: 'eleven_v4', normal: 'eleven_v4_turbo' };
@@ -78,4 +79,42 @@ export const VO = {
   b_mara_02: { tag: '[shouting over noise, urgent, hopeful]' },
   b_elias_01: { tag: '[growl, determined, low]' },
   b_mara_03: { tag: '[relieved, soft, exhausted]' },
+  // N1 night round (n_ lines)
+  n_hook_mara: { tag: '[screaming, terrified, desperate]', hero: true },
+  n_hook_elias: { tag: '[groggy, pained, determined whisper]' },
+  n_gun_reveal: { tag: '[low, surprised, cautious]' },
+  n_gun_pickup: { tag: '[grim relief, low, determined]', hero: true },
+  n_gun_hint: { tag: '[urgent, focused]' },
+  n_hide_01: { tag: '[urgent whisper, frightened]', hero: true },
+  n_hide_02: { tag: '[barely a whisper, terrified]' },
+  n_hide_03: { tag: '[soft whisper, calming]' },
+  n_hide_04: { tag: '[urgent, relieved whisper]' },
+  n_hide_elias: { tag: '[whispering to himself, tense]' },
+  n_noise_01: { tag: '[sharp whisper, annoyed with himself]' },
+  n_noise_02: { tag: '[hissed whisper, alarmed]' },
+  n_noise_03: { tag: '[alarmed, urgent]' },
+  n_qte_01: { tag: '[shouting, struggling, straining]', hero: true },
+  n_qte_02: { tag: '[grunting, straining, through gritted teeth]' },
+  n_qte_03: { tag: '[shouting, desperate]' },
+  n_qte_win: { tag: '[panting, defiant, low]' },
+  n_freq_lure: { tag: '[quick, guiding, urgent]' },
+  n_freq_stun: { tag: '[quick, urgent, focused]' },
+  n_freq_jam: { tag: '[quick, urgent, focused]' },
+  n_freq_elias: { tag: '[growl, determined, low]' },
+  n_boss_crystal_01: { tag: '[shouting over noise, urgent]', hero: true },
+  n_boss_crystal_02: { tag: '[shouting over noise, excited]' },
+  n_boss_crystal_03: { tag: '[urgent, warning]' },
+  n_boss_crystal_hit: { tag: '[breathless, fierce]' },
+  n_boss_crystal_last: { tag: '[shouting, hopeful, desperate]' },
+  n_cs_open_static: { tag: '[whispers, layered, distant]' },
+  n_cs_open_kessler_1: { tag: '[tired, measured, recording a log, unsettled]', hero: true },
+  n_cs_open_kessler_2: { tag: '[grave, quiet, guilty, slow]', hero: true },
+  n_cs_open_mara: { tag: '[recorded message, hushed, brave, close to tears]', hero: true },
+  n_cs_open_elias: { tag: '[groggy, broken whisper]' },
+  n_cs_heart_elias: { tag: '[horrified, broken, quiet]', hero: true },
+  n_cs_heart_mara: { tag: '[calm, tender, strained]', hero: true },
+  n_cs_choice_mara_1: { tag: '[sad, gentle, resolute]', hero: true },
+  n_cs_choice_mara_2: { tag: '[quiet, steady, heartbroken]', hero: true },
+  n_kessler_log_02: { tag: '[weary, haunted, recording a log]', hero: true },
+  n_kessler_log_03: { tag: '[urgent, quiet, final warning]', hero: true },
 };
