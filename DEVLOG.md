@@ -580,3 +580,11 @@
 - **Built:** `mara.glb` (image to model HD v3.1, standard geometry, PBR, 30k faces, biped rig, preset Idle) optimised to 9,994 tris. `ReactorScene` shows it at 1.65 m, facing the player, Idle at 0.5x, with float and flicker. `characterHologramMaterials` (`dressing.js`) keeps the scanlines, glitch and rim glow, uses the albedo so the figure reads, and draws depth first so only the front surface glows. The capsule placeholder remains as the fallback.
 - **Tools:** Claude Code; Tripo Studio MCP. The reference was `Radio Engineer in Utility Gear.png` in Downloads (no `mara_ref.png` existed).
 - **Problems:** the plain additive look washed out face and clothing; fixed with texture-driven brightness. `mara` was already in the optimize character targets, so that script is unchanged.
+
+## 2026-12-17 · 15Q QA pass (feature freeze: bugs only)
+- **Goal:** real FPS on the Iris Xe laptop, every test green, the scan black rectangle and forest dark frame, objective diamond everywhere, full-flow smoke, itch-03 build.
+- **Built / fixed:** `npm run fps` (headed, 1080p, Medium: all 9 areas 42–57 FPS, nothing to optimise); test:death fixed; objectiveTarget(id) in facility, tunnel, reactor; black rectangle = NaN in the flashlight beam shader (`pow` of a value a hair below 0) spread by bloom into a ~340 px square — clamped + a NaN/Inf guard pass before bloom; forest "dark frame" = near trunks/bushes crushed to pure black flat shapes — flashlight spill on forest Lambert foliage; boss slam was unfair (hit area 6.1 m past its 4.4 m trigger, 16/16 hits even when backing off) — reach/radius/windups tuned so a reacting player escapes; reactor bot backs off and heals; new main menu theme (100 s, ElevenLabs music via scripts/gen-audio.mjs, −19.5 LUFS); `scripts/scan-check.mjs`, `scripts/bounds.mjs`; ai-logs index.
+- **Problems:** first FPS runs were invalid (a covered Chrome window drops to 1 FPS; quality auto-dropped between areas) — occlusion detection off, quality pinned. The ElevenLabs connector charges a different account with no credits; the project key in .env.local had 122k. Low memory killed background test runs once.
+- **Tools:** Claude Code (Opus 5.5), Playwright headed + headless, ElevenLabs API, ffmpeg.
+- **Open:** headed fullrun with CONTINUE → ending B did not complete (killed); 12M log not exported.
+

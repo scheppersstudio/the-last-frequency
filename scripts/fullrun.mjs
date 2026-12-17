@@ -31,7 +31,8 @@ const BRISK = { ...MODEL, explore: 1.15, voiceStop: 0.3, doc: 9, puzzle1: 30, pu
 const TARGET = [12 * 60, 15 * 60];
 
 const server = await preview({ root, preview: { port: 4193, strictPort: false, open: false }, logLevel: 'warn' });
-const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+// HEADED=1: a visible browser window (real GPU path, as a player sees it)
+const browser = await chromium.launch({ headless: !process.env.HEADED, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--disable-features=CalculateNativeWinOcclusion'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -169,6 +170,19 @@ await G(() => {
     if (l !== lastLine) { lastLine = l; window.__fr.lines++; }
   }, 100);
 });
+// QA watchers (15Q): objective timeline (stuck objectives) and falls out of the map.
+await G(() => {
+  const g = window.__game;
+  window.__qa = { objectives: [], falls: [] };
+  let lastId = null;
+  setInterval(() => {
+    if (g.state !== 'playing' || g.transitioning || g.scenes.busy) return;
+    const id = g.objectives.current?.id ?? null, sc = g.scenes.currentKey;
+    if (id !== lastId) { window.__qa.objectives.push([id, sc, performance.now()]); lastId = id; }
+    const y = g.player.position.y; // every playable floor is above y = -8 (the reactor pit has a floor)
+    if (y < -8 && window.__qa.falls.length < 10) window.__qa.falls.push([sc, +g.player.position.x.toFixed(1), +y.toFixed(1), +g.player.position.z.toFixed(1)]);
+  }, 500);
+});
 // ?smoke skips the title, so reach the main menu the way a player can: SIGNAL LOST → Main Menu.
 let fromMenu = false;
 await G(() => window.__game.health.damage(999, 'fullrun'));
@@ -283,6 +297,44 @@ await end();
 sections[sections.length - 1].play = +(watched / 1000).toFixed(1); // play time stops in the ending: wall time watched
 log(`ending phases: ${phases.join(' → ')}`);
 
+// --- 6. (15Q) back on the menu: CONTINUE → the choice again → ending B → menu ------------------------
+const phasesB = [];
+let contOk = false;
+if (await until(() => window.__game.state === 'title' && !window.__game.transitioning, 'title after ending A', 30_000)) {
+  await wait(1500);
+  contOk = await G(() => { const b = document.querySelector('button[data-a="continue"]'); b?.click(); return !!b; });
+  log(`CONTINUE on the menu after ending A: ${contOk ? 'shown' : 'NOT shown'}`);
+  if (contOk && await until(() => window.__game.state === 'playing' && !window.__game.transitioning && !window.__game.scenes.busy, 'continue → playing', 60_000)) {
+    const at = await G(() => ({ scene: window.__game.scenes.currentKey, stage: window.__game.scenes.current?.stage, objective: window.__game.objectives.current?.id }));
+    log(`continued into ${JSON.stringify(at)}`);
+    await G(() => { window.__game.health.damage = () => {}; });
+    if (at.scene === 'reactor') {
+      await progress(() => !!window.__game.scenes.current.maraEntry?.enabled, 'Mara hologram (continue)', 60_000, async () => { await goTo(0, 3); });
+      await use('Make your choice');
+      if (await until(() => !!document.querySelector('.choice.b'), 'choice screen (B)', 10_000)) {
+        await page.click('.choice.b').catch(() => G(() => document.querySelector('.choice.b')?.click()));
+        const t0 = Date.now();
+        while (Date.now() - t0 < 180_000) {
+          const p = await G(() => ({ ph: window.__game.endings.phase, st: window.__game.state }));
+          if (p.ph && phasesB[phasesB.length - 1] !== p.ph) phasesB.push(p.ph);
+          if (p.ph === 'credits') await G(() => document.querySelector('button[data-a="back"]')?.click());
+          if (p.ph === 'menu' || (p.st === 'title' && phasesB.includes('credits'))) break;
+          await wait(500);
+        }
+      }
+    }
+  }
+}
+log(`ending B phases: ${phasesB.join(' → ') || 'none'}`);
+const qa = await G(() => {
+  const o = window.__qa.objectives, out = [];
+  for (let i = 0; i < o.length; i++) out.push([o[i][0], o[i][1], +(((o[i + 1]?.[2] ?? performance.now()) - o[i][2]) / 1000).toFixed(0)]);
+  return { objectives: out, falls: window.__qa.falls, audioFailed: window.__audioLog?.summary().failed ?? null };
+});
+log(`objective timeline (s, wall): ${qa.objectives.map((x) => `${x[0]}@${x[1]} ${x[2]}`).join(', ')}`);
+log(`falls out of the map: ${qa.falls.length ? JSON.stringify(qa.falls) : 'none'}`);
+log(`sounds that failed to play: ${qa.audioFailed && Object.keys(qa.audioFailed).length ? JSON.stringify(qa.audioFailed) : 'none'}`);
+
 // --- audio: every sound heard across the full run -------------------------------------------------------
 const audio = await G(() => (window.__audioLog ? { played: Object.keys(window.__audioLog.summary().played).length } : null));
 
@@ -323,11 +375,11 @@ const md = [
   audio ? `Audio log: ${audio.played} distinct sounds played across the full run.` : '',
 ];
 writeFileSync(resolve(root, 'reports/14S-fullrun.md'), md.join('\n') + '\n');
-writeFileSync(resolve(root, 'reports/14S-fullrun.json'), JSON.stringify({ fromMenu, phases, endingT, rows, total: sum, low: sumLow, high: sumHigh, bot: botSum, verdict, audio }, null, 1));
+writeFileSync(resolve(root, 'reports/14S-fullrun.json'), JSON.stringify({ fromMenu, phases, phasesB, contOk, qa, endingT, rows, total: sum, low: sumLow, high: sumHigh, bot: botSum, verdict, audio }, null, 1));
 
 await browser.close();
 await new Promise((r) => server.httpServer.close(r));
-const ok = phases.includes('sequence') || phases.length > 1;
+const ok = (phases.includes('sequence') || phases.length > 1) && (!process.env.BOTH || (contOk && phasesB.includes('sequence'))) && !qa.falls.length;
 if (errors.length) console.error('[fullrun] console errors:', errors.slice(0, 10));
 if (!ok) console.error('[fullrun] no ending reached');
 console.log(errors.length || !ok ? '[fullrun] FAILED' : '[fullrun] PASSED');
