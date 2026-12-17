@@ -29,7 +29,11 @@ How we worked is described in [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md).
 | `claude-personal-1216-03.txt` | Personal, Opus 5.5 | A2 + A2b + 11A | Session A2 again (longer export), A2b footsteps cut from walking takes, 11A story, objectives, easier puzzle, 29 voice lines |
 | `claude-personal-1216-04.txt` | Personal, Opus 5.5 | 14S | Overnight polish: forest graphics, held items, audio mix, full-run test, judge docs, itch build check |
 | `claude-personal-1216-51.txt` | Personal, Opus 5.5 | 09 | Combat expansion: ground spawns, the hatch lock waves, THE DEEP tunnel, Resonance Cannon, boss |
+| `claude-personal-1216-52.txt` | Personal, Opus 5.5 | 13G | Facility and reactor graphics pass: generator room, pipes, security door, Listener look |
+| `claude-personal-1216-53.txt` | Personal, Opus 5.5 | 13C | Tunnel blast door and props, new creatures (Listener, brute, crawler) wired in, character graphics |
+| `claude-personal-1216-55.txt` | Personal | Assets | Tripo MCP: rigged and animated Listener, brute and crawler (no code changes) |
+| `claude-personal-1216-05.txt` | Personal, Opus 5.5 | 15Q | QA pass: real FPS on Iris Xe, all tests, scan and forest visual bugs, objective diamond, itch-03 build |
 
-Not exported yet: **13G** (teammate's facility and reactor graphics pass). Add it as `claude-*-*.txt` when it is exported.
+Not exported yet: **12M** (teammate's cinematic main menu, pause and loading screens). There is no `-54` log. `-05` (15Q) is exported at the end of that session.
 
 Note: some logs show local file paths from the machines they ran on. No keys or tokens are in any log.
