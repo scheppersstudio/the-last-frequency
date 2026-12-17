@@ -74,6 +74,25 @@ const CSS = `
 .screen.choice-screen .choice:hover { background: none !important; }
 .screen.choice-screen .choice:hover::after { transform: scaleX(1); opacity: .9; }
 .screen.choice-screen .choice:hover kbd { opacity: 1; box-shadow: 0 0 30px -4px currentColor, inset 0 0 18px -6px currentColor; }
+/* the endings' credits roll (UI.showCredits roll mode), restyled here: thin type, rolls all the way
+   through under soft black edges, MAIN MENU as a quiet link instead of a box over the list */
+.screen.credits-roll { background: #000; }
+.screen.credits-roll::before, .screen.credits-roll::after { content: ''; position: fixed; left: 0; right: 0; height: 22vh; z-index: 1; pointer-events: none; }
+.screen.credits-roll::before { top: 0; background: linear-gradient(#000 30%, transparent); }
+.screen.credits-roll::after { bottom: 0; background: linear-gradient(transparent, #000 70%); }
+.screen.credits-roll .credits.roll { animation: c3-credits 17s linear forwards; gap: 12px; max-width: 980px; }
+@keyframes c3-credits { from { transform: translateY(62vh); } to { transform: translateY(calc(-100% + 14vh)); } }
+.screen.credits-roll .credits h2 { font: 300 clamp(22px, 2.2vw, 34px) Rajdhani, sans-serif; letter-spacing: .6em; text-indent: .6em; color: #eef3f8; margin: 0 0 18px; }
+.screen.credits-roll .credits p { font: 400 15px Rajdhani, sans-serif; letter-spacing: .08em; color: rgba(214,224,236,.72); margin: 0; max-width: 820px; text-align: center; line-height: 1.5; }
+.screen.credits-roll .credits h3 { font: 600 11px Rajdhani, sans-serif; letter-spacing: .44em; text-indent: .44em; color: rgba(159,210,255,.75); margin: 30px 0 10px; }
+.screen.credits-roll .credits ul.models { gap: 6px 56px; font-size: 13px; }
+.screen.credits-roll .credits ul.models b { font-weight: 600; color: rgba(232,238,245,.9); }
+.screen.credits-roll .menu { right: 3.2vw; bottom: 3.8vh; z-index: 2; }
+.screen.credits-roll .menu button { background: none !important; border: 0 !important; box-shadow: none !important; padding: 6px 0 !important; min-width: 0;
+  font: 600 11px Rajdhani, sans-serif !important; letter-spacing: .34em; color: rgba(200,212,226,.5); position: relative; }
+.screen.credits-roll .menu button::after { content: ''; position: absolute; left: 0; right: .34em; bottom: 0; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform .4s; }
+.screen.credits-roll .menu button:hover { color: #eef3f8; }
+.screen.credits-roll .menu button:hover::after { transform: scaleX(1); }
 /* the endings' own skip hint (UI.setSkip): the same quiet type, no key box */
 #skip { right: 3.2vw; bottom: 3.8vh; font: 600 11px Rajdhani, sans-serif; letter-spacing: .34em; color: rgba(200,212,226,.42); opacity: 1; }
 #skip kbd { border: 0; padding: 0; margin-right: .9em; font-weight: 600; }

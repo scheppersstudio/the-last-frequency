@@ -137,6 +137,7 @@ export class EndingSystem {
     this.phase = 'credits';
     g.ui.setSkip(false);
     await new Promise((resolve) => {
+      ensureCinemaStyle(); // C3: the roll's look lives in the cinema sheet
       g.ui.showCredits({ back: resolve }, { roll: true, label: 'MAIN MENU' });
       this.wait(17).then(resolve);
     });

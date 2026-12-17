@@ -751,3 +751,4 @@
 - **Final choice screen:** restyled from the cinema stylesheet in Cutscene.js (UI.js and style.css are Dilshan PC's and are untouched; EndingSystem loads the sheet before `showChoice`). Two thin typographic options split by a hairline, each letter in a fine ring, a signal line that opens under the hovered option while the other dims. The backdrop is darker and blurred so the type reads over the reactor. Same buttons and A/B keys.
 - **VO:** pulled; the "VO needed" list in docs/NIGHT-PLAN.md is still "none open", so there are no late lines to voice. Only the rewritten Kessler line was re-voiced (noted there).
 - **Tests:** test:cutscenes choice, test:reactor (both endings through the choice), smoke.
+- **Credits roll (endings):** the same cinema sheet restyles it: thin type, the list rolls all the way through (it used to stop half-read) under soft black edges, and MAIN MENU is a quiet text link in the corner instead of a box sitting over the model list.
