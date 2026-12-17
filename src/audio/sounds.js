@@ -499,8 +499,8 @@ export const SOUNDS = [
  {
   "id": "music_menu",
   "folder": "music",
-  "prompt": "Sparse dark ambient horror theme: a slow detuned radio-tone drone, faint morse-like pulses, a lonely low piano note now and then, tense and sad, instrumental, no drums",
-  "dur": 30,
+  "prompt": "Cinematic dark ambient horror main theme, slow tempo around 70 BPM, melancholic and haunting but melodic. A lonely felt piano melody over warm analog synth pads and a deep sub drone, distant detuned shortwave-radio tones and soft morse-like pulses woven into the rhythm, subtle low strings swelling in the middle section, sparse soft cinematic percussion hits, wide reverb, polished modern film-score production. Starts quiet and intimate, builds gently to an emotional swell around the midpoint, then settles back to the same quiet piano and pad texture at the end so it loops smoothly. Instrumental, no vocals.",
+  "dur": 100,
   "loop": true,
   "prio": "P2",
   "planned": false
