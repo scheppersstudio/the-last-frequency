@@ -112,3 +112,27 @@ footer { left: 26px; }
 #num { right: 26px; font-weight: 700; color: var(--blue); }
 #notes { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); width: min(1100px, 92vw); background: rgba(5, 8, 12, .94); border: 1px solid var(--blue2); border-left: 6px solid var(--red); padding: 22px 28px; font-size: 26px; line-height: 1.4; z-index: 40; }
 #notes .h { font-size: 18px; letter-spacing: .3em; color: var(--blue); margin-bottom: 8px; }
+
+/* story */
+.premise { font-size: 34px; margin-bottom: 30px; }
+.acts { list-style: none; border-left: 3px solid var(--blue2); padding-left: 34px; }
+.acts li { position: relative; font-size: 30px; padding: 10px 0 18px; color: var(--dim); }
+.acts li::before { content: ''; position: absolute; left: -45px; top: 20px; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); border: 3px solid var(--blue); box-shadow: 0 0 12px rgba(111, 184, 255, .5); }
+.acts li:last-child::before { border-color: var(--red); box-shadow: 0 0 12px rgba(255, 59, 59, .5); }
+.acts li span { display: block; font-size: 28px; font-weight: 700; letter-spacing: .25em; color: var(--red); }
+.acts li b { display: block; font-size: 40px; color: var(--ink); text-transform: uppercase; letter-spacing: .03em; }
+
+/* choice */
+.choice h2 { margin-bottom: 36px; }
+.ends { display: grid; grid-template-columns: 1fr 640px 1fr; gap: 44px; align-items: stretch; }
+.ends .media { height: auto; align-self: center; }
+.ends .media::before { display: none; }
+.end-a, .end-b { border: 1px solid rgba(111, 184, 255, .45); border-top: 5px solid var(--blue); background: rgba(44, 111, 174, .1); padding: 26px 28px; min-height: 420px; }
+.end-b { border-color: rgba(255, 59, 59, .45); border-top-color: var(--red); background: rgba(255, 59, 59, .07); }
+.ends .tag { font-size: 28px; font-weight: 700; letter-spacing: .3em; color: var(--blue); }
+.end-b .tag, .end-b b { color: var(--red); }
+.ends h3 { font-size: 46px; font-weight: 700; text-transform: uppercase; line-height: 1.05; margin: 8px 0 16px; }
+.ends p { font-size: 30px; }
+.ends q { display: block; font-size: 32px; font-style: italic; margin: 18px 0 6px; color: var(--ink); }
+.ends .after { color: var(--dim); font-size: 28px; }
+.verdict { text-align: center; font-size: 44px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-top: 40px; color: var(--ink); text-shadow: 0 0 20px rgba(111, 184, 255, .4); }

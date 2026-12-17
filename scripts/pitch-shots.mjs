@@ -21,7 +21,7 @@ for (let i = 0; i < n; i++) {
     const s = document.querySelector('.slide.active');
     const vids = [...s.querySelectorAll('video')];
     const boxes = vids.filter((v) => !v.classList.contains('bleed')).map((v) => v.getBoundingClientRect());
-    const texts = [...s.querySelectorAll('p, li, h1, h2, td, .kicker, figcaption, .node b, .node span, .stats b, .stats span')];
+    const texts = [...s.querySelectorAll('p, li, h1, h2, h3, q, td, .kicker, figcaption, .node b, .node span, .stats b, .stats span')];
     const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     const overlap = texts.filter((t) => boxes.some((b) => hit(t.getBoundingClientRect(), b))).map((t) => t.textContent.trim().slice(0, 30));
     const scale = document.getElementById('stage').getBoundingClientRect().width / 1920;
