@@ -59,6 +59,7 @@ const _v = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _up = new THREE.Vector3(0, 1, 0);
 const _guide = new THREE.Vector3();
+const _objT = new THREE.Vector3();
 
 /**
  * Scene 2 — THE FORGOTTEN FACILITY.
@@ -601,6 +602,7 @@ export class FacilityScene extends BaseScene {
     panel.add(plate, btn, arrow);
     panel.position.set(LIFT.w - 0.35, 1.25, LIFT.z1 + 0.06);
     this.root.add(panel);
+    this.liftPanel = panel;
     this.liftPos = new THREE.Vector3(0, 1.2, (z + LIFT.z1) / 2);
     this.interactable(panel, { prompt: 'Take the elevator down', distance: 2.8, once: true, onInteract: () => this.#takeLift() });
   }
@@ -1019,6 +1021,27 @@ export class FacilityScene extends BaseScene {
       ].map(([x, z]) => ({ position: new THREE.Vector3(x, 0, z) }));
     }
     return [];
+  }
+
+  /** Objective diamond target while scanning (ids: docs/STORY.md). */
+  objectiveTarget(id) {
+    const doc = (k) => this.docObjs?.[k] && !this.docs.has(k) ? this.docObjs[k].getWorldPosition(_objT) : null;
+    switch (id) {
+      case 'restore-power':
+        return this.power ? null : _objT.copy(this.consolePos);
+      case 'search-lab':
+        return doc('doc_01') ?? (!this.lostSeen && this.lostPos ? _objT.copy(this.lostPos).setY(1.2) : null) ?? doc('doc_07') ?? doc('doc_02');
+      case 'the-lost':
+        if (!this.card && this.cardObj) return this.cardObj.getWorldPosition(_objT);
+        return doc('doc_04');
+      case 'her-voice':
+        if (!this.doorOpen && this.secDoor) return this.secDoor.getWorldPosition(_objT).setY(1.2);
+        return _objT.copy(this.liftPos);
+      case 'the-heart':
+        return this.liftPanel ? this.liftPanel.getWorldPosition(_objT) : _objT.copy(this.liftPos);
+      default:
+        return null;
+    }
   }
 
   /** Scanner points the way: the next door towards the current goal. */

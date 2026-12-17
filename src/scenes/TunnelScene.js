@@ -23,6 +23,7 @@ const LIGHTS = 3; // point lights that follow the lamps nearest to the player (c
 
 const _v = new THREE.Vector3();
 const _guide = new THREE.Vector3();
+const _objT = new THREE.Vector3();
 
 /** Cheap 3D value noise (deterministic) for the rock walls. */
 function hash(x, y, z) {
@@ -617,6 +618,12 @@ export class TunnelScene extends BaseScene {
     g.objectives.complete('the-deep');
     g.audio.staticBurst(0.5, 0.15, 500);
     this.#after(2.4, () => g.scenes.load('reactor'));
+  }
+
+  /** Objective diamond target while scanning (ids: docs/STORY.md): the armory bench, then the reactor door. */
+  objectiveTarget(id) {
+    if (id !== 'the-deep') return null;
+    return this.cannonTaken ? _objT.copy(this.doorPos) : _objT.set(BENCH.x + 0.35, 1.1, BENCH.z);
   }
 
   #guidePoint() {

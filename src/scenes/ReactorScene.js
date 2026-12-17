@@ -15,6 +15,8 @@ import { fixClipUnits } from '../enemies/Echo.js';
 import { coreMaterial, beamMaterial, barrierMaterial, buildFragments } from './reactor/fx.js';
 import { lightConeMaterial, uiAtlasTexture, framedScreen, recessedStrip, floorGroove, offsetUV, cyl, part, boxGeo } from './facility/kit.js';
 
+const _objT = new THREE.Vector3(); // objectiveTarget scratch
+
 // --- layout (metres): a round chamber, the core hangs over a pit, a bridge leads to it -----
 const R = 15; // wall radius
 const H = 16; // ceiling
@@ -784,6 +786,23 @@ export class ReactorScene extends BaseScene {
   #choose() {
     this.game.mark('choice');
     this.game.endings.offerChoice();
+  }
+
+  /** Objective diamond target while scanning (ids: docs/STORY.md). */
+  objectiveTarget(id) {
+    const p = this.game.player.position;
+    switch (id) {
+      case 'heart-boss':
+        return this.boss && !this.boss.dead ? _objT.copy(this.boss.feet).setY(this.boss.feet.y + 2) : null;
+      case 'heart-nodes': {
+        const open = this.nodes.filter((n, i) => !this.tuned[i]).sort((a, b) => a.pos.distanceTo(p) - b.pos.distanceTo(p))[0];
+        return open ? _objT.copy(open.pos).setY(1.1) : null;
+      }
+      case 'last-frequency':
+        return this.maraGroup ? this.maraGroup.getWorldPosition(_objT).setY(1.2) : null;
+      default:
+        return null;
+    }
   }
 
   #guidePoint() {

@@ -59,7 +59,7 @@ Line ids are in `src/data/dialogue.js`, documents in `src/data/documents.js`, ob
 | `story:boss_dead` | `boss:death` | `b_mara_03` |
 | `story:sleepers` | (not used: the text follows `mark door_open`) | (none) |
 
-**Objective targets** (diamond + distance while scanning): a scene may define `objectiveTarget(id) → THREE.Vector3 | null`. The forest has all of its targets. Still needed:
+**Objective targets** (diamond + distance while scanning): a scene may define `objectiveTarget(id) → THREE.Vector3 | null`. ✅ All four scenes have them (15Q):
 - **facility:** `restore-power` (console), `search-lab` (doc_01), `the-lost` (card, then Mara's note), `her-voice` (security door, then lift), `the-heart` (elevator panel)
 - **tunnel:** `the-deep` (armory, then reactor door)
 - **reactor:** `heart-boss` (boss), `heart-nodes` (next untuned node), `last-frequency` (Mara)
