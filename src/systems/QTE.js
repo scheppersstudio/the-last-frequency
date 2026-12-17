@@ -8,12 +8,13 @@ import { bark, barkAny } from './bark.js';
  *               the player cannot move or shoot, the world keeps going.
  *  timed(opts)  press a key inside a window (tunnel rockfall, the boss's slam). Not a modal.
  *  grab(enemy)  an Echo / Brute grabs Elias: mash E. Win: shove + long stun. Lose: a heavy hit.
- *  tryGrab(e)   the Echo's attack asks this at its strike: sometimes (35 %, not twice in 20 s) it grabs.
- * Fair by default (grab ~9 presses in 3 s, decay is gentle). Tests: in ?smoke every QTE passes on its
+ *  tryGrab(e)   the Echo's attack asks this at its strike: sometimes (25 %, not twice in 25 s) it grabs.
+ * Fair by default (grab ~8 presses in 3.5 s, decay is gentle). Tests: in ?smoke every QTE passes on its
  * own after 0.4 s (?smoke&qte=manual to play them; ?qte=fail makes them fail).
  * Events: qte:prompt, qte:success, qte:fail. Lines: n_qte_01/02/03, n_qte_win (if present).
  */
-const GRAB = { chance: 0.35, cooldown: 20, time: 3.2, perPress: 0.12, decay: 0.2, damage: { echo: 22, brute: 32 } };
+// N2b difficulty pass: a casual 4 presses/s now breaks free (2.4 s); 3/s does not. Rarer (25 %, 25 s apart).
+const GRAB = { chance: 0.25, cooldown: 25, time: 3.5, perPress: 0.14, decay: 0.15, damage: { echo: 22, brute: 32 } };
 
 export class QTE {
   constructor(game) {

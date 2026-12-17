@@ -559,10 +559,13 @@ export class Echo extends Enemy {
           g.hiding.pullOut(this);
           return { move: 0, face: null };
         }
-        if (this.stateTime > 3.2 || !spot) {
+        if (this.stateTime > 2.6 || !spot) {
+          // nothing: it gives up and walks off (N2b: it used to stand at the door and outlast the breath)
           this.probeSpot = null;
-          this.setState('search');
-          this.stateTime = C.searchTime - 2; // a short last listen, then it gives up
+          events.emit('echo:lost', { position: this.feet.clone().setY(this.feet.y + C.height * 0.8), enemy: this });
+          this.probed = false;
+          this.#newWaypoint();
+          this.setState('patrol');
         }
         return { move: 0, face: spot ? _dir.subVectors(spot.pos, this.feet).setY(0) : null };
       }
@@ -922,15 +925,29 @@ export class Echo extends Enemy {
 
   #remove() {
     this.dead = true;
-    if (this.collider) this.world.removeCollider(this.collider, false);
-    this.world.removeRigidBody(this.body);
-    this.world.removeCharacterController(this.controller);
+    this.#dropPhysics();
     events.emit('enemy:dissolved', { enemy: this });
     this.dispose();
   }
 
+  /** Capsule, body and controller out of the world (once; a disposed world is left alone). */
+  #dropPhysics() {
+    if (this.physicsGone) return;
+    this.physicsGone = true;
+    if (this.world !== this.game.physics?.world) return; // the scene's world was already thrown away
+    try {
+      if (this.collider) this.world.removeCollider(this.collider, false);
+      this.collider = null;
+      this.world.removeRigidBody(this.body);
+      this.world.removeCharacterController(this.controller);
+    } catch {
+      /* world freed */
+    }
+  }
+
   dispose() {
     this.dead = true;
+    this.#dropPhysics(); // N2b: enemies.clear() mid-scene left invisible capsules behind
     this.offs?.forEach((off) => off());
     this.object.removeFromParent();
     this.mixer?.stopAllAction();

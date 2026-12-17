@@ -8,7 +8,7 @@ import { FOREST_HIDESPOTS } from '../world/forest/hidespots.js';
 /**
  * N2 HIDING. Lockers (slatted view), under desks, behind crate stacks, in wall ducts, in bushes and a
  * hollow log. E to get in / out; the camera moves into the spot (limited look). Silent unless:
- *  - an Echo comes within 3.2 m: HOLD BREATH (Space, ~5 s of breath). Not holding: a breath escapes
+ *  - an Echo comes within 2.6 m: HOLD BREATH (Space, ~8 s of breath). Not holding: a breath escapes
  *    every ~2.5 s (noise 2.2 m); running out: a gasp (4 m).
  *  - an Echo that heard something close by may come and listen at the spot (Echo 'probe' state):
  *    a breath then and it pulls you out (QTE grab).
@@ -45,8 +45,8 @@ const KIND = {
   bush: { eye: 0.8, front: 1.45, tip: 'Bushes' },
   log: { eye: 0.5, front: 1.5, tip: 'Hollow log' },
 };
-const DANGER = 3.2; // m: an Echo this close to the spot -> hold your breath
-const BREATH = { max: 5, regen: 0.35, every: 2.5 };
+const DANGER = 2.6; // m: an Echo this close to the spot -> hold your breath (N2b: was 3.2, prompt came too early)
+const BREATH = { max: 8, regen: 0.6, every: 2.5 }; // N2b: 5 s ran out while a probing Echo lingered
 const LOOK = { yaw: 0.65, pitch: 0.35 };
 
 const _v = new THREE.Vector3();
