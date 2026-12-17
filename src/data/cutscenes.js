@@ -11,9 +11,10 @@
  *           | 'black' | 'archive'      // whole shot; `push` = straight push-in in metres (≤0.3 m/s)
  *   archive: { image, cam, time, mode?: 'tape' | 'lost', label? } // camera 'archive' (src/cinematics/archive.js)
  *   stage:  id                         // shot-only effects (src/cinematics/stage.js)
+ *   in:     seconds                    // C3: cross-dissolve from the last frame of the 3D shot before
  *   lines:  [{ id, at, cut? }]         // dialogue ids (src/data/dialogue.js), at = s into the shot; cut ends the running line
  *   sfx:    [{ ev, at, payload? }]     // events.emit(ev, payload) — names from docs/AUDIO-EVENTS.md
- *   fx:     [{ kind, at, dur?, value?, big? }] // fade-in | fade-out | white-in | white-out | static |
+ *   fx:     [{ kind, at, dur?, value?, big?, tone? }] // fade-in | fade-out | white-in | white-out | static |
  *                                      //  glitch | shake (impacts only) | flash | title (value = text)
  * }
  * Rules (validateCutscenes): 3–5 shots, each 3–6 s; push ≤ 0.3 m/s; total ≤ maxDur.
@@ -88,7 +89,7 @@ export const CUTSCENES = {
   OPENING: {
     id: 'OPENING',
     scene: 'forest',
-    maxDur: 20,
+    maxDur: 21,
     skippable: true,
     letterbox: true,
     music: null,
@@ -105,28 +106,29 @@ export const CUTSCENES = {
         lines: [{ id: 'n_cs_open_kessler_2', at: 0.6 }], // VO 8.6 s, over both stills
       },
       {
-        id: 'archive_reactor',
-        dur: 5,
+        // C3: what Lullaby is: many sleeping minds linked into one signal that holds the thing below
+        id: 'archive_lullaby',
+        dur: 6,
         camera: 'archive',
-        archive: { image: 'reactor', cam: 'CAM 09 · REACTOR — PROJECT LULLABY', time: 90245 },
-        fx: [{ kind: 'static', at: 0, dur: 0.3, value: 0.6 }],
+        archive: { image: null, mode: 'lullaby', cam: 'TERMINAL 04  ·  LINK SCHEMATIC', time: 90245 },
+        fx: [{ kind: 'static', at: 0, dur: 0.3, value: 0.5 }],
       },
       {
         id: 'last_log',
         dur: 6.5,
         camera: 'archive',
-        archive: { image: null, mode: 'tape', label: 'M. Vale — last log · 2046', cam: 'AUDIO LOG · M. VALE · RECORDED 2046', time: 0 },
+        archive: { image: null, mode: 'tape', label: 'M. VALE — LAST LOG', cam: 'AUDIO LOG  ·  RECORDED 2046', time: 0 },
         sfx: [{ ev: 'cutscene:static', at: 0, payload: { level: 0.3 } }],
-        fx: [{ kind: 'static', at: 0, dur: 0.4, value: 0.7 }, { kind: 'title', at: 0.1, dur: 1.9, value: '2046 — LAST LOG: M. VALE' }],
+        fx: [{ kind: 'static', at: 0, dur: 0.4, value: 0.5 }], // C3: the ring's label names the tape; no second title
         lines: [{ id: 'c2_log_mara', at: 0.4 }],
       },
       {
         id: 'contact_lost',
         dur: 3.5,
         camera: 'archive',
-        archive: { image: null, mode: 'lost', cam: 'M. VALE — SIGNAL', time: 0 },
-        sfx: [{ ev: 'cutscene:static', at: 0, payload: { level: 0.8 } }],
-        fx: [{ kind: 'static', at: 0, dur: 0.5, value: 0.9 }, { kind: 'title', at: 1.1, dur: 2.2, value: 'CONTACT LOST', big: true }],
+        archive: { image: null, mode: 'lost', cam: 'BEACON TRACKER', time: 11564 },
+        sfx: [{ ev: 'cutscene:static', at: 0, payload: { level: 0.6 } }, { ev: 'cutscene:static', at: 1.5, payload: { level: 0.9 } }],
+        fx: [{ kind: 'static', at: 0, dur: 0.3, value: 0.6 }, { kind: 'static', at: 1.5, dur: 0.35, value: 0.7 }], // C3: the tracker shows it, no big text
       },
     ],
   },
@@ -144,20 +146,22 @@ export const CUTSCENES = {
       {
         id: 'photo',
         dur: 4.5,
-        camera: { at: 'car.photo', push: 0.06, fov: 38 },
+        camera: { at: 'car.photo', push: 0.1, fov: 38 },
         stage: 'car_photo',
         fx: [{ kind: 'fade-in', at: 0, dur: 1 }, { kind: 'title', at: 0.5, dur: 3.4, value: '2049 — HE NEVER STOPPED LOOKING' }],
       },
       {
         id: 'map',
+        in: 1.2, // C3: dissolve from the photo
         dur: 4,
-        camera: { at: 'car.map', push: 0.08, fov: 42 },
+        camera: { at: 'car.map', push: 0.12, fov: 40 },
         stage: 'car_map',
       },
       {
         id: 'radio',
+        in: 1.2, // C3: dissolve from the map
         dur: 4.5,
-        camera: { at: 'car.radio', fov: 32 },
+        camera: { at: 'car.radio', push: 0.08, fov: 27 },
         stage: 'car_radio',
         sfx: [{ ev: 'cutscene:static', at: 1.0, payload: { level: 0.35 } }],
         fx: [{ kind: 'title', at: 1.1, dur: 3.2, value: 'TONIGHT, THE SIGNAL CAME BACK' }, { kind: 'static', at: 3.6, dur: 0.9, value: 0.25 }],
@@ -287,7 +291,7 @@ export const CUTSCENES = {
       {
         id: 'eye',
         dur: 6,
-        camera: { at: 'reactor.pit', fov: 60 },
+        camera: { at: 'reactor.pit', fov: 46 },
         stage: 'eye_opens',
         sfx: [{ ev: 'tunnel:rockfall', at: 0.6 }, { ev: 'tunnel:rockfall', at: 3.6 }],
         fx: [{ kind: 'shake', at: 0.8, value: 0.7 }, { kind: 'shake', at: 3.6, value: 1 }, { kind: 'fade-out', at: 5.6, dur: 0.4 }],

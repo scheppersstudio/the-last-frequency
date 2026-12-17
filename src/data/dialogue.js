@@ -118,7 +118,7 @@ export const DIALOGUE = {
   // cutscene OPENING (src/data/cutscenes.js)
   n_cs_open_static: { speaker: 'UNKNOWN', radio: true, whisper: true, text: '...can you hear us...' },
   n_cs_open_kessler_1: { speaker: 'KESSLER', radio: true, text: 'Log forty-one. Doctor Kessler. The signal is not noise. We sent it a tone. It listened back.' },
-  n_cs_open_kessler_2: { speaker: 'KESSLER', radio: true, text: 'Project Lullaby is approved. If it wants to listen, we will give it people to listen to. God forgive us.' },
+  n_cs_open_kessler_2: { speaker: 'KESSLER', radio: true, text: 'Project Lullaby is approved. No machine can hold it down there. A hundred sleeping minds, linked as one, can. God forgive us.' },
   n_cs_open_mara: { speaker: 'MARA', radio: true, text: "Dad, it's me. I found Kessler's station. The people are still down there. I'm going in. Don't come after me." },
   n_cs_open_elias: { speaker: 'ELIAS', radio: false, text: 'Mara...' },
   // cutscene HEART

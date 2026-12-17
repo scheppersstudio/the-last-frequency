@@ -1,5 +1,6 @@
 import { events } from '../core/EventBus.js';
 import { preloadEndings, stageAnchor } from '../cinematics/stage.js';
+import { ensureCinemaStyle } from './Cutscene.js';
 
 const ENDINGS = {
   A: { title: 'THE LAST FREQUENCY', text: 'ENDING A — THE SILENCE ENDS' },
@@ -126,6 +127,7 @@ export class EndingSystem {
     g.cameraOverride = null;
     this.skipped = false;
     this.phase = 'title';
+    ensureCinemaStyle(); // C3: thin title card, hairline
     await g.ui.showCard(e.title, e.text, 4.5, (s) => this.wait(s));
     if (e.tag && !this.skipped) await g.ui.showCard(e.tag, '', 3.5, (s) => this.wait(s));
     this.skipped = false;

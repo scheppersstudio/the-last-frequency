@@ -706,3 +706,24 @@
   - `mergeByMaterial(group)` merges static props per material (matching GLB-clone materials by signature).
 - **Batched:** trail lamps (6 × 6 draws → 3 + glow batch), the wreck's 26 smoke sprites (→ 1 instanced draw, GlowBatch now takes a texture / blending), stump-radio halos → glow batch; roadblock, road sign, relay box, crate stack merged; Echo eyes (2 spheres + 2 halos → 1 + 1, every enemy); pickups only drawn within 40 m.
 - **Tests:** smoke, opening, stealth, tips, cutscenes, fullrun all pass (fullrun estimate 15:13 mid).
+
+
+## 2026-12-18 · C3 part 1/3/4: cutscene UI polish, Ending B eye, opening archive (Sun)
+- **Feedback:** the HEART/CHOICE scenes work, but the rest felt off. The cutscene UI looked cheap: a square radio box, title cards in boxes, "CONTACT LOST" as plain text. Shots hard-cut from one to the next, the map and the MARA tape looked bad, and the Kessler line ("give it people to listen to") didn't say what Lullaby really is.
+- **UI (src/systems/Cutscene.js, archive.js):**
+  - Thin Rajdhani 300 titles with wide tracking that breathe in (blur, then sharpen) and tear now and then like a signal; a hairline under them; no boxes.
+  - Letterbox with a soft edge and a vignette. A quiet "SPACE · SKIP" with no key box, also in the endings.
+  - The ending cards match the menu.
+  - Archive/VHS overlay: full-frame footage, subtle scanlines, a rolling band, timecode, REC dot, and a line waveform instead of a box.
+  - The audio-log "radio" is a round dial ring with a live radial waveform.
+- **New transition:** `shot.in` = seconds of cross-dissolve. The last frame of the outgoing 3D shot is snapshotted, then softens and fades over the next shot. Used photo → map → MARA tape.
+- **Opening archive (src/cinematics/archiveViz.js):** two animated displays instead of still images and text.
+  - **Project Lullaby link schematic:** sleepers in their tubes; each mind's signal runs down through the rock into Subject 0, which breathes slower as the sync rises. Kessler's line now says it: "No machine can hold it down there. A hundred sleeping minds, linked as one, can." Re-voiced with the same voice and levelled.
+  - **Mara's beacon on a tracker map of Blackpine:** radar sweep, signal bars falling, the blip dies, CONTACT LOST at her last fix. This replaces the big red text card.
+- **Car clues (src/scenes/forest/crash.js):**
+  - Elias's map: aged folded paper, contours, a river, roads, three years of crossed-out circles with dates ("OCT 47 — nothing"), and tonight's zone ringed hard ("her voice? static here").
+  - Masking tape with torn ends, "MARA" in marker and an arrow, now on the dash pointing at the radio.
+  - A wire paperclip instead of a grey box on the photo.
+  - Warm low light and per-prop exposure (the map was blown out, the tape was neon green).
+- **Ending B eye (src/cinematics/stage.js):** a floor grate over an almond eye with a slit pupil, light shafts rising through the bars, and soft dust falling on each rumble, then black → title → "Something is waking."
+- **Tests:** test:cutscenes (coldopen, opening, heart, choice, endingB; camera rules pass), smoke, test:opening, test:reactor, test:audio, test:gate pass. Videos: reports/C3-*.mp4.

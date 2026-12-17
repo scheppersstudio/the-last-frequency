@@ -3,6 +3,7 @@ import { events } from '../core/EventBus.js';
 import { CUTSCENES } from '../data/cutscenes.js';
 import { stageAnchor, enterStage, updateStage, leaveStages } from '../cinematics/stage.js';
 import { ArchiveFeed } from '../cinematics/archive.js';
+import '@fontsource/rajdhani/300.css'; // C3: thin title type
 
 /**
  * Plays the in-engine cutscenes of src/data/cutscenes.js (docs/CUTSCENES.md).
@@ -24,26 +25,56 @@ const SKIP_HOLD = 0.8;
 const PRESS_KEYS = ['Space', 'Enter', 'KeyE', 'Escape'];
 const SHAKE = 0.012; // metres at full strength
 
+// C3: thin type, hairlines, soft vignette: the same voice as the main menu (Rajdhani, cold white / pale blue)
 const CSS = `
 #cs { position: fixed; inset: 0; z-index: 9; pointer-events: none; overflow: hidden; }
 #cs i, #cs > canvas { position: absolute; left: 0; width: 100%; }
-#cs .bar { height: 11vh; background: #000; transition: transform .5s ease; z-index: 3; }
-#cs .top { top: 0; transform: translateY(-100%); }
-#cs .bottom { bottom: 0; transform: translateY(100%); }
+#cs .bar { height: 10.5vh; background: #000; transition: transform .9s cubic-bezier(.2,.7,.2,1); z-index: 3; }
+#cs .top { top: 0; transform: translateY(-100%); box-shadow: 0 1px 0 rgba(150,190,240,.06), 0 18px 46px rgba(0,0,0,.5); }
+#cs .bottom { bottom: 0; transform: translateY(100%); box-shadow: 0 -1px 0 rgba(150,190,240,.06), 0 -18px 46px rgba(0,0,0,.5); }
 #cs.on .bar { transform: none; }
+#cs .vig { top: 0; height: 100%; background: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 55%, rgba(0,0,0,.42) 100%); z-index: 1; }
 #cs .black, #cs > canvas { top: 0; height: 100%; }
 #cs .black { background: #000; opacity: 0; }
 #cs .flash, #cs .white { top: 0; height: 100%; background: #cfe4ff; opacity: 0; }
 #cs .white { background: #fff; z-index: 2; }
-#cs > canvas { image-rendering: pixelated; mix-blend-mode: screen; opacity: 0; z-index: 1; }
+#cs > canvas { mix-blend-mode: screen; opacity: 0; z-index: 1; filter: blur(.5px) contrast(1.2); }
 #cs .glitch { top: 0; height: 100%; opacity: 0; z-index: 1; mix-blend-mode: screen; }
-#cs-title, #cs-skip { position: fixed; z-index: 11; pointer-events: none; font-family: Rajdhani, sans-serif; color: #dfe9ff; }
-#cs-title { left: 0; right: 0; top: 44%; text-align: center; font-size: 30px; letter-spacing: .34em; text-shadow: 0 0 6px #000, 0 0 14px #000, 0 0 26px #000; }
-#cs-title.big { top: 38%; font-size: clamp(64px, 12vw, 170px); font-weight: 700; letter-spacing: .4em; text-indent: .4em; }
-#cs-title.glitched { text-shadow: -6px 0 rgba(255,40,60,.8), 6px 0 rgba(40,140,255,.8), 0 0 24px #000; }
-#cs-skip { right: 34px; bottom: 3.5vh; font-size: 14px; letter-spacing: .3em; opacity: .6; }
-#cs-skip b { display: block; height: 2px; margin-top: 4px; background: currentColor; transform-origin: left; transform: scaleX(0); }
+#cs > canvas.xf { mix-blend-mode: normal; filter: none; z-index: 0; opacity: 0; } /* C3: the outgoing shot, dissolving */
+#cs-title, #cs-skip { position: fixed; z-index: 11; pointer-events: none; font-family: Rajdhani, sans-serif; color: #e6edf5; }
+#cs-title { --ls: .62em; left: 0; right: 0; top: 15.5vh; text-align: center; font-size: clamp(15px, 1.3vw, 21px); font-weight: 300;
+  letter-spacing: var(--ls); text-indent: var(--ls); opacity: 0; text-shadow: 0 0 22px rgba(0,0,0,.95), 0 0 4px rgba(0,0,0,.8); white-space: nowrap; }
+#cs-title::after { content: ''; display: block; width: 7em; height: 1px; margin: .9em auto 0; background: linear-gradient(90deg, transparent, rgba(159,210,255,.55), transparent); }
+#cs-title:empty { display: none; }
+#cs-title.big { top: 50%; transform: translateY(-50%); --ls: .42em; font-size: clamp(40px, 5.6vw, 92px); color: #eef3f8; }
+#cs-title.big::after { width: 3.2em; margin-top: .35em; }
+#cs-title.tear { text-shadow: -2px 0 rgba(255,60,80,.5), 2px 0 rgba(60,170,255,.5), 0 0 22px rgba(0,0,0,.95); translate: 3px 0; }
+#cs-title.red { color: #ffb4ac; }
+#cs-title.red::after { background: linear-gradient(90deg, transparent, rgba(255,110,96,.6), transparent); }
+#cs-skip { right: 3.2vw; bottom: 3.8vh; font-size: 11px; font-weight: 600; letter-spacing: .34em; color: rgba(200,212,226,.42); }
+#cs-skip b { display: block; height: 1px; margin-top: 6px; background: rgba(200,226,255,.8); transform-origin: left; transform: scaleX(0); }
+/* the endings' own skip hint (UI.setSkip): the same quiet type, no key box */
+#skip { right: 3.2vw; bottom: 3.8vh; font: 600 11px Rajdhani, sans-serif; letter-spacing: .34em; color: rgba(200,212,226,.42); opacity: 1; }
+#skip kbd { border: 0; padding: 0; margin-right: .9em; font-weight: 600; }
+/* ending title cards (EndingSystem → UI.showCard) */
+#card { background: #000; gap: 0; font-family: Rajdhani, sans-serif; animation: cs-card 2.4s cubic-bezier(.2,.7,.2,1) both; }
+#card h1 { font-size: clamp(30px, 4.4vw, 70px); font-weight: 300; letter-spacing: .46em; text-indent: .46em; color: #eef3f8; text-shadow: none; }
+#card h1::after { content: ''; display: block; width: 4em; height: 1px; margin: .55em auto .9em; background: linear-gradient(90deg, transparent, rgba(159,210,255,.6), transparent); }
+#card p { font-size: clamp(12px, 1vw, 16px); font-weight: 600; letter-spacing: .5em; text-indent: .5em; color: rgba(159,210,255,.75); }
+#card p:empty { display: none; }
+#card:has(p:empty) h1 { font-size: clamp(24px, 2.8vw, 44px); letter-spacing: .3em; text-indent: .3em; color: #cfd8e2; }
+#card:has(p:empty) h1::after { display: none; }
+@keyframes cs-card { from { opacity: 0; filter: blur(8px); letter-spacing: .1em; } 40% { opacity: 1; filter: blur(0); } }
 `;
+
+/** The cutscene / ending-card styles (EndingSystem calls it before its title cards). */
+export function ensureCinemaStyle() {
+  if (document.getElementById('cs-style')) return;
+  const style = document.createElement('style');
+  style.id = 'cs-style';
+  style.textContent = CSS;
+  document.head.appendChild(style);
+}
 
 let instance = null;
 export const playCutscene = (id) => instance?.play(id) ?? Promise.resolve(true);
@@ -129,6 +160,8 @@ export class CutsceneSystem {
     let shot = r.def.shots[r.shot];
     if (!shot || r.t >= shot.dur) {
       r.t = shot ? r.t - shot.dur : 0;
+      const next = r.def.shots[r.shot + 1];
+      if (next?.in && shot && r.path) this.#snapshot(shot, next.in);
       shot = r.def.shots[++r.shot];
       if (!shot) return this.#finish(true);
       this.#enterShot(shot);
@@ -139,6 +172,7 @@ export class CutsceneSystem {
       cue.fn();
     }
     this.#fx(shot, dt);
+    this.#dissolve(dt);
     this.archive.update(r.t, g.dialogue.busy);
     if (r.path) this.#aim(shot, cam, dt);
   }
@@ -226,13 +260,58 @@ export class CutsceneSystem {
     this.black.style.opacity = shot.camera === 'black' ? 1 : r.black;
     this.white.style.opacity = white;
     this.flash.style.opacity = flash;
-    this.title.textContent = title?.value ?? '';
-    this.title.classList.toggle('big', !!title?.big);
-    this.title.classList.toggle('glitched', !!title?.big && Math.random() < 0.25);
-    this.noise.style.opacity = noise * 0.6;
+    this.#title(title, r.t);
+    this.noise.style.opacity = noise * 0.55;
     if (noise > 0) this.#drawNoise();
     this.glitch.style.opacity = glitch && Math.random() < 0.55 ? glitch : 0;
     if (glitch && Math.random() < 0.3) this.#drawGlitch();
+  }
+
+  /** C3: shot.in = seconds of cross-dissolve from the last frame of the shot before (3D shots only). */
+  #snapshot(shot, dur) {
+    const g = this.game;
+    const r = this.run;
+    // the player camera has moved this frame: put the old shot's last frame back, render it, read it
+    const t = r.t;
+    r.t = shot.dur;
+    this.#aim(shot, g.camera, 0);
+    updateStage(g, shot.stage, shot.dur, shot.dur, 0);
+    r.t = t;
+    g.renderer.render(0);
+    const src = g.renderer.renderer.domElement;
+    const c = this.xf;
+    c.width = src.width;
+    c.height = src.height;
+    c.getContext('2d').drawImage(src, 0, 0);
+    r.xf = { t: 0, dur };
+  }
+
+  #dissolve(dt) {
+    const x = this.run.xf;
+    if (!x) return;
+    x.t += dt;
+    const k = Math.min(1, x.t / x.dur);
+    const a = 1 - k * k * (3 - 2 * k);
+    this.xf.style.opacity = a.toFixed(3);
+    this.xf.style.filter = `blur(${((1 - a) * 5).toFixed(2)}px)`; // the old shot goes soft as it leaves
+    if (k >= 1) this.run.xf = null;
+  }
+
+  /** Title cards: breathe in (blur + wide tracking), hold, fade; now and then the signal tears for a frame. */
+  #title(f, t) {
+    const el = this.title;
+    const text = f?.value ?? '';
+    if (el.textContent !== text) el.textContent = text;
+    if (!f) return;
+    const age = t - f.at;
+    const dur = f.dur ?? 2;
+    const a = Math.min(1, age / 0.7, Math.max(0, (dur - age) / 0.8));
+    el.classList.toggle('big', !!f.big);
+    el.classList.toggle('red', f.tone === 'red');
+    el.style.opacity = a.toFixed(3);
+    el.style.filter = a < 1 ? `blur(${((1 - a) * 6).toFixed(2)}px)` : '';
+    el.style.setProperty('--ls', `${((f.big ? 0.42 : 0.62) + (1 - a) * 0.22).toFixed(3)}em`);
+    el.classList.toggle('tear', a > 0.6 && Math.random() < (f.big ? 0.06 : 0.025));
   }
 
   #drawNoise() {
@@ -252,7 +331,7 @@ export class CutsceneSystem {
     for (let i = 0; i < 7; i++) {
       const y = Math.random() * 100;
       const h = 0.3 + Math.random() * 3;
-      const c = i % 2 ? 'rgba(255,30,60,.55)' : 'rgba(30,120,255,.6)';
+      const c = i % 2 ? 'rgba(255,40,70,.32)' : 'rgba(40,130,255,.36)';
       bars += `linear-gradient(transparent ${y}%, ${c} ${y}%, ${c} ${y + h}%, transparent ${y + h}%),`;
     }
     this.glitch.style.backgroundImage = bars.slice(0, -1);
@@ -276,7 +355,7 @@ export class CutsceneSystem {
       this.archive.show(null);
       events.emit('cutscene:end', { id: r.def.id, completed: true });
       Object.assign(r, { def: next, shot: -1, t: 0, held: 0, jolt: 0, path: null, cues: [] });
-      this.skip.firstChild.textContent = next.skippable === 'press' ? 'SPACE · SKIP' : next.skippable ? 'HOLD SPACE TO SKIP' : '';
+      this.skip.firstChild.textContent = next.skippable === 'press' ? 'SPACE  ·  SKIP' : next.skippable ? 'HOLD SPACE  ·  SKIP' : '';
       events.emit('cutscene:start', { id: next.id, music: next.music });
       return;
     }
@@ -296,12 +375,7 @@ export class CutsceneSystem {
   }
 
   #buildDom(def) {
-    if (!document.getElementById('cs-style')) {
-      const style = document.createElement('style');
-      style.id = 'cs-style';
-      style.textContent = CSS;
-      document.head.appendChild(style);
-    }
+    ensureCinemaStyle();
     const el = (tag, cls, parent) => {
       const e = document.createElement(tag);
       if (cls) e.className = cls;
@@ -310,12 +384,14 @@ export class CutsceneSystem {
     };
     this.root = el('div', '', document.body);
     this.root.id = 'cs';
+    this.xf = el('canvas', 'xf', this.root);
     this.black = el('i', 'black', this.root);
+    el('i', 'vig', this.root);
     this.archive = new ArchiveFeed(this.root);
     this.noise = el('canvas', '', this.root);
-    this.noise.width = 240;
-    this.noise.height = 135;
-    this.noiseImg = this.noise.getContext('2d').createImageData(240, 135);
+    this.noise.width = 400;
+    this.noise.height = 225;
+    this.noiseImg = this.noise.getContext('2d').createImageData(400, 225);
     this.glitch = el('i', 'glitch', this.root);
     this.flash = el('i', 'flash', this.root);
     this.white = el('i', 'white', this.root);
@@ -329,7 +405,7 @@ export class CutsceneSystem {
     this.title.id = 'cs-title';
     this.skip = el('div', '', document.body);
     this.skip.id = 'cs-skip';
-    this.skip.textContent = def.skippable === 'press' ? 'SPACE · SKIP' : def.skippable ? 'HOLD SPACE TO SKIP' : '';
+    this.skip.textContent = def.skippable === 'press' ? 'SPACE  ·  SKIP' : def.skippable ? 'HOLD SPACE  ·  SKIP' : '';
     this.skipBar = el('b', '', this.skip);
   }
 }

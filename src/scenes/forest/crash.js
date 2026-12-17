@@ -209,13 +209,14 @@ export function dressWreck({ car, root, ground, radio, glows, smoke = true }) {
   photo.position.set(0.03, -0.012, 0.008);
   photo.rotation.z = -0.06;
   visor.add(photo);
-  const clip = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.006), new THREE.MeshStandardMaterial({ color: 0x9a9a96, roughness: 0.3, metalness: 0.9 }));
-  clip.position.set(0.03, 0.04, 0.012);
+  const clip = new THREE.Mesh(paperclipGeometry(), new THREE.MeshStandardMaterial({ color: 0xb8bcc0, roughness: 0.25, metalness: 0.95 }));
+  clip.position.set(0.034, 0.03, 0.0095);
+  clip.rotation.z = -0.06;
   visor.add(clip);
   const map = add(new THREE.Mesh(mapGeometry(), new THREE.MeshStandardMaterial({ map: mapTexture(), roughness: 0.85, side: THREE.DoubleSide })), car);
   map.position.set(0.4, 0.66, 0.18);
   map.rotation.set(-Math.PI / 2 + 0.3, 0, 0.25);
-  const tape = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.02), new THREE.MeshStandardMaterial({ map: tapeTexture(), roughness: 0.8 }));
+  const tape = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.02), new THREE.MeshStandardMaterial({ map: tapeTexture(), roughness: 0.85, alphaTest: 0.5 }));
 
   if (radio) {
     radio.position.set(0.16, 0.94, -0.56);
@@ -226,16 +227,16 @@ export function dressWreck({ car, root, ground, radio, glows, smoke = true }) {
     // search forward beside the radio for the dash top (the first surface at dash height)
     let dash = null;
     for (let z = -0.42; z > -0.95 && !dash; z -= 0.04) {
-      const down = new THREE.Raycaster(world(0.0, 1.3, z), new THREE.Vector3(0, -1, 0).transformDirection(car.matrixWorld), 0, 0.6);
+      const down = new THREE.Raycaster(world(0.05, 1.3, z), new THREE.Vector3(0, -1, 0).transformDirection(car.matrixWorld), 0, 0.6);
       const h = down.intersectObject(car, true).find((x) => x.object.isMesh && x.object !== radio && !radio.getObjectById(x.object.id));
       if (h && car.worldToLocal(h.point.clone()).y > 0.8) dash = h;
     }
-    tape.position.copy(dash ? car.worldToLocal(dash.point.clone()) : new THREE.Vector3(0.0, 0.94, -0.6)).add(new THREE.Vector3(0, 0.004, 0));
+    tape.position.copy(dash ? car.worldToLocal(dash.point.clone()) : new THREE.Vector3(0.05, 0.94, -0.6)).add(new THREE.Vector3(0, 0.004, 0));
     const n = dash?.face ? dash.face.normal.clone().transformDirection(dash.object.matrixWorld).transformDirection(car.matrixWorld.clone().invert()) : new THREE.Vector3(0, 1, 0);
     tape.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -0.15));
     tape.rotateX(-0.75); // the end has curled up off the dash, towards the driver
     tape.rotateY(Math.PI).rotateZ(Math.PI); // face the driver, upright: the arrow points at the radio
-    tape.scale.setScalar(1.8);
+    tape.scale.setScalar(1.5);
     tape.material.side = THREE.DoubleSide;
     add(tape, car);
   }
@@ -248,8 +249,8 @@ export function dressWreck({ car, root, ground, radio, glows, smoke = true }) {
   const FOCUS = {
     // light offset from the subject (car space), colour, intensity
     photo: [[-0.1, -0.2, 0.25], 0xd8c8a8, 0.32],
-    map: [[-0.2, 0.45, 0.0], 0xa8bce0, 0.4],
-    radio: [[-0.15, 0.2, 0.2], 0x9fffc4, 0.5],
+    map: [[-0.3, 0.25, 0.1], 0xffc890, 0.09], // C3: a low warm glance across the paper, not a floodlight
+    radio: [[-0.2, 0.25, 0.25], 0xffd2a0, 0.6], // C3: warm, so the tape reads as paper (was neon green)
   };
   let seat = false;
   let focus = null;
@@ -333,11 +334,11 @@ export function dressWreck({ car, root, ground, radio, glows, smoke = true }) {
         return { position: car.localToWorld(car.worldToLocal(target.clone()).add(new THREE.Vector3(dx, dy, dz))), target };
       };
       if (id === 'car.photo') return at(photo, 0.03, -0.06, 0.3);
-      if (id === 'car.map') return at(map, -0.14, 0.4, 0.2);
+      if (id === 'car.map') return at(map, -0.3, 0.3, 0.24); // C3: oblique, from the driver's seat
       if (id === 'car.radio' && radio) {
         // the radio and the "MARA →" tape on the dash in front of it, from just above
         const r = at(radio, 0, 0, 0).target;
-        const target = r.clone().lerp(tape.getWorldPosition(new THREE.Vector3()), 0.5);
+        const target = r.clone().lerp(tape.getWorldPosition(new THREE.Vector3()), 0.42);
         return { position: car.localToWorld(car.worldToLocal(target.clone()).add(new THREE.Vector3(-0.1, 0.1, 0.36))), target };
       }
       if (id === 'car.road') {
@@ -409,6 +410,26 @@ function airbagGeometry(w, h, seed) {
   }
   g.computeVertexNormals();
   return g;
+}
+
+/** A wire paperclip holding the photo to the visor (C3: was a grey box). */
+function paperclipGeometry() {
+  const pts = [];
+  const loop = (cx, cy, r, a0, a1) => {
+    for (let i = 0; i <= 10; i++) {
+      const a = a0 + ((a1 - a0) * i) / 10;
+      pts.push(new THREE.Vector3(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 0));
+    }
+  };
+  pts.push(new THREE.Vector3(0.003, -0.018, 0));
+  loop(0, 0.012, 0.003, 0, Math.PI); // inner top bend
+  pts.push(new THREE.Vector3(-0.003, -0.012, 0));
+  loop(0, -0.012, 0.0045, Math.PI, Math.PI * 2); // bottom bend
+  pts.push(new THREE.Vector3(0.0045, 0.014, 0));
+  loop(0, 0.014, 0.0045, 0, Math.PI); // outer top bend
+  pts.push(new THREE.Vector3(-0.0045, -0.006, 0));
+  const curve = new THREE.CatmullRomCurve3(pts);
+  return new THREE.TubeGeometry(curve, 80, 0.0007, 6, false);
 }
 
 /** A folded road map: a 4 × 3 grid with alternating fold ridges. */
@@ -541,67 +562,164 @@ function mudTexture(dry = false) {
   });
 }
 
-/** Elias's road map: forest roads, contour lines, the zones he has checked circled in red. */
+/** Elias's road map (C3): aged, folded paper; contour lines, roads, a river; three years of his
+ *  search circled and crossed out in red, dates in his hand, tonight's zone ringed hard. */
 function mapTexture() {
-  return canvasTexture(512, 384, (g) => {
-    g.fillStyle = '#d9d2bb';
-    g.fillRect(0, 0, 512, 384);
-    g.strokeStyle = 'rgba(120,140,100,0.5)';
-    g.lineWidth = 1;
-    for (let i = 0; i < 14; i++) {
+  return canvasTexture(1024, 768, (g) => {
+    const rnd = (() => {
+      let s = 7;
+      return () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    })();
+    // paper: warm, uneven, darker towards the worn edges
+    g.fillStyle = '#cfc4a4';
+    g.fillRect(0, 0, 1024, 768);
+    for (let i = 0; i < 2600; i++) {
+      g.fillStyle = `rgba(${rnd() < 0.5 ? '90,70,40' : '255,250,230'},${0.025 + rnd() * 0.04})`;
+      g.fillRect(rnd() * 1024, rnd() * 768, 1 + rnd() * 3, 1 + rnd() * 3);
+    }
+    const edge = g.createRadialGradient(512, 384, 260, 512, 384, 700);
+    edge.addColorStop(0, 'rgba(0,0,0,0)');
+    edge.addColorStop(1, 'rgba(80,55,25,0.35)');
+    g.fillStyle = edge;
+    g.fillRect(0, 0, 1024, 768);
+    // a coffee ring
+    g.strokeStyle = 'rgba(110,70,30,0.16)';
+    g.lineWidth = 7;
+    g.beginPath();
+    g.arc(840, 610, 62, 0.3, 5.9);
+    g.stroke();
+    // forest tint + contours
+    g.fillStyle = 'rgba(70,105,60,0.13)';
+    g.beginPath();
+    g.ellipse(560, 400, 390, 300, -0.2, 0, 6.3);
+    g.fill();
+    g.lineWidth = 1.2;
+    for (let i = 0; i < 22; i++) {
+      g.strokeStyle = `rgba(120,95,60,${i % 5 === 0 ? 0.45 : 0.22})`;
       g.beginPath();
-      g.ellipse(300 + Math.sin(i) * 20, 190, 40 + i * 18, 26 + i * 13, 0.4, 0, 6.3);
+      for (let k = 0; k <= 72; k++) {
+        const an = (k / 72) * Math.PI * 2;
+        const r = (30 + i * 24) * (1 + 0.14 * Math.sin(an * 3 + i * 0.5) + 0.07 * Math.sin(an * 5 - i));
+        g.lineTo(600 + Math.sin(i * 0.4) * 30 + Math.cos(an) * r * 1.3, 380 + Math.sin(an) * r * 0.85);
+      }
       g.stroke();
     }
-    g.fillStyle = 'rgba(70,110,60,0.18)';
-    g.fillRect(180, 40, 300, 300);
-    g.strokeStyle = '#7a5a3a';
-    g.lineWidth = 3;
-    for (const pts of [[[0, 300], [140, 260], [260, 200], [360, 180], [512, 90]], [[120, 0], [170, 120], [260, 200], [300, 384]]]) {
+    // river
+    g.strokeStyle = 'rgba(70,110,160,0.55)';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(0, 520);
+    g.bezierCurveTo(200, 470, 260, 640, 470, 600);
+    g.bezierCurveTo(640, 570, 700, 700, 1024, 690);
+    g.stroke();
+    // roads: the highway, the forest road he drove tonight, tracks
+    const road = (pts, w, col, dash) => {
+      g.strokeStyle = col;
+      g.lineWidth = w;
+      g.setLineDash(dash ?? []);
       g.beginPath();
       pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
       g.stroke();
-    }
-    g.fillStyle = '#3c3a33';
-    g.font = 'bold 15px sans-serif';
-    g.fillText('BLACKPINE STATE FOREST', 200, 30);
-    g.font = '11px sans-serif';
-    g.fillText('restricted · 2041', 290, 46);
-    // his circles: old ones crossed out, tonight's one heavy, a question mark
-    g.lineWidth = 3;
-    for (const [x, y, r, crossed] of [[90, 250, 26, 1], [170, 110, 22, 1], [420, 120, 30, 1], [330, 300, 24, 1], [262, 196, 34, 0]]) {
-      g.strokeStyle = crossed ? 'rgba(180,30,30,0.7)' : 'rgba(205,20,20,0.95)';
-      g.lineWidth = crossed ? 2.5 : 5;
+      g.setLineDash([]);
+    };
+    road([[0, 150], [300, 190], [620, 120], [1024, 160]], 7, 'rgba(150,60,40,0.7)');
+    road([[300, 190], [360, 330], [520, 420], [600, 560], [640, 768]], 4, 'rgba(60,50,40,0.75)');
+    road([[520, 420], [720, 360], [880, 420]], 2, 'rgba(60,50,40,0.55)', [8, 6]);
+    // grid + labels
+    g.strokeStyle = 'rgba(60,50,40,0.12)';
+    g.lineWidth = 1;
+    for (let x = 0; x < 1024; x += 128) (g.beginPath(), g.moveTo(x, 0), g.lineTo(x, 768), g.stroke());
+    for (let y = 0; y < 768; y += 128) (g.beginPath(), g.moveTo(0, y), g.lineTo(1024, y), g.stroke());
+    g.fillStyle = 'rgba(50,42,32,0.85)';
+    g.font = '600 30px Georgia, serif';
+    g.letterSpacing = '6px';
+    g.fillText('BLACKPINE STATE FOREST', 250, 60);
+    g.letterSpacing = '0px';
+    g.font = 'italic 18px Georgia, serif';
+    g.fillText('Restricted Area — No Entry 2041', 360, 90);
+    g.font = '15px Georgia, serif';
+    g.fillText('Ranger Tower 9', 160, 320);
+    g.fillText('Hwy 17', 640, 112);
+    g.fillText('Cold Creek', 120, 505);
+    // his search: three years of circles, crossed out, dated
+    const hand = (txt, x, y, size = 22, col = 'rgba(170,25,25,0.85)') => {
+      g.fillStyle = col;
+      g.font = `${size}px "Segoe Script", "Bradley Hand", cursive`;
+      g.fillText(txt, x, y);
+    };
+    for (const [x, y, r, d] of [[170, 560, 46, 'MAR 47'], [330, 240, 40, 'JUL 47'], [840, 250, 52, 'OCT 47'], [700, 640, 42, 'FEB 48'], [880, 470, 38, 'NOV 48']]) {
+      g.strokeStyle = 'rgba(175,30,30,0.6)';
+      g.lineWidth = 3;
       g.beginPath();
       g.ellipse(x, y, r, r * 0.85, 0.3, 0, 6.3);
       g.stroke();
-      if (crossed) {
-        g.beginPath();
-        g.moveTo(x - r * 0.6, y - r * 0.6);
-        g.lineTo(x + r * 0.6, y + r * 0.6);
-        g.stroke();
-      }
+      g.beginPath();
+      g.moveTo(x - r * 0.65, y - r * 0.6);
+      g.lineTo(x + r * 0.65, y + r * 0.6);
+      g.stroke();
+      hand(`${d} — nothing`, x - r, y + r + 26, 17, 'rgba(160,30,30,0.7)');
     }
-    g.fillStyle = 'rgba(205,20,20,0.95)';
-    g.font = 'bold 30px "Segoe Script", cursive';
-    g.fillText('?', 300, 170);
-    g.font = '16px "Segoe Script", cursive';
-    g.fillText('singing?', 230, 250);
-    // folds
-    g.strokeStyle = 'rgba(0,0,0,0.12)';
-    g.lineWidth = 2;
-    for (let i = 1; i < 4; i++) g.strokeRect((512 / 4) * i, 0, 0.5, 384);
-    g.strokeRect(0, 192, 512, 0.5);
+    // tonight: hard red rings, a question mark, a note
+    g.strokeStyle = 'rgba(205,18,18,0.95)';
+    for (const w of [6, 3]) {
+      g.lineWidth = w;
+      g.beginPath();
+      g.ellipse(560, 440, 70 + (6 - w) * 5, 58 + (6 - w) * 4, 0.25, 0, 6.3);
+      g.stroke();
+    }
+    hand('?', 630, 380, 64, 'rgba(205,18,18,0.95)');
+    hand('her voice? static here', 430, 560, 24, 'rgba(195,22,22,0.92)');
+    hand('3 yrs', 660, 470, 22, 'rgba(195,22,22,0.9)');
+    // fold creases: light + dark pairs
+    for (let i = 1; i < 4; i++) {
+      const x = (1024 / 4) * i;
+      g.fillStyle = 'rgba(0,0,0,0.1)';
+      g.fillRect(x, 0, 2, 768);
+      g.fillStyle = 'rgba(255,255,240,0.12)';
+      g.fillRect(x + 2, 0, 2, 768);
+    }
+    g.fillStyle = 'rgba(0,0,0,0.1)';
+    g.fillRect(0, 384, 1024, 2);
   });
 }
 
-/** A strip of masking tape on the dashboard: "MARA" and an arrow to the dial. */
+/** A strip of masking tape on the dashboard (C3): torn ends, crinkles, "MARA" in black marker, an arrow to the dial. */
 function tapeTexture() {
-  return canvasTexture(256, 72, (g) => {
-    g.fillStyle = '#d8cba0';
-    g.fillRect(0, 0, 256, 72);
-    g.fillStyle = '#1d2238';
-    g.font = 'bold 40px "Segoe Script", "Bradley Hand", cursive';
-    g.fillText('MARA →', 26, 52);
+  const tex = canvasTexture(512, 144, (g) => {
+    g.clearRect(0, 0, 512, 144);
+    g.beginPath();
+    g.moveTo(14, 10);
+    for (let x = 14; x <= 498; x += 12) g.lineTo(x, 8 + Math.sin(x * 0.7) * 3);
+    for (let y = 8; y <= 136; y += 8) g.lineTo(498 + ((y * 37) % 11) - 5, y); // torn end
+    for (let x = 498; x >= 14; x -= 12) g.lineTo(x, 136 + Math.sin(x * 0.5) * 3);
+    for (let y = 136; y >= 8; y -= 8) g.lineTo(14 + ((y * 53) % 13) - 6, y);
+    g.closePath();
+    g.fillStyle = '#d9caa0';
+    g.fill();
+    g.save();
+    g.clip();
+    for (let i = 0; i < 40; i++) {
+      g.strokeStyle = `rgba(${i % 2 ? '120,100,60' : '255,250,230'},0.12)`;
+      g.beginPath();
+      const x = 20 + ((i * 97) % 470);
+      g.moveTo(x, 0);
+      g.lineTo(x + 18, 144);
+      g.stroke();
+    }
+    g.fillStyle = '#121418';
+    g.font = 'bold 74px "Segoe Script", "Bradley Hand", cursive';
+    g.fillText('MARA', 44, 102);
+    g.lineWidth = 9;
+    g.lineCap = 'round';
+    g.strokeStyle = '#121418';
+    g.beginPath();
+    g.moveTo(330, 74);
+    g.lineTo(468, 70);
+    g.moveTo(438, 46);
+    g.lineTo(470, 70);
+    g.lineTo(440, 96);
+    g.stroke();
+    g.restore();
   });
+  return tex;
 }

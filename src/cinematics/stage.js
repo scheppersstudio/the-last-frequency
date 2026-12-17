@@ -17,7 +17,7 @@ const REACTOR = {
   'reactor.medium': () => [v(0, 1.45, 3.4), v(0, 1.2, 0)],
   'reactor.choice': () => [v(0, 1.65, 13.4), v(0, 1.55, 0)],
   'reactor.tubes': () => [polar(130, 7.2, 1.65), polar(130, 12, 1.3)],
-  'reactor.pit': () => [polar(-32, 6.15, 2.35), polar(-32, 4.0, -2.4)],
+  'reactor.pit': () => [polar(-32, 6.0, 2.5), polar(-32, 4.3, -2.4)],
 };
 
 export function stageAnchor(game, id) {
@@ -44,7 +44,7 @@ export function enterStage(game, id) {
   const focus = { car_photo: 'photo', car_map: 'map', car_radio: 'radio' }[id];
   if (focus || id === 'memory_flash') {
     exposure ??= game.renderer.renderer.toneMappingExposure;
-    game.renderer.renderer.toneMappingExposure = exposure * (focus ? 1.6 : 1.2);
+    game.renderer.renderer.toneMappingExposure = exposure * ({ photo: 1.6, map: 0.9, radio: 1.55 }[focus] ?? 1.2);
     s.wreck?.setFocus(focus ?? null);
     if (!focus) live.road = s.wreck?.view('car.road');
   }
@@ -190,8 +190,16 @@ function buildTubes(game, scene) {
   };
 }
 
-/** Something huge below the grate opens one eye; dust shakes loose. */
+/**
+ * Something huge below the floor grate opens one eye (C3): dark grate bars in the foreground, under
+ * them an almond of light that opens like a lid lifting, shafts of light rising through the bars,
+ * and dust shaking loose with each rumble.
+ */
 function buildEye(scene) {
+  const group = new THREE.Group();
+  scene.root.add(group);
+  const ang = (-32 * Math.PI) / 180;
+  const centre = polar(-32, 4.4, -2.4);
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
     uniforms: { uOpen: { value: 0 }, uTime: { value: 0 } },
@@ -199,49 +207,113 @@ function buildEye(scene) {
     fragmentShader: /* glsl */ `
       uniform float uOpen; uniform float uTime; varying vec2 vUv;
       void main() {
-        float lid = (1.0 - vUv.x * vUv.x) * 0.55 * uOpen;            // almond opening
-        float inside = smoothstep(0.02, -0.04, abs(vUv.y) - lid);
-        float r = length(vec2(vUv.x, vUv.y * 1.05));
-        float a = atan(vUv.y, vUv.x);
-        float iris = smoothstep(0.42, 0.36, r) * (0.7 + 0.3 * sin(a * 36.0 + sin(r * 30.0 - uTime)));
-        float pupil = smoothstep(0.05, 0.1, abs(vUv.x) * 2.2 + r * 0.25);
-        vec3 sclera = vec3(0.45, 0.75, 1.0) * (0.35 + 0.25 * (1.0 - r));
-        vec3 col = mix(sclera, vec3(2.4, 1.9, 1.1), iris) * mix(0.05, 1.0, pupil);
-        float halo = exp(-abs(abs(vUv.y) - lid) * 9.0) * (1.0 - vUv.x * vUv.x) * uOpen;
-        gl_FragColor = vec4(col * inside + vec3(0.3, 0.6, 1.0) * halo * 0.7, 1.0);
+        vec2 p = vUv;
+        float lid = (1.0 - p.x * p.x) * 0.36 * uOpen;                 // almond: the lids part from the middle
+        float edge = abs(p.y) - lid;
+        float inside = smoothstep(0.03, -0.05, edge);
+        float r = length(vec2(p.x * 1.15, p.y * 1.6));
+        float a = atan(p.y, p.x);
+        float iris = smoothstep(0.42, 0.3, r) * (0.6 + 0.4 * sin(a * 52.0 + sin(r * 30.0 - uTime * 0.8) * 2.0));
+        float pupil = smoothstep(0.02, 0.07, abs(p.x) * 1.0 + max(0.0, abs(p.y) - 0.3) * 0.2);  // a black vertical slit
+        vec3 sclera = vec3(0.28, 0.5, 0.95) * (0.18 + 0.3 * (1.0 - abs(p.x)));
+        vec3 col = mix(sclera, vec3(1.8, 1.05, 0.4), iris) * mix(0.0, 1.0, pupil);
+        float rim = exp(-abs(edge) * 22.0) * (1.0 - p.x * p.x) * smoothstep(0.0, 0.15, uOpen);  // light leaking at the lid line
+        float bloom = exp(-r * 3.0) * uOpen * 0.12;
+        gl_FragColor = vec4(col * inside * (0.4 + 0.6 * uOpen) + vec3(0.45, 0.75, 1.0) * (rim * 0.9 + bloom), 1.0);
       }`,
   });
-  const eye = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 3.6).rotateX(-Math.PI / 2), mat);
-  eye.position.copy(polar(-32, 4.4, -2.4));
-  eye.rotation.y = (-32 * Math.PI) / 180;
-  scene.root.add(eye);
-  const n = 420;
+  const eye = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 5.4).rotateX(-Math.PI / 2), mat);
+  eye.position.copy(centre);
+  eye.rotation.y = ang;
+  group.add(eye);
+  // the floor grate, between the camera and the pit: dark bars against the light
+  const steel = new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.7, metalness: 0.6 });
+  const grate = new THREE.Group();
+  const bar = new THREE.BoxGeometry(0.035, 0.08, 4.6);
+  const cross = new THREE.BoxGeometry(4.6, 0.05, 0.03);
+  for (let i = -8; i <= 8; i++) {
+    const b = new THREE.Mesh(bar, steel);
+    b.position.x = i * 0.27;
+    grate.add(b);
+  }
+  for (let i = -3; i <= 3; i++) {
+    const c = new THREE.Mesh(cross, steel);
+    c.position.z = i * 0.68;
+    grate.add(c);
+  }
+  grate.position.copy(polar(-32, 4.8, -0.35));
+  grate.rotation.y = ang;
+  group.add(grate);
+  // shafts of light rising through the bars
+  const shaftMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    uniforms: { uOpen: { value: 0 } },
+    vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform float uOpen; varying vec2 vUv;
+      void main() {
+        float across = 1.0 - abs(vUv.x * 2.0 - 1.0);
+        float bars = 0.55 + 0.45 * step(0.2, fract(vUv.x * 17.0));     // striped by the grate
+        float a = pow(across, 2.5) * (1.0 - vUv.y) * bars * uOpen * 0.22;
+        gl_FragColor = vec4(vec3(0.55, 0.8, 1.0) * a, 1.0);
+      }`,
+  });
+  for (const k of [0, 1, 2]) {
+    const shaft = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 6.5).translate(0, 3.25, 0), shaftMat);
+    shaft.position.copy(centre).setY(-2.3);
+    shaft.rotation.y = ang + (k * Math.PI) / 3;
+    group.add(shaft);
+  }
+  // dust: drifting down through the light, more of it shaken loose on each rumble
+  const n = 520;
   const pos = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) polar(-32 + (Math.random() - 0.5) * 60, 2.5 + Math.random() * 6, Math.random() * 7).toArray(pos, i * 3);
+  const speed = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    polar(-32 + (Math.random() - 0.5) * 50, 2.8 + Math.random() * 4, -2 + Math.random() * 7).toArray(pos, i * 3);
+    speed[i] = 0.25 + Math.random() * 0.6;
+  }
   const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const dustMat = new THREE.PointsMaterial({ color: 0x9a8f7e, size: 0.025, transparent: true, opacity: 0.8, depthWrite: false });
+  const dustMat = new THREE.PointsMaterial({ color: new THREE.Color(1.3, 1.5, 1.8), size: 0.02, map: softDot(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   const dust = new THREE.Points(geo, dustMat);
   dust.frustumCulled = false;
-  scene.root.add(dust);
+  group.add(dust);
   scene.pitGlow.visible = false; // the flat glow far below would read as a second disc behind the eye
+  let shake = 0;
   return {
     update(t, dt) {
-      mat.uniforms.uOpen.value = smooth(1.2, 4.2, t);
+      const open = smooth(1.0, 4.6, t);
+      mat.uniforms.uOpen.value = open;
       mat.uniforms.uTime.value = t;
-      for (let i = 1; i < pos.length; i += 3) {
-        pos[i] -= dt * (0.5 + ((i * 7) % 11) / 9);
-        if (pos[i] < -1) pos[i] = 5 + Math.random() * 2;
+      shaftMat.uniforms.uOpen.value = open;
+      if ((t > 0.6 && t - dt <= 0.6) || (t > 3.6 && t - dt <= 3.6)) shake = 1; // the rumbles (sfx in the data)
+      shake = Math.max(0, shake - dt * 1.2);
+      dustMat.opacity = Math.min(1, 0.25 + open * 0.8);
+      for (let i = 0; i < n; i++) {
+        pos[i * 3 + 1] -= dt * speed[i] * (1 + shake * 3);
+        if (pos[i * 3 + 1] < -2.2) pos[i * 3 + 1] = 2 + Math.random() * 3;
       }
       geo.attributes.position.needsUpdate = true;
     },
     dispose() {
       scene.pitGlow.visible = true;
-      eye.removeFromParent();
-      dust.removeFromParent();
-      eye.geometry.dispose();
-      geo.dispose();
-      mat.dispose();
-      dustMat.dispose();
+      group.removeFromParent();
+      group.traverse((o) => o.geometry?.dispose());
+      dustMat.map?.dispose();
+      for (const m of [mat, steel, shaftMat, dustMat]) m.dispose();
     },
   };
+}
+
+/** A round, soft dot for dust points (square points look like pixels). */
+function softDot() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.4, 'rgba(255,255,255,.5)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
 }
