@@ -746,3 +746,8 @@
   - END_B: the tubes shot pushes in, Mara dissolves in, the grate pushes in. The room's cyan light strips are hidden during the grate shot (they read as a stray diagonal line; found with a hide-and-count pixel probe).
   - HEART/CHOICE unchanged (playtest: good).
 - **Tests:** test:fullrun PASSED (no falls, no failed sounds; bot 3:48; Mara 13, Elias 13 lines).
+
+## 2026-12-18 · C3 part 5: final choice without boxes, VO check (Sun)
+- **Final choice screen:** restyled from the cinema stylesheet in Cutscene.js (UI.js and style.css are Dilshan PC's and are untouched; EndingSystem loads the sheet before `showChoice`). Two thin typographic options split by a hairline, each letter in a fine ring, a signal line that opens under the hovered option while the other dims. The backdrop is darker and blurred so the type reads over the reactor. Same buttons and A/B keys.
+- **VO:** pulled; the "VO needed" list in docs/NIGHT-PLAN.md is still "none open", so there are no late lines to voice. Only the rewritten Kessler line was re-voiced (noted there).
+- **Tests:** test:cutscenes choice, test:reactor (both endings through the choice), smoke.

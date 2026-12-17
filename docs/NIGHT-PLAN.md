@@ -73,6 +73,8 @@ C2 no longer uses `n_hook_mara` ("DAD!"), `n_hook_elias`, `n_cs_open_kessler_1` 
 
 (voiced 2026-12-18: `n_hook_mara_call`, `n_tip_crouch`, `c2_hook_elias`, `c2_log_mara`, `c2_mara_years`, `c2_mara_close`)
 
+(C3, 2026-12-18: `n_cs_open_kessler_2` rewritten ("A hundred sleeping minds, linked as one, can.") and re-voiced with the same voice. VO needed list re-checked after pulling: still none open.)
+
 ## C2 note for Dilshan PC
 - Done in C2b: during any cutscene (`cutscene:start` → `cutscene:end`) `body.in-cutscene` hides everything in `#ui` except the subtitles (incl. the N2 noise meter, tips, QTE, markers) and N4's `#memories-count` (`src/ui/UI.js` + `style.css`). New HUD pieces inside `#ui` are hidden automatically.
 

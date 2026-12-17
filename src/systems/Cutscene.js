@@ -53,6 +53,27 @@ const CSS = `
 #cs-title.red::after { background: linear-gradient(90deg, transparent, rgba(255,110,96,.6), transparent); }
 #cs-skip { right: 3.2vw; bottom: 3.8vh; font-size: 11px; font-weight: 600; letter-spacing: .34em; color: rgba(200,212,226,.42); }
 #cs-skip b { display: block; height: 1px; margin-top: 6px; background: rgba(200,226,255,.8); transform-origin: left; transform: scaleX(0); }
+/* the final choice (EndingSystem → UI.showChoice), restyled here without editing UI.js: no boxes,
+   two thin typographic options split by a hairline, the letter in a fine ring, a signal line on hover */
+.screen.choice-screen { background: radial-gradient(ellipse 75% 65% at 50% 50%, rgba(2,6,12,.7), rgba(0,0,0,.94)); backdrop-filter: blur(4px) saturate(.7); }
+.screen.choice-screen .choice-title { font: 300 clamp(22px, 2.4vw, 38px) Rajdhani, sans-serif !important; letter-spacing: .6em !important; text-indent: .6em; color: #eef3f8 !important; }
+.screen.choice-screen .choice-sub { font: 600 11px Rajdhani, sans-serif !important; letter-spacing: .5em !important; text-indent: .5em; color: rgba(159,210,255,.7) !important; }
+.screen.choice-screen .choices { gap: 0; margin-top: 6vh; position: relative; width: min(1100px, 82vw); justify-content: space-between; }
+.screen.choice-screen .choices::before { content: ''; position: absolute; left: 50%; top: 6%; bottom: 6%; width: 1px; background: linear-gradient(transparent, rgba(220,230,240,.3), transparent); }
+.screen.choice-screen .choice { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0; width: 32vw; max-width: 500px; min-height: 0;
+  padding: 2vh 2.5vw 3vh; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; position: relative; transition: opacity .45s, filter .45s; transform: none !important; }
+.screen.choice-screen .choice.a { color: #9fd8ff; }
+.screen.choice-screen .choice.b { color: #ff8a7e; }
+.screen.choice-screen .choice kbd { position: static; width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 14px;
+  font: 300 28px Rajdhani, sans-serif; border: 1px solid currentColor; color: inherit; text-shadow: none; opacity: .8; transition: box-shadow .45s, opacity .45s; }
+.screen.choice-screen .choice b { font: 300 clamp(18px, 1.6vw, 26px) Rajdhani, sans-serif; letter-spacing: .32em; text-indent: .32em; color: inherit; text-shadow: 0 0 22px rgba(0,0,0,.9); }
+.screen.choice-screen .choice span { font: 600 11px Rajdhani, sans-serif; letter-spacing: .42em; text-indent: .42em; text-transform: uppercase; color: rgba(210,220,232,.55); }
+.screen.choice-screen .choice::after { content: ''; margin-top: 10px; width: 70%; height: 1px; background: linear-gradient(90deg, transparent, currentColor, transparent);
+  transform: scaleX(.15); opacity: .35; transition: transform .6s cubic-bezier(.2,.7,.2,1), opacity .6s; }
+.screen.choice-screen .choices:hover .choice:not(:hover) { opacity: .4; filter: blur(.4px); }
+.screen.choice-screen .choice:hover { background: none !important; }
+.screen.choice-screen .choice:hover::after { transform: scaleX(1); opacity: .9; }
+.screen.choice-screen .choice:hover kbd { opacity: 1; box-shadow: 0 0 30px -4px currentColor, inset 0 0 18px -6px currentColor; }
 /* the endings' own skip hint (UI.setSkip): the same quiet type, no key box */
 #skip { right: 3.2vw; bottom: 3.8vh; font: 600 11px Rajdhani, sans-serif; letter-spacing: .34em; color: rgba(200,212,226,.42); opacity: 1; }
 #skip kbd { border: 0; padding: 0; margin-right: .9em; font-weight: 600; }

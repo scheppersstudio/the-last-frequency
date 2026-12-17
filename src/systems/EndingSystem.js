@@ -38,6 +38,7 @@ export class EndingSystem {
     const shot = stageAnchor(g, 'reactor.choice');
     if (shot) g.cameraOverride = (dt, cam) => (cam.position.copy(shot.position), cam.lookAt(shot.target));
     preloadEndings(g);
+    ensureCinemaStyle(); // C3: the choice is restyled in the cinema sheet (no boxes)
     g.ui.showChoice({ a: () => this.trigger('A'), b: () => this.trigger('B') });
     events.emit('ending:choice');
   }
