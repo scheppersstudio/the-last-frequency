@@ -5,6 +5,7 @@ import {
 } from 'postprocessing';
 import { Quality } from './Quality.js';
 import { ScannerEffect } from './ScannerEffect.js';
+import { SafeColorEffect } from './SafeColorEffect.js';
 import { events } from './EventBus.js';
 
 /**
@@ -43,6 +44,9 @@ export class Renderer {
 
     this.composer = new EffectComposer(this.renderer, { frameBufferType: THREE.HalfFloatType });
     this.composer.addPass(new RenderPass(scene, camera));
+    // NaN / Inf guard before bloom (a single overflowing pixel becomes a black square in the blur)
+    this.safeFx = new SafeColorEffect();
+    this.composer.addPass(new EffectPass(camera, this.safeFx));
 
     this.bloom = new BloomEffect({
       mipmapBlur: true,

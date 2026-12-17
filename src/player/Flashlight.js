@@ -140,7 +140,9 @@ export class Flashlight {
         uniform float uK; uniform vec3 uColor;
         varying float vT; varying float vFacing;
         void main() {
-          float a = pow(1.0 - vT, 2.2) * smoothstep(0.0, 0.1, vT) * pow(vFacing, 1.6) * 0.04 * uK;
+          // clamp: interpolation can push vT a hair past 1 at the far end, and pow(negative) is NaN (one NaN
+          // pixel turns into a black square in the bloom blur)
+          float a = pow(clamp(1.0 - vT, 0.0, 1.0), 2.2) * smoothstep(0.0, 0.1, vT) * pow(clamp(vFacing, 0.0, 1.0), 1.6) * 0.04 * uK;
           gl_FragColor = vec4(uColor * a, 1.0);
         }`,
     });

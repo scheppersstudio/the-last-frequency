@@ -1,0 +1,232 @@
+{
+ "summary": [
+  {
+   "scene": "forest",
+   "frames": 662,
+   "hits": [],
+   "dom": [
+    "reports/15Q-after-scan-forest-dom1.png",
+    "reports/15Q-after-scan-forest-dom11.png",
+    "reports/15Q-after-scan-forest-dom21.png",
+    "reports/15Q-after-scan-forest-dom31.png"
+   ]
+  },
+  {
+   "scene": "facility",
+   "frames": 754,
+   "hits": [],
+   "dom": [
+    "reports/15Q-after-scan-facility-dom1.png",
+    "reports/15Q-after-scan-facility-dom11.png",
+    "reports/15Q-after-scan-facility-dom21.png",
+    "reports/15Q-after-scan-facility-dom31.png"
+   ]
+  },
+  {
+   "scene": "tunnel",
+   "frames": 766,
+   "hits": [
+    {
+     "under": [
+      "Points<Mesh<flashlight-rig<PerspectiveCamera<Scene PointsMaterial d=1.01",
+      "Mesh<tunnel-static<Z<Scene MeshStandardMaterial d=1.17",
+      "Mesh<Z<Scene MeshStandardMaterial d=2.20"
+     ],
+     "vm": {
+      "raise": 0,
+      "cur": "emitter",
+      "left": false
+     },
+     "scanActive": false,
+     "t": 51.30659999999724,
+     "scanner": 0.006544570250448523,
+     "new": 0.97,
+     "box": [
+      8,
+      12,
+      88,
+      736
+     ],
+     "size": [
+      1344,
+      756
+     ]
+    },
+    {
+     "under": [
+      "Points<Mesh<flashlight-rig<PerspectiveCamera<Scene PointsMaterial d=1.01",
+      "Points<Mesh<flashlight-rig<PerspectiveCamera<Scene PointsMaterial d=1.09",
+      "Points<Mesh<flashlight-rig<PerspectiveCamera<Scene PointsMaterial d=1.10",
+      "Points<Mesh<flashlight-rig<PerspectiveCamera<Scene PointsMaterial d=1.11"
+     ],
+     "vm": {
+      "raise": 0,
+      "cur": "emitter",
+      "left": false
+     },
+     "scanActive": false,
+     "t": 51.37309999999724,
+     "scanner": 0.0026276449555550814,
+     "new": 0.71,
+     "box": [
+      8,
+      12,
+      304,
+      736
+     ],
+     "size": [
+      1344,
+      756
+     ]
+    },
+    {
+     "under": [
+      "Mesh<tunnel-static<Z<Scene MeshStandardMaterial d=0.30",
+      "Mesh<tunnel-static<Z<Scene MeshStandardMaterial d=0.37",
+      "Points<Mesh<flashlight-rig<PerspectiveCamera<Scene PointsMaterial d=1.07",
+      "Points<Mesh<flashlight-rig<PerspectiveCamera<Scene PointsMaterial d=1.14"
+     ],
+     "vm": {
+      "raise": 0.03,
+      "cur": "emitter",
+      "left": true
+     },
+     "scanActive": false,
+     "t": 56.82249999999724,
+     "scanner": 0.030475165169107667,
+     "new": 0.67,
+     "box": [
+      48,
+      28,
+      696,
+      704
+     ],
+     "size": [
+      1344,
+      756
+     ]
+    }
+   ],
+   "dom": [
+    "reports/15Q-after-scan-tunnel-dom1.png",
+    "reports/15Q-after-scan-tunnel-dom11.png",
+    "reports/15Q-after-scan-tunnel-dom21.png",
+    "reports/15Q-after-scan-tunnel-dom31.png"
+   ]
+  },
+  {
+   "scene": "reactor",
+   "frames": 699,
+   "hits": [
+    {
+     "under": [
+      "Mesh<reactor-static<Ke<Scene MeshStandardMaterial d=9.76",
+      "Mesh<reactor-static<Ke<Scene MeshStandardMaterial d=9.90"
+     ],
+     "vm": {
+      "raise": 0.01,
+      "cur": "emitter",
+      "left": false
+     },
+     "scanActive": false,
+     "t": 67.33769999999747,
+     "scanner": 0.008401349674079017,
+     "new": 0.9,
+     "box": [
+      8,
+      180,
+      48,
+      168
+     ],
+     "size": [
+      1344,
+      756
+     ]
+    },
+    {
+     "under": [
+      "Mesh<reactor-static<Ke<Scene MeshStandardMaterial d=12.23",
+      "Mesh<reactor-static<Ke<Scene MeshStandardMaterial d=13.09"
+     ],
+     "vm": {
+      "raise": 0,
+      "cur": "emitter",
+      "left": false
+     },
+     "scanActive": false,
+     "t": 71.73719999999746,
+     "scanner": 0,
+     "new": 1,
+     "box": [
+      96,
+      4,
+      48,
+      112
+     ],
+     "size": [
+      1344,
+      756
+     ]
+    },
+    {
+     "under": [
+      "Points<Mesh<flashlight-rig<PerspectiveCamera<Scene PointsMaterial d=0.68",
+      "Mesh<reactor-static<Ke<Scene MeshStandardMaterial d=11.84",
+      "Mesh<reactor-static<Ke<Scene MeshStandardMaterial d=12.68"
+     ],
+     "vm": {
+      "raise": 0,
+      "cur": "emitter",
+      "left": false
+     },
+     "scanActive": false,
+     "t": 76.15289999999744,
+     "scanner": 0,
+     "new": 1,
+     "box": [
+      168,
+      4,
+      48,
+      120
+     ],
+     "size": [
+      1344,
+      756
+     ]
+    },
+    {
+     "under": [
+      "Mesh<reactor-static<Ke<Scene MeshStandardMaterial d=12.15",
+      "Mesh<reactor-static<Ke<Scene MeshStandardMaterial d=12.98"
+     ],
+     "vm": {
+      "raise": 0,
+      "cur": "emitter",
+      "left": false
+     },
+     "scanActive": false,
+     "t": 81.00209999999744,
+     "scanner": 0,
+     "new": 1,
+     "box": [
+      96,
+      4,
+      56,
+      112
+     ],
+     "size": [
+      1344,
+      756
+     ]
+    }
+   ],
+   "dom": [
+    "reports/15Q-after-scan-reactor-dom1.png",
+    "reports/15Q-after-scan-reactor-dom11.png",
+    "reports/15Q-after-scan-reactor-dom21.png",
+    "reports/15Q-after-scan-reactor-dom31.png"
+   ]
+  }
+ ],
+ "errors": []
+}
