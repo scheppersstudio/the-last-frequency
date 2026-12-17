@@ -78,9 +78,9 @@ export const MEMORIES = [
     id: 'mara',
     scene: 'reactor',
     title: 'HOLD THE DOOR',
-    where: 'reactor, left of the entrance (mirror of the maintenance tag)',
+    where: 'reactor, left of the entrance walkway, just past the hiding crates',
     freq: 157.8,
-    pos: [-7, 0, 11],
+    pos: [-5, 0, 8.5],
     lines: ['m_core_mara_1', 'm_core_mara_2'],
   },
 ];

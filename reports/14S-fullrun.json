@@ -49,22 +49,22 @@
    [
     "restore-power",
     "facility",
-    4
+    5
    ],
    [
     "search-lab",
     "facility",
-    30
+    34
    ],
    [
     "her-voice",
     "facility",
-    11
+    8
    ],
    [
     "the-heart",
     "facility",
-    3
+    2
    ],
    [
     "the-deep",
@@ -94,18 +94,18 @@
    [
     "last-frequency",
     "reactor",
-    46
+    53
    ]
   ],
   "falls": [],
   "audioFailed": {}
  },
- "endingT": 240.39080000004085,
+ "endingT": 243.40710000004069,
  "rows": [
   {
    "name": "forest",
-   "t0": 0.11680000000000292,
-   "wall0": 1797526444338,
+   "t0": 0.13329999999999928,
+   "wall0": 1797527997662,
    "path": 95,
    "docs": 0,
    "puzzles": 1,
@@ -113,25 +113,25 @@
     "echo": 6,
     "brute": 1
    },
-   "voice": 71.8,
-   "lines": 16,
-   "play": 74.7,
-   "wall": 85.2,
+   "voice": 73.9,
+   "lines": 17,
+   "play": 75.2,
+   "wall": 85,
    "est": {
     "walk": 58,
-    "listen": 36,
+    "listen": 37,
     "docs": 0,
     "puzzles": 45,
     "fights": 62,
     "scripted": 16,
-    "total": 238
+    "total": 240
    },
    "brisk": 156
   },
   {
    "name": "facility",
-   "t0": 74.83050000000367,
-   "wall0": 1797526529576,
+   "t0": 75.36380000000345,
+   "wall0": 1797528082679,
    "path": 127,
    "docs": 4,
    "puzzles": 1,
@@ -139,25 +139,25 @@
     "crawler": 2,
     "echo": 5
    },
-   "voice": 38.1,
+   "voice": 38,
    "lines": 8,
-   "play": 43.8,
-   "wall": 47.4,
+   "play": 45.5,
+   "wall": 48.6,
    "est": {
     "walk": 77,
     "listen": 19,
     "docs": 72,
     "puzzles": 45,
     "fights": 49,
-    "scripted": 1,
-    "total": 290
+    "scripted": 2,
+    "total": 291
    },
-   "brisk": 173
+   "brisk": 174
   },
   {
    "name": "tunnel",
-   "t0": 118.64570000001329,
-   "wall0": 1797526576958,
+   "t0": 120.84510000001296,
+   "wall0": 1797528131251,
    "path": 76,
    "docs": 1,
    "puzzles": 0,
@@ -166,13 +166,13 @@
     "crawler": 2,
     "brute": 1
    },
-   "voice": 35,
+   "voice": 34.7,
    "lines": 7,
-   "play": 47,
-   "wall": 50.5,
+   "play": 47.2,
+   "wall": 50.1,
    "est": {
     "walk": 46,
-    "listen": 18,
+    "listen": 17,
     "docs": 18,
     "puzzles": 0,
     "fights": 48,
@@ -183,8 +183,8 @@
   },
   {
    "name": "reactor",
-   "t0": 165.62720000002386,
-   "wall0": 1797526627457,
+   "t0": 168.04330000002358,
+   "wall0": 1797528181390,
    "path": 51,
    "docs": 1,
    "puzzles": 3,
@@ -195,8 +195,8 @@
    },
    "voice": 67.8,
    "lines": 14,
-   "play": 74.8,
-   "wall": 76,
+   "play": 75.4,
+   "wall": 76.5,
    "est": {
     "walk": 31,
     "listen": 34,
@@ -210,34 +210,34 @@
   },
   {
    "name": "ending",
-   "t0": 240.39080000004085,
-   "wall0": 1797526703509,
+   "t0": 243.40710000004069,
+   "wall0": 1797528257882,
    "path": 0,
    "docs": 0,
    "puzzles": 0,
    "enemies": {},
-   "voice": 4.3,
+   "voice": 4.4,
    "lines": 1,
-   "play": 25.7,
-   "wall": 30.9,
+   "play": 32.6,
+   "wall": 37.8,
    "est": {
     "walk": 0,
     "listen": 0,
     "docs": 0,
     "puzzles": 0,
     "fights": 0,
-    "scripted": 26,
-    "total": 26
+    "scripted": 33,
+    "total": 33
    },
-   "brisk": 26
+   "brisk": 33
   }
  ],
- "total": 889,
- "low": 691,
- "high": 1087,
- "bot": 266,
+ "total": 898,
+ "low": 699,
+ "high": 1097,
+ "bot": 275.90000000000003,
  "verdict": "IN RANGE",
  "audio": {
-  "played": 134
+  "played": 137
  }
 }

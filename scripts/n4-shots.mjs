@@ -37,7 +37,7 @@ const VIEW = {
   ranger: [0.5, -9], radio: [-1.0, -24.8], leaving: [-2.6, -62.5],
   contact: [-7.0, -16.4], volunteers: [-3.2, -36.4],
   miners: [-5.0, -24.4], lock: [0.6, -43.6],
-  mara: [-4.2, 12],
+  mara: [-2.3, 9.8],
 };
 
 async function loadScene(key) {
