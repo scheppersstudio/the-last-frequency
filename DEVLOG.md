@@ -574,3 +574,9 @@
   - Footstep rays crashed on the new sprites (`Sprite.raycast` needs a camera); the sprites are now non-raycastable.
 - **Tools:** Claude Code; Tripo Studio models (team); `scripts/creature-look.mjs` takes a close-up of each creature.
 - **Tests:** see reports/13C-graphics.md. test:death fails at "echo encounter" on clean HEAD too: the forest objective is now `first-echo-weapon` and the test expects `first-echo` (forest/Sun's area, not changed here).
+
+## 2026-12-17 · 15M Mara hologram model
+- **Goal:** replace the capsule placeholder Mara hologram with a Tripo model (art only, feature freeze).
+- **Built:** `mara.glb` (image to model HD v3.1, standard geometry, PBR, 30k faces, biped rig, preset Idle) optimised to 9,994 tris. `ReactorScene` shows it at 1.65 m, facing the player, Idle at 0.5x, with float and flicker. `characterHologramMaterials` (`dressing.js`) keeps the scanlines, glitch and rim glow, uses the albedo so the figure reads, and draws depth first so only the front surface glows. The capsule placeholder remains as the fallback.
+- **Tools:** Claude Code; Tripo Studio MCP. The reference was `Radio Engineer in Utility Gear.png` in Downloads (no `mara_ref.png` existed).
+- **Problems:** the plain additive look washed out face and clothing; fixed with texture-driven brightness. `mara` was already in the optimize character targets, so that script is unchanged.

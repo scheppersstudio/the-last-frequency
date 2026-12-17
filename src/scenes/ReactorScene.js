@@ -9,7 +9,9 @@ import { FrequencyPuzzle } from '../ui/FrequencyPuzzle.js';
 import { DocumentReader } from '../ui/DocumentReader.js';
 import { FOREST_MARKINGS } from '../data/signals.js';
 import { fitGLB, instancedFromGLB, mergeStatic, buildRechargeCell } from './forest/props.js';
-import { rng, buildHologram, hologramMaterial, cableGeometry, debrisGeometry, paperTexture } from './facility/dressing.js';
+import { rng, buildHologram, characterHologramMaterials, cableGeometry, debrisGeometry, paperTexture } from './facility/dressing.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { fixClipUnits } from '../enemies/Echo.js';
 import { coreMaterial, beamMaterial, barrierMaterial, buildFragments } from './reactor/fx.js';
 import { lightConeMaterial, uiAtlasTexture, framedScreen, recessedStrip, floorGroove, offsetUV, cyl, part, boxGeo } from './facility/kit.js';
 
@@ -490,18 +492,8 @@ export class ReactorScene extends BaseScene {
     this.root.add(g);
     this.maraGroup = g;
     if (this.glbs.mara) {
-      const model = normalizeObject(this.glbs.mara.scene.clone(true), { height: 1 }, 1.5);
-      const mat = hologramMaterial();
-      model.traverse((o) => o.isMesh && (o.material = mat));
-      g.add(model);
-      this.maraHolo = {
-        update: (t, near) => {
-          mat.uniforms.uTime.value = t;
-          mat.uniforms.uNear.value = near;
-          mat.uniforms.uFade.value = 1;
-        },
-      };
-      this.maraMat = mat;
+      this.maraHolo = this.#maraModel(g, this.glbs.mara);
+      this.maraMat = this.maraHolo.material;
     } else {
       const h = buildHologram({ girl: true });
       h.mesh.scale.setScalar(1.5 / 1.72);
@@ -513,6 +505,52 @@ export class ReactorScene extends BaseScene {
     g.add(proxy);
     this.maraEntry = this.interactable(proxy, { prompt: 'Make your choice', distance: 3.6, onInteract: () => this.#choose() });
     this.maraEntry.enabled = false;
+  }
+
+  /** The rigged mara.glb at human scale: slow Idle under the hologram look. */
+  #maraModel(group, gltf) {
+    fixClipUnits(gltf);
+    const model = cloneSkinned(gltf.scene);
+    const meshes = [];
+    model.traverse((o) => o.isSkinnedMesh && meshes.push(o));
+    model.updateMatrixWorld(true);
+    for (const m of meshes) m.skeleton.update(); // measure the posed mesh, not stale bones
+    const visual = normalizeObject(model, { height: 1 }, 1.65);
+    visual.rotation.y = -Math.PI / 2; // Tripo bipeds face +X
+    group.add(visual);
+
+    const { solid, depth } = characterHologramMaterials(meshes[0]?.material.map ?? null);
+    for (const m of meshes) {
+      const front = m.clone(); // shares geometry and skeleton
+      front.material = depth;
+      m.material = solid;
+      m.add(front);
+      front.position.set(0, 0, 0);
+      front.quaternion.identity();
+      front.scale.set(1, 1, 1);
+      for (const [o, order] of [[front, 1], [m, 2]]) {
+        o.renderOrder = order;
+        o.frustumCulled = false;
+        o.castShadow = o.receiveShadow = false;
+      }
+    }
+
+    const mixer = new THREE.AnimationMixer(model);
+    const idle = gltf.animations.find((c) => /idle/i.test(c.name));
+    if (idle) mixer.clipAction(idle).play();
+    mixer.timeScale = 0.5;
+    let last = null;
+    return {
+      material: solid,
+      faceFull: true,
+      update(t, near) {
+        mixer.update(last === null ? 0 : Math.min(0.1, t - last));
+        last = t;
+        solid.uniforms.uTime.value = t;
+        solid.uniforms.uNear.value = near;
+        solid.uniforms.uFade.value = Math.sin(t * 2.3) * Math.sin(t * 5.1) > 0.85 ? 0.3 : 1;
+      },
+    };
   }
 
   /** Point lights: the core (inside its group) + two red warnings. No shadows. */
@@ -936,7 +974,7 @@ export class ReactorScene extends BaseScene {
       this.maraHolo.update(t, THREE.MathUtils.clamp(1 - (d - 1.5) / 4, 0, 1));
       this.maraMat.uniforms.uFade.value *= this.maraT;
       this.maraGroup.position.y = 0.05 + Math.sin(t * 1.3) * 0.04;
-      this.maraGroup.rotation.y = Math.atan2(p.x - this.maraGroup.position.x, p.z - this.maraGroup.position.z) * 0.6;
+      this.maraGroup.rotation.y = Math.atan2(p.x - this.maraGroup.position.x, p.z - this.maraGroup.position.z) * (this.maraHolo.faceFull ? 1 : 0.6);
       if (!this.flags.maraSpoke && this.stage === 'choice' && d < 5.5 && !this.ending) {
         this.flags.maraSpoke = true;
         g.mark('mara_holo');

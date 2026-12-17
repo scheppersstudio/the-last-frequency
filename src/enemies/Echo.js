@@ -738,7 +738,7 @@ export class Echo extends Enemy {
  * body collapses. Fix (once per GLB): drop the constant root-scale track, rescale the
  * descendants' position tracks back to metres.
  */
-function fixClipUnits(gltf) {
+export function fixClipUnits(gltf) {
   if (gltf.userData.clipUnitsFixed) return;
   gltf.userData.clipUnitsFixed = true;
   for (const clip of gltf.animations) {

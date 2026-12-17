@@ -108,6 +108,58 @@ export function hologramMaterial() {
   });
 }
 
+/**
+ * The same hologram look for a textured, skinned character (Mara): the albedo keeps face and
+ * clothing readable. Returns { solid, depth }: draw `depth` first so only the front surface glows.
+ */
+export function characterHologramMaterials(map) {
+  map?.updateMatrix();
+  const uniforms = {
+    uTime: { value: 0 }, uNear: { value: 0 }, uFade: { value: 1 },
+    uMap: { value: map }, uUv: { value: map?.matrix ?? new THREE.Matrix3() },
+  };
+  const vertexShader = /* glsl */ `
+    #include <common>
+    #include <skinning_pars_vertex>
+    uniform float uTime; uniform float uNear; uniform mat3 uUv;
+    varying vec3 vN; varying vec3 vV; varying vec2 vMap; varying float vY;
+    void main() {
+      #include <beginnormal_vertex>
+      #include <skinbase_vertex>
+      #include <skinnormal_vertex>
+      #include <defaultnormal_vertex>
+      #include <begin_vertex>
+      #include <skinning_vertex>
+      vec4 w = modelMatrix * vec4(transformed, 1.0);
+      vY = w.y;
+      vec4 mv = viewMatrix * w;
+      float slice = step(0.92, fract(sin(floor(w.y * 14.0) * 37.1 + floor(uTime * 6.0) * 11.7) * 4375.5));
+      mv.x += slice * (0.02 + uNear * 0.03) * sin(uTime * 40.0);
+      vN = normalize(transformedNormal);
+      vV = -mv.xyz;
+      vMap = (uUv * vec3(uv, 1.0)).xy;
+      gl_Position = projectionMatrix * mv;
+    }`;
+  const fragmentShader = /* glsl */ `
+    uniform float uTime; uniform float uNear; uniform float uFade; uniform sampler2D uMap;
+    varying vec3 vN; varying vec3 vV; varying vec2 vMap; varying float vY;
+    void main() {
+      float fr = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 3.0);
+      float detail = smoothstep(0.05, 0.7, sqrt(dot(texture2D(uMap, vMap).rgb, vec3(0.3, 0.59, 0.11))));
+      float scan = 0.7 + 0.3 * step(0.5, fract(vY * 60.0 - uTime * 1.5));
+      float band = smoothstep(0.0, 0.08, fract(vY * 0.7 - uTime * 0.35)) * 0.4 + 0.6;
+      float flick = 0.85 + 0.15 * sin(uTime * 31.0) * sin(uTime * 7.7);
+      float a = (0.1 + detail * 0.8 + fr * 0.65) * scan * band * flick * uFade;
+      vec3 col = mix(vec3(0.22, 0.55, 1.0), vec3(0.75, 0.92, 1.0), clamp(fr + detail * 0.45, 0.0, 1.0));
+      gl_FragColor = vec4(col * a * (0.6 + uNear * 0.15), 1.0);
+    }`;
+  const base = { uniforms, vertexShader, fragmentShader, transparent: true };
+  return {
+    solid: new THREE.ShaderMaterial({ ...base, depthWrite: false, blending: THREE.AdditiveBlending }),
+    depth: new THREE.ShaderMaterial({ ...base, colorWrite: false }),
+  };
+}
+
 /** Irregular flat puddle shapes (one merged geometry). spots: [{x, z, r}]. */
 export function puddleGeometry(spots, rand) {
   const geos = spots.map(({ x, z, r }) => {
