@@ -149,6 +149,88 @@ try {
     await wait(500);
   }
 
+  // --- 2. forest relay moment ------------------------------------------------------------------------
+  if (want('relay')) {
+    await page.goto(base + '?smoke', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__game?.state === 'playing' && window.__game.scenes.current?.relay, null, { timeout: 90_000 });
+    await G(() => {
+      const g = window.__game;
+      g.health.damage = () => {};
+      g.scanner.unlocked = true;
+      g.dialogue.clear();
+      window.__n4 = { events: [] };
+      for (const e of ['relay:power', 'relay:lamp', 'dialogue:line']) window.__events.on(e, (p) => window.__n4.events.push([e, p?.id ?? null, performance.now()]));
+    });
+    const pathX = (z) => Math.sin(z * 0.045) * 2.6;
+    const t0 = Date.now();
+    // the stone: hatch frequency painted on it
+    const rock = await G(() => { const m = window.__game.scenes.current.markings.find((m) => m.id === 'mark_rock'); return [m.position.x, m.position.y, m.position.z]; });
+    await standAndLook(pathX(rock[2] + 3.5), rock[2] + 3.5, rock, 0);
+    await G(() => window.__game.scanner.toggle(true));
+    await page.waitForFunction(() => window.__game.scenes.current.markings.find((m) => m.id === 'mark_rock').found, null, { timeout: 6000 }).catch(() => {});
+    await wait(900);
+    await shot('relay-1-stone');
+    const stone = await G(() => ({ found: window.__game.scenes.current.markings.find((m) => m.id === 'mark_rock').found, said: window.__n4.events.some((e) => e[0] === 'dialogue:line' && e[1] === 'n4_stone_elias') || window.__game.dialogue.queue.some((l) => l.id === 'n4_stone_elias') }));
+    check(stone.found && stone.said, 'stone: scanner logs 88.6, Elias reads it (n4_stone_elias, plays or queued)');
+    await G(() => window.__game.dialogue.clear());
+    // the first fight is over → the relay can be tuned
+    await G(() => window.__game.scenes.current.relay.arm());
+    const relay = await G(() => { const r = window.__game.scenes.current.relay; return { tower: r.label.position.toArray(), box: r.box.position.toArray(), face: r.o.face.toArray(), lamps: r.lamps.map((l) => l.g.position.toArray()) }; });
+    // trail before (dark), from the road looking down to the cabin
+    await G(() => window.__game.scanner.toggle(false));
+    await standAndLook(pathX(-44), -44, [pathX(-62), 1.0, -62], 0);
+    await wait(500);
+    await shot('relay-2-trail-before');
+    // tower: the hidden frequency through the scanner
+    await standAndLook(pathX(-50), -50, relay.tower, 0);
+    await G(() => window.__game.scanner.toggle(true));
+    await wait(1300);
+    const label = await G(() => window.__game.scenes.current.relay.label.material.opacity);
+    check(label > 0.6, `tower: scanner shows "RANGER RELAY 118.5 MHz" (opacity ${label.toFixed(2)})`);
+    await shot('relay-3-tower-scan');
+    // relay box: stand between box and road, tune it
+    const bx = relay.box[0] + (relay.face[0] - relay.box[0]) * 0.45, bz = relay.box[2] + 0.2;
+    await standAndLook(bx, bz, [relay.box[0], relay.box[1] + 1.25, relay.box[2]], 0);
+    await G(() => window.__game.scanner.toggle(false));
+    await wait(400);
+    const focus = await G(() => window.__game.interaction.focused?.prompt ?? null);
+    check(focus === 'Tune the ranger relay', `relay box: [E] ${focus}`);
+    await shot('relay-4-box');
+    await page.keyboard.press('KeyE');
+    await wait(400);
+    const open = await G(() => window.__game.modal?.o?.id);
+    check(open === 'relay', 'E opens the relay tuning terminal');
+    await shot('relay-5-tuning');
+    for (let i = 0; i < 8; i++) {
+      const off = await G(() => window.__game.modal ? window.__game.modal.o.target - window.__game.modal.freq : 0);
+      if (Math.abs(off) < 0.6) break;
+      await page.keyboard.press(off > 0 ? 'KeyD' : 'KeyA');
+      await wait(130);
+    }
+    await page.waitForFunction(() => window.__game.scenes.current.relay.on, null, { timeout: 12_000 }).catch(() => {});
+    check(await G(() => window.__game.scenes.current.relay.on), 'relay tuned to 118.5 MHz');
+    await standAndLook(pathX(-44), -44, [pathX(-62), 1.0, -62], 0);
+    await wait(1800);
+    await shot('relay-6-lamps-flicker');
+    await page.waitForFunction(() => window.__game.scenes.current.relay.lamps.every((l) => l.level > 0.8), null, { timeout: 10_000 }).catch(() => {});
+    await wait(600);
+    await shot('relay-7-trail-lit');
+    await page.waitForFunction(() => window.__n4.events.some((e) => e[1] === 'n4_relay_mara'), null, { timeout: 15_000 }).catch(() => {});
+    const took = (Date.now() - t0) / 1000;
+    const ev = await G(() => window.__n4.events);
+    const lamps = ev.filter((e) => e[0] === 'relay:lamp').length;
+    check(ev.some((e) => e[0] === 'relay:power') && lamps === relay.lamps.length, `relay power + ${lamps}/${relay.lamps.length} lamps flicker on in order`);
+    check(ev.some((e) => e[1] === 'n4_relay_elias') && ev.some((e) => e[1] === 'n4_relay_mara'), 'Elias + Mara lines play');
+    check(took < 40, `whole moment (stone → tower → tuned → lamps → Mara) in ${took.toFixed(0)} s with test teleports (≤40 s)`);
+    // looking back from the hatch end
+    await standAndLook(relay.lamps.at(-1)[0] - 1, relay.lamps.at(-1)[2] + 3, [pathX(-50), 1.2, -50], 0);
+    await wait(500);
+    await shot('relay-8-from-hatch');
+    // checkpoint keeps it
+    const st = await G(() => window.__game.scenes.current.getState().relayOn);
+    check(st === true, 'checkpoint state keeps the relay on');
+  }
+
   // --- eyes open: after the cold open + OPENING cutscene, control comes back through Elias waking up ----
   if (want('eyes')) {
     await page.goto(base + '?smoke&coldopen&cuts', { waitUntil: 'load' });

@@ -28,6 +28,7 @@ import { addSpill } from '../player/Flashlight.js';
 import { ColdOpen } from './forest/coldOpen.js';
 import { crumple, dressWreck } from './forest/crash.js';
 import { playEyesOpen } from './forest/eyesOpen.js';
+import { TrailRelay } from './forest/trailRelay.js';
 
 // N1: the cutscene player (Dilshan laptop) may not exist yet: feature-detect it, never import it directly
 const CUTSCENE_MODULE = import.meta.glob('../systems/Cutscene.js');
@@ -128,6 +129,7 @@ export class ForestScene extends BaseScene {
 
     this.#buildCabin();
     this.#buildTower();
+    this.#buildTrailRelay(); // before the scatter passes: trees keep clear of the lamps
     this.#buildProps();
     this.#buildGroundDetail();
     await this.#buildTrees();
@@ -208,6 +210,8 @@ export class ForestScene extends BaseScene {
       this.echoState = state.echo;
       if (state.echo === 'active') this.#spawnEcho(ECHO_POS);
     }
+    if (state.echo === 'defeated') this.relay?.arm();
+    if (state.relayOn) this.relay?.switchOn(true);
   }
 
   getState() {
@@ -218,6 +222,7 @@ export class ForestScene extends BaseScene {
       cells: this.cells.map((c) => c.taken),
       markings: this.markings.filter((m) => m.found).map((m) => m.id),
       echo: this.echoState,
+      relayOn: !!this.relay?.on,
     };
   }
 
@@ -230,6 +235,7 @@ export class ForestScene extends BaseScene {
       this.cold.start();
     }
     this.wreck?.update(dt);
+    this.relay?.update(dt);
     // the forest's own clock (radio at 3 s, first Echo timer) waits for the cold open and any cutscene
     const live = g.state === 'playing' && !g.transitioning && !g.cutscenes?.active;
     if (live) this.clock += dt;
@@ -664,6 +670,7 @@ export class ForestScene extends BaseScene {
     const g = this.game;
     this.echoState = 'defeated';
     g.mark('echo_defeated');
+    this.relay?.arm(); // N4: the tower relay can be tuned now
     g.objectives.complete('first-echo');
     g.dialogue.play('f_mara_03', {
       onEnd: () => g.objectives.set('below-zero', 'Find a way underground', 'BELOW ZERO'),
@@ -952,6 +959,24 @@ export class ForestScene extends BaseScene {
       g.scenes.load('facility');
     });
     this.hatchLock.entry = this.interactable(hatch, { prompt: 'Open the cellar hatch', distance: 2.8, onInteract: () => this.hatchLock.interact() });
+  }
+
+  /** N4: relay box at the tower's foot + trail lamps from the tower to the cabin hatch (forest/trailRelay.js). */
+  #buildTrailRelay() {
+    const at = (x, z) => new THREE.Vector3(x, heightAt(x, z), z);
+    const bx = TOWER_X + 4.2;
+    const bz = TOWER_Z + 0.8;
+    const lamps = [[-47, -2.7], [-51, 2.7], [-55, -2.7], [-59, 2.7], [-63, -2.7]].map(([z, off]) => at(pathX(z) + off, z));
+    lamps.push(at(CELLAR_POS.x + 1.3, CELLAR_POS.z + 1.9)); // by the hatch
+    for (const l of lamps) this.keepOut.push({ x: l.x, z: l.z, r: 1.2 });
+    this.keepOut.push({ x: bx, z: bz, r: 1.2 });
+    this.relay = new TrailRelay(this, {
+      tower: at(TOWER_X, TOWER_Z),
+      box: at(bx, bz),
+      face: at(pathX(bz), bz),
+      lamps,
+      roadX: pathX,
+    });
   }
 
   #buildTower() {
