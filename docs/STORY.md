@@ -6,6 +6,7 @@ Line ids are in `src/data/dialogue.js`, documents in `src/data/documents.js`, ob
 **Trigger** = the event or place that starts the beat. ✅ = wired now; 🔌 = hook for the combat teammate (see the end).
 
 ## ACT 1: THE DEAD FOREST (≈ 4 min)
+**N1 (17 Dec):** NEW GAME opens with a ≤10 s cold open (static → MARA "DAD!" → crash → an Echo in the headlights → "2049"), then the OPENING cutscene (KESSLER's log, Mara's message; `src/data/cutscenes.js`). The emitter now sits on a crate stand 19 m up the road (objective `take-emitter`, `n_gun_reveal` / `n_gun_pickup`), and the first Echo claws out of the road 5–8 s after the pickup (rows 4–5 below are the fallback if the player skips the crate).
 | # | Objective (title — action) | Trigger | Lines / documents |
 |---|---|---|---|
 | 1 | THE CALL — Pick up the radio on the car | ✅ New Game; the hood radio crackles at 3 s | broken `MARA: ...Dad?...` from the hood; `st_wake`, `st_radio_wait` |

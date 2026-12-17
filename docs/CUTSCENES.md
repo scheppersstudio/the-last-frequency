@@ -8,6 +8,14 @@ Three short in-engine cutscenes, written as data in **`src/data/cutscenes.js`**.
 | **HEART** | 18 s (≤20) | reactor, the first time Elias sees Mara connected (reactor arrival) | camera at `reactor.eye`, gameplay |
 | **CHOICE** | 14 s (≤15) | reactor, after the third node, before the choice cards | `onEnd: 'choice'` → open the choice (ReactorScene `#choose`) |
 
+## How the forest starts it (hook for Cutscene.js)
+After the cold open, ForestScene looks for the player in this order and awaits the result (45 s cap; any error is logged as a warning and play continues):
+1. `game.cutscenes.play(id)` or `game.cutscene.play(id)` → Promise
+2. `src/systems/Cutscene.js` exporting `playCutscene(game, id)` → Promise
+3. … or `export class Cutscene { constructor(game); play(id) → Promise }` (named or default)
+
+While it runs, set `game.state = 'cinematic'` (the play clock and the forest's radio timer wait) and drive `game.cameraOverride`; ForestScene puts the state back to `playing`, clears `cameraOverride` and shows the HUD when the promise settles.
+
 ## Data format
 ```
 Cutscene { id, scene, maxDur, skippable, letterbox, music?, shots: [Shot], onEnd: 'gameplay' | 'choice' }

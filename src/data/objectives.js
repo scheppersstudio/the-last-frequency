@@ -10,6 +10,7 @@ export const OBJECTIVES = {
   // ACT 1: THE DEAD FOREST
   'the-call': { title: 'THE CALL', text: 'Pick up the radio on the car', target: 'hood radio' },
   'dead-air': { title: 'DEAD AIR', text: 'Press R and follow the signal', target: 'signal trail' },
+  'take-emitter': { title: 'THE CALL', text: 'E — Take the Emitter from the crate up the road', target: 'emitter crate' },
   'first-echo-weapon': { title: 'THE FIRST ECHO', text: 'Find a weapon: the crate by the road', target: 'supply crate' },
   'first-echo': { title: 'THE FIRST ECHO', text: 'Survive', target: 'the Echo' },
   'below-zero': { title: 'BELOW ZERO', text: 'Tune the hatch lock (88.6)', steps: [[/go down/i, 'Climb down the hatch'], [/clear/i, 'Clear the Echoes from the hatch']], target: 'cellar hatch / nearest Echo' },

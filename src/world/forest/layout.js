@@ -69,7 +69,7 @@ export const POI = {
   backpack: { z: -18.5, off: 1.55 },
   markTree: { z: -18, off: -2.9 },
   stumpRadio: { z: -24.5, off: 3.2 },
-  supplyCase: { z: -30, off: -1.85 },
+  supplyCase: { z: -15.5, off: -1.75 }, // N1: emitter stand, ~18 m from the car (was z -30 on the ground)
   markRock: { z: -34, off: 2.6 },
   fallenTree: { z: -40.5 },
   fence: { zFrom: -43, zTo: -56, off: 5.2 },

@@ -25,6 +25,13 @@ import { buildMoonShafts, buildHazeWall } from './forest/moonShafts.js';
 import { buildRocks } from './forest/rocks.js';
 import { weatherCar, litWindowTexture } from './forest/weathering.js';
 import { addSpill } from '../player/Flashlight.js';
+import { ColdOpen } from './forest/coldOpen.js';
+
+// N1: the cutscene player (Dilshan laptop) may not exist yet: feature-detect it, never import it directly
+const CUTSCENE_MODULE = import.meta.glob('../systems/Cutscene.js');
+const FIRST_ECHO_DELAY = [5, 8]; // s after the emitter pickup
+const FIRST_ECHO_DIST = 11; // m in front of the player
+const FIRST_ECHO_SPEED = 1.9; // m/s chase (normal Echo 3.5): a slow first approach
 
 export { pathX };
 
@@ -176,14 +183,21 @@ export class ForestScene extends BaseScene {
       events.on('scanner:toggle', ({ active }) => active && this.#onScannerUsed()),
       events.on('echo_first_encounter', ({ position }) => this.#spawnEcho(position)),
       events.on('enemy:dissolved', ({ enemy }) => enemy === this.echo && this.#afterEcho()),
+      // N1 cold open: NEW GAME from the menu (tests: ?smoke&coldopen)
+      events.on('game:new', () => this.#prepareColdOpen()),
+      events.on('weapon:pulse', () => this.shootHint && this.#clearShootHint()),
     );
     if (!state) {
       g.objectives.set('the-call', 'Find the source of the signal', 'THE CALL');
+      if (g.smoke && new URLSearchParams(location.search).has('coldopen')) this.#prepareColdOpen();
+      else this.revealPending = true; // no cold open: reveal the emitter right away
       return;
     }
     // Restore from a checkpoint (objectives are restored by the CheckpointSystem).
     if (state.radio) this.#takeRadio(true);
     if (state.emitter) this.#takeEmitter(true);
+    else this.revealPending = true;
+    if (state.emitter && state.echo === 'none') this.echoAt = 3; // saved between pickup and the first Echo
     this.scannerUsed = !!state.scannerUsed;
     state.cells?.forEach((taken, i) => taken && this.#takeCell(this.cells[i], true));
     for (const m of this.markings) m.found = state.markings?.includes(m.id) ?? false;
@@ -208,9 +222,18 @@ export class ForestScene extends BaseScene {
   update(dt) {
     super.update(dt);
     const g = this.game;
-    const live = g.state === 'playing' && !g.transitioning;
+    // N1 cold open: starts on the first playing frame after NEW GAME, owns the camera until done
+    if (this.cold && !this.cold.started && g.state === 'playing' && !g.transitioning) {
+      this.cold.started = true;
+      this.cold.start();
+    }
+    if (this.cold?.started && !this.cold.done) this.cold.update(dt);
+    // the forest's own clock (radio at 3 s, first Echo timer) waits for the cold open and any cutscene
+    const live = g.state === 'playing' && !g.transitioning && !g.cutscenes?.active;
     if (live) this.clock += dt;
     const t = this.time;
+    if (this.revealPending && live) this.#revealEmitter();
+    if (live && this.echoAt !== undefined && !this.echoFired && this.clock >= this.echoAt) this.#triggerEcho(this.#firstEchoPoint());
 
     // Opening: the radio switches on 3 s after New Game, crackles until picked up.
     // Before the pickup only static and a broken "...Dad?..." come from the hood (3D); her full
@@ -249,6 +272,7 @@ export class ForestScene extends BaseScene {
       hl.target = Math.random() < 0.16 ? 0.02 : 0.35 + Math.random() * 0.65;
     }
     hl.level += (hl.target - hl.level) * Math.min(1, dt * 30);
+    if (this.headOverride != null) hl.level = this.headOverride; // N1 cold open: full beam
     this.headGlow.set(0.06 + hl.level * 0.3);
     this.headCore.set(0.15 + hl.level * 0.85);
     this.headBeam.material.uniforms.uLevel.value = hl.level;
@@ -270,6 +294,10 @@ export class ForestScene extends BaseScene {
       const r = radioOn ? 0.9 * flick : 0.25;
       this.radioLight.intensity = 0.3 * hl.level + r;
       this.radioLight.color.copy(_warm).lerp(_screen, r / (r + 0.55 * hl.level + 1e-3));
+      // N1 cold open: the same light throws the headlight glare onto the road
+      const glare = this.headOverride != null;
+      this.radioLight.distance = glare ? 11 : 3.5;
+      if (glare) this.radioLight.intensity = 3 + 5 * hl.level;
     }
     // amber screen: slow pulse, stutters while it crackles; a small glow so it reads from the spawn
     const scr = 0.75 + Math.sin(t * 2.6) * 0.25;
@@ -302,6 +330,25 @@ export class ForestScene extends BaseScene {
       this.caseHi += (near - this.caseHi) * Math.min(1, dt * 4);
       const k = this.caseHi * (0.07 + Math.sin(t * 3) * 0.03);
       for (const m of this.caseMats) m.emissiveIntensity = k;
+    }
+    // N1: the emitter pulses cold blue (light, glow, its own emissive) and a label floats above it
+    if (!this.emitterTaken && this.caseLight) {
+      const beat = Math.pow(0.5 + 0.5 * Math.sin(t * 4.2), 3); // ~0.7 Hz heartbeat-like pulse
+      this.caseLight.intensity = 0.7 + beat * 1.3;
+      if (this.caseBeam) {
+        const near = THREE.MathUtils.clamp((g.player.position.distanceTo(this.casePos) - 2) / 6, 0.15, 1); // thin out up close
+        this.caseBeam.material.opacity = (0.05 + beat * 0.11) * near;
+      }
+      this.caseGlow?.set(0.55 + beat * 0.45);
+      for (const m of this.caseEmitterMats ?? []) m.emissiveIntensity = 0.6 + beat * 1.6;
+      if (this.caseLabel) {
+        const d = g.player.position.distanceTo(this.casePos);
+        // fades in from 26 m, out again inside 3 m (the HUD prompt takes over)
+        const o = THREE.MathUtils.clamp((26 - d) / 6, 0, 1) * THREE.MathUtils.clamp((d - 2.2) / 1.2, 0, 1) * (g.state === 'playing' ? 1 : 0);
+        this.caseLabel.material.opacity = o * (0.8 + beat * 0.2);
+        this.caseLabel.visible = o > 0.01;
+        this.caseLabel.position.y = this.caseLabelY + Math.sin(t * 1.6) * 0.04;
+      }
     }
 
     // Recharge cells: bob, spin, auto-pickup when walked over.
@@ -399,10 +446,13 @@ export class ForestScene extends BaseScene {
     g.dialogue.play('f_elias_01');
     g.dialogue.play('f_mara_02', {
       onStart: () => {
-        g.objectives.set('dead-air', 'Follow the signal', 'DEAD AIR');
+        // N1: the emitter first (it is 18 m up the road), the signal after
+        if (!this.emitterTaken && !this.echoFired) g.objectives.set('take-emitter');
+        else g.objectives.set('dead-air', 'Follow the signal', 'DEAD AIR');
         if (!this.scannerUsed) g.ui.setHint('[R] SCANNER');
       },
     });
+    if (!this.emitterTaken) g.dialogue.play('n_gun_reveal');
   }
 
   /** Broken "...Dad?..." from the hood (3D); the first one counts as the radio speaking (≤10 s rule). */
@@ -428,12 +478,24 @@ export class ForestScene extends BaseScene {
     if (this.casePick) g.interaction.unregister(this.casePick);
     g.viewModel.setHidden(false);
     g.weapon.unlock();
+    if (this.caseLight) this.caseLight.intensity = 0; // the light stays in the scene (no shader recompile)
+    if (this.caseLabel) this.caseLabel.visible = false;
+    if (this.caseBeam) this.caseBeam.visible = false;
     if (silent) return;
     g.mark('emitter_pickup');
+    events.emit('gun:pickup');
     g.audio.staticBurst(0.25, 0.1, 5000);
     g.ui.toast('SIGNAL EMITTER · [LMB] FIRE');
+    g.dialogue.clear();
+    g.dialogue.play('n_gun_pickup');
     g.dialogue.play('f_elias_02');
     if (g.objectives.current?.id === 'first-echo-weapon') g.objectives.set('first-echo');
+    else if (g.objectives.current?.id === 'take-emitter') {
+      g.objectives.complete('take-emitter');
+      g.objectives.set('dead-air', 'Follow the signal', 'DEAD AIR');
+    }
+    // N1: the first fight comes to you, 5–8 s later
+    if (!this.echoFired) this.echoAt = this.clock + FIRST_ECHO_DELAY[0] + Math.random() * (FIRST_ECHO_DELAY[1] - FIRST_ECHO_DELAY[0]);
     g.checkpoints.save();
   }
 
@@ -459,23 +521,139 @@ export class ForestScene extends BaseScene {
     g.dialogue.play('f_unknown_01');
   }
 
-  #triggerEcho() {
+  /** position: null = the tower spot (walked into the trigger); a point = N1 early Echo in front of the player. */
+  #triggerEcho(position = null) {
     const g = this.game;
     this.echoFired = true;
     this.echoState = 'active';
+    this.earlyEcho = !!position;
     g.mark('echo_trigger');
     g.flashlight.flicker = 1.2; // the light stutters as it arrives
     g.audio.staticBurst(0.9, 0.22, 600);
-    events.emit('echo_first_encounter', { position: ECHO_POS.clone() });
+    events.emit('echo_first_encounter', { position: (position ?? ECHO_POS).clone() });
     g.objectives.complete('dead-air');
+    g.objectives.complete('take-emitter');
     g.objectives.set(this.emitterTaken ? 'first-echo' : 'first-echo-weapon'); // no weapon yet: the crate first
+    if (this.emitterTaken) this.#showShootHint();
   }
 
   #spawnEcho(position) {
     if (this.echo && !this.echo.dead) return;
     const p = this.game.player.position;
     const yaw = Math.atan2(p.x - position.x, p.z - position.z); // facing the player
-    this.echo = this.game.enemies.spawnEcho({ position, yaw, patrolRadius: 4 });
+    if (this.earlyEcho) {
+      // N1: claws out of the road in front of Elias, knows where he is, walks in slowly
+      this.echo = this.game.enemies.spawnEcho({ position, yaw, patrolRadius: 2, aware: true, emerge: { mode: 'ground' } });
+      this.echo.cfg.chaseSpeed = FIRST_ECHO_SPEED;
+      this.echo.cfg.ignoreLight = true; // the torch would halve an already slow walk
+      events.emit('enemy:emerge', { position: position.clone() });
+    } else this.echo = this.game.enemies.spawnEcho({ position, yaw, patrolRadius: 4 });
+  }
+
+  /** In front of the player (camera heading if it looks down the road, else straight down the road), on the road. */
+  #firstEchoPoint() {
+    const g = this.game;
+    const p = g.player.position;
+    const f = g.camera.getWorldDirection(new THREE.Vector3()).setY(0);
+    if (f.lengthSq() < 1e-4 || f.normalize().z > -0.8) f.set(0, 0, -1); // not looking down the road (trees, crate, back): straight down it
+    let z = THREE.MathUtils.clamp(p.z + f.z * FIRST_ECHO_DIST, TOWER_Z + 6, Z_START - 4);
+    if (p.z < POI.roadblock.z - 1 && z > POI.roadblock.z - 2.5) z = Math.min(p.z - 6, POI.roadblock.z - 2.5); // never behind the barriers
+    const cx = pathX(z);
+    const x = THREE.MathUtils.clamp(p.x + f.x * FIRST_ECHO_DIST, cx - ROAD_HALF + 0.4, cx + ROAD_HALF - 0.4);
+    return new THREE.Vector3(x, heightAt(x, z), z);
+  }
+
+  #showShootHint() {
+    if (this.shootHinted) return;
+    this.shootHinted = this.shootHint = true;
+    const g = this.game;
+    g.ui.setHint('[LMB] FIRE · AIM AT THE STATIC');
+    g.dialogue.play('n_gun_hint');
+    setTimeout(() => this.shootHint && this.#clearShootHint(), 12000);
+  }
+
+  #clearShootHint() {
+    this.shootHint = false;
+    this.game.ui.setHint(null);
+  }
+
+  /** N1: the emitter crate announces itself (pulse sound, objective arrow target) once play starts. */
+  #revealEmitter() {
+    this.revealPending = false;
+    if (this.emitterTaken || !this.casePos) return;
+    events.emit('gun:reveal', { position: this.casePos.clone().setY(this.casePos.y + 1.3), state: 'start' });
+  }
+
+  // --- N1 cold open + OPENING cutscene -----------------------------------------------------
+  #prepareColdOpen() {
+    if (this.cold || !this.headLens) {
+      this.revealPending = true;
+      return;
+    }
+    const g = this.game;
+    this.revealPending = false; // after the cold open (+ OPENING)
+    const cz = this.carPos.z - 6.5;
+    const cx = pathX(cz) + 0.6;
+    this.cold = new ColdOpen(g, {
+      headlight: this.headLens,
+      nose: this.carNose,
+      camera: new THREE.Vector3(cx, heightAt(cx, cz) + 1.25, cz), // on the road ahead of the car, looking into the beam
+      setHeadlight: (v) => (this.headOverride = v),
+      onDone: () => this.#afterColdOpen(),
+    });
+  }
+
+  async #afterColdOpen() {
+    const g = this.game;
+    if (g.state === 'cinematic') g.state = 'playing';
+    g.ui.setHudVisible(true);
+    await this.#playCutscene('OPENING');
+    this.revealPending = true;
+  }
+
+  /** Plays a cutscene from src/data/cutscenes.js if the player exists (feature-detected); never throws. */
+  async #playCutscene(id) {
+    const g = this.game;
+    const load = CUTSCENE_MODULE['../systems/Cutscene.js'];
+    const host = g.cutscenes ?? g.cutscene;
+    if (!host?.play && !load) return false;
+    try {
+      let run;
+      if (host?.play) run = host.play(id);
+      else {
+        const m = await load();
+        if (typeof m.playCutscene === 'function') run = m.playCutscene(g, id);
+        else if (typeof m.Cutscene === 'function') run = new m.Cutscene(g).play?.(id);
+        else if (typeof m.default === 'function') run = new m.default(g).play?.(id);
+      }
+      await Promise.race([Promise.resolve(run), new Promise((r) => setTimeout(r, 45000))]);
+      return true;
+    } catch (e) {
+      console.warn('[forest] cutscene', id, 'skipped:', e?.message);
+      return false;
+    } finally {
+      if (g.state === 'cinematic' && !g.endings?.active) g.state = 'playing';
+      g.cameraOverride = null;
+      g.ui.setHudVisible(true);
+    }
+  }
+
+  /** Camera anchors for src/data/cutscenes.js (docs/CUTSCENES.md). */
+  cutsceneAnchor(id) {
+    const sp = this.spawn.position;
+    const tower = new THREE.Vector3(TOWER_X, 20, TOWER_Z);
+    const toTower = tower.clone().sub(sp).setY(0).normalize();
+    const eye = sp.clone().add(new THREE.Vector3(0, 1.6, 0));
+    const radio = this.radioWorld ?? sp;
+    switch (id) {
+      case 'forest.sky': return { position: sp.clone().addScaledVector(toTower, -6).setY(sp.y + 14), target: tower };
+      case 'forest.radio': return { position: radio.clone().add(sp.clone().sub(radio).setY(0).normalize().multiplyScalar(0.9)).setY(radio.y + 0.25), target: radio.clone() };
+      case 'forest.car_wide': return { position: this.carPos.clone().addScaledVector(toTower, 7).setY(this.carPos.y + 1.8), target: this.carPos.clone().setY(this.carPos.y + 0.8) };
+      case 'forest.car_door': return { position: sp.clone().add(new THREE.Vector3(0, 0.6, 0)), target: radio.clone() };
+      case 'forest.eye': return { position: eye, target: eye.clone().add(new THREE.Vector3(-Math.sin(this.spawn.yaw), Math.tan(this.spawn.pitch ?? 0), -Math.cos(this.spawn.yaw))) };
+      case 'forest.tower': return { position: tower, target: tower };
+      default: return null;
+    }
   }
 
   #afterEcho() {
@@ -497,9 +675,10 @@ export class ForestScene extends BaseScene {
         return this.radioProp?.visible ? this.radioProp.getWorldPosition(_objT) : null;
       case 'dead-air':
         return this.#guidePoint();
+      case 'take-emitter':
       case 'first-echo-weapon': {
         const x = pathX(CASE_Z) + POI.supplyCase.off;
-        return _objT.set(x, heightAt(x, CASE_Z) + 0.5, CASE_Z);
+        return _objT.set(x, heightAt(x, CASE_Z) + 1.4, CASE_Z);
       }
       case 'first-echo':
       case 'below-zero': {
@@ -685,6 +864,9 @@ export class ForestScene extends BaseScene {
     const lensW = car.localToWorld(lensPos.clone().add(new THREE.Vector3(0, 0, -0.05)));
     this.headGlow = this.glows.add(lensW, new THREE.Color(1.0, 0.78, 0.5), 0.75, { opacity: 0.3 });
     this.headCore = this.glows.add(lensW, new THREE.Color(2.2, 1.8, 1.3), 0.16, { opacity: 0.8, fog: 0.15 });
+    this.headLens = lensW.clone(); // N1 cold open: camera looks into this headlight
+    this.carNose = new THREE.Vector3(0, 0, -1).applyQuaternion(car.quaternion);
+    this.radioWorld = radioWorld.clone();
     const dx = radioWorld.x - spawn.x, dz = radioWorld.z - spawn.z;
     // Crosshair just under the radio: it sits above the [E] prompt, the tower further up.
     const lookPitch = Math.atan2(radioWorld.y - 0.07 - (spawn.y + 1.6), Math.hypot(dx, dz));
@@ -1291,44 +1473,125 @@ export class ForestScene extends BaseScene {
     this.physics.addBox(new THREE.Vector3((rx + c.xMax) / 2, 3, zTop), new THREE.Vector3(c.xMax - rx + 1, 10, 1));
   }
 
-  /** Supply case beside the road holding the signal emitter. */
+  /**
+   * N1: the emitter at eye height beside the road, 18 m from the car: two military crates stacked
+   * with the open supply case on top, the emitter in its foam slot, a cold blue pulsing light,
+   * a glow and a floating "E — Take the Emitter" label (procedural stand if the crate GLB is missing).
+   */
   #buildCase() {
-    if (!this.models.crate) return this.#buildSupplyCase();
-    // Military crate (Poly Haven "Old Military Crate", CC0) with the emitter left on its lid.
     const z = CASE_Z;
     const x = pathX(z) + POI.supplyCase.off;
     const group = new THREE.Group();
-    const crate = mergeGLB(this.models.crate).scene;
-    crate.scale.setScalar(1.1); // ~0.9 m long, 0.33 m tall
+    group.position.set(x, heightAt(x, z) + 0.01, z);
+    group.rotation.set(0, Math.PI / 2 - 0.45, 0); // the open side to the road and a little toward the car
+    this.root.add(group);
+    this.farCull.push(group);
     const mats = [];
-    crate.traverse((o) => {
+    let top = 0;
+    const tune = (o) => {
       if (!o.isMesh) return;
       o.material = o.material.clone();
-      // soft highlight when in reach: the albedo itself glows a little (cool tint), see update()
-      Object.assign(o.material, { emissiveMap: o.material.map, emissiveIntensity: 0 });
-      o.material.color.multiplyScalar(0.62); // olive drab, not lemon under the torch
+      Object.assign(o.material, { emissiveMap: o.material.map ?? null, emissiveIntensity: 0 });
+      o.material.color.multiplyScalar(0.62);
       o.material.roughness = Math.max(o.material.roughness ?? 1, 0.85);
-      o.material.emissive.setRGB(0.55, 0.75, 1.0);
+      o.material.emissive?.setRGB(0.55, 0.75, 1.0);
       addRim(o.material);
       o.castShadow = o.receiveShadow = true;
       mats.push(o.material);
+    };
+    if (this.models.crate) {
+      // Military crates (Poly Haven "Old Military Crate", CC0) as the stand: big one, a smaller one turned on it
+      for (const [scale, ry, dx] of [[1.75, 0, 0], [1.45, 0.22, 0.04]]) {
+        const crate = mergeGLB(this.models.crate).scene;
+        crate.scale.setScalar(scale);
+        crate.rotation.y = ry;
+        crate.position.set(dx, top, 0);
+        crate.traverse(tune);
+        group.add(crate);
+        crate.updateMatrixWorld(true);
+        top = new THREE.Box3().setFromObject(crate).max.y - group.position.y;
+      }
+    } else {
+      const stand = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.95, 0.75), new THREE.MeshStandardMaterial({ color: 0x3d4133, roughness: 0.9 }));
+      stand.position.y = 0.475;
+      tune(stand);
+      group.add(stand);
+      top = 0.95;
+    }
+    // the open supply case on top, lid thrown back, emitter in the foam slot (barrel toward the road)
+    const c = buildSupplyCase(this.rng);
+    c.group.remove(c.lid);
+    bakeColors(c.group, (m) => m.map);
+    bakeColors(c.lid, (m) => m.map);
+    c.group.add(c.lid);
+    c.lid.rotation.x = -1.95;
+    c.materials.forEach((m) => {
+      m.color?.multiplyScalar(0.5); // dark case: the blue emitter is the brightest thing on the stand
+      m.roughness = Math.max(m.roughness ?? 1, 0.7);
+      addRim(m);
     });
-    group.add(crate);
-    const top = new THREE.Box3().setFromObject(crate).max.y;
+    c.group.position.set(0, top + 0.005, 0);
+    group.add(c.group);
     const emitter = this.#caseEmitterModel();
-    emitter.position.set(0.04, top + 0.045, 0.02);
-    emitter.rotation.set(0, 0.5, Math.PI / 2); // on its side, barrel across the lid
-    group.add(emitter);
-    group.position.set(x, heightAt(x, z) + 0.01, z);
-    group.rotation.set(0.02, 0.35, 0.03); // long side to the road
-    this.root.add(group);
-    this.farCull.push(group);
+    emitter.scale.multiplyScalar(1.6); // reads from the road (the held one is closer to the eye)
+    emitter.position.copy(c.slot).add(new THREE.Vector3(0, 0.05, 0.02));
+    emitter.rotation.set(-Math.PI / 2 + 0.25, 0, Math.PI / 2); // in the slot, tipped up toward the player
+    c.group.add(emitter);
+    this.caseEmitterMats = [];
+    emitter.traverse((o) => {
+      if (!o.isMesh || !o.material.emissive) return;
+      o.material.emissive.setRGB(0.25, 0.55, 1.0);
+      this.caseEmitterMats.push(o.material);
+    });
+    group.updateMatrixWorld(true);
     this.caseEmitter = emitter;
+    this.caseLid = c.lid;
     this.caseMats = mats;
     this.caseHi = 0;
     this.casePos = group.position.clone();
-    this.physics.addBox(group.position.clone().setY(group.position.y + 0.17), new THREE.Vector3(0.92, 0.34, 0.6), group.quaternion);
-    this.#casePickup(group, top + 0.12, 0.6);
+    const caseTop = top + 0.36; // ≈1.35 m: eye height for a 1.7 m Elias
+    this.physics.addBox(group.position.clone().setY(group.position.y + top / 2), new THREE.Vector3(1.4, top, 0.95), group.quaternion);
+    this.physics.addBox(group.localToWorld(new THREE.Vector3(0, top + 0.2, 0)), new THREE.Vector3(0.6, 0.4, 0.95), group.quaternion);
+    // cold blue light (always in the scene: switching it off never recompiles shaders)
+    this.caseLight = new THREE.PointLight(0x6fa8ff, 1.2, 8, 2);
+    this.caseLight.position.set(0, caseTop + 0.9, 0.6);
+    group.add(this.caseLight);
+    // signal beacon: a thin pulsing shaft of cold light above the case, visible over the roadblock
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.03, 5, 10, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x5f9dff, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    beam.position.set(group.position.x, group.position.y + caseTop + 2.55, group.position.z);
+    this.root.add(beam);
+    this.caseBeam = beam;
+    // floating label, readable from ~20 m, fades in as you come up the road
+    this.caseLabel = this.#label('E — Take the Emitter');
+    this.caseLabelY = group.position.y + caseTop + 1.15; // over the roadblock sign from the car
+    this.caseLabel.position.set(group.position.x + 0.3, this.caseLabelY, group.position.z);
+    this.root.add(this.caseLabel);
+    this.#casePickup(group, caseTop, 1.6);
+  }
+
+  /** World-space text label (canvas sprite, no fog, drawn over the scene's haze). */
+  #label(text) {
+    const cv = document.createElement('canvas');
+    cv.width = 512;
+    cv.height = 96;
+    const ctx = cv.getContext('2d');
+    ctx.font = '700 54px Rajdhani, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(90,150,255,0.9)';
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#e6f0ff';
+    ctx.fillText(text, 256, 50);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, opacity: 0 }));
+    sp.scale.set(2.2, 0.41, 1);
+    sp.renderOrder = 10;
+    sp.visible = false;
+    return sp;
   }
 
   #caseEmitterModel() {
@@ -1344,9 +1607,9 @@ export class ForestScene extends BaseScene {
   /** Faint blue glow above the emitter + the pickup volume. */
   #casePickup(group, glowY, glowSize) {
     group.updateMatrixWorld(true);
-    this.caseGlow = this.glows.add(group.localToWorld(new THREE.Vector3(0, glowY - 0.06, 0)), new THREE.Color(0.25, 0.55, 1.1), glowSize * 0.75, { opacity: 0.35 });
-    const pick = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.7, 0.7), new THREE.MeshBasicMaterial({ visible: false }));
-    pick.position.y = 0.3;
+    this.caseGlow = this.glows.add(group.localToWorld(new THREE.Vector3(0, glowY - 0.06, 0)), new THREE.Color(0.25, 0.55, 1.2), glowSize * 0.75, { opacity: 0.5, fog: 0.4 });
+    const pick = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.7, 0.8), new THREE.MeshBasicMaterial({ visible: false }));
+    pick.position.y = glowY - 0.25; // around the open case on top of the stand
     group.add(pick);
     this.casePick = this.interactable(pick, {
       prompt: 'Take the signal emitter', distance: 2.9, once: true,
@@ -1356,31 +1619,6 @@ export class ForestScene extends BaseScene {
         this.#takeEmitter();
       },
     });
-  }
-
-  /** Fallback when military_crate.glb is missing: the procedural supply case. */
-  #buildSupplyCase() {
-    const c = buildSupplyCase(this.rng);
-    c.group.remove(c.lid);
-    bakeColors(c.group, (m) => m.map);
-    bakeColors(c.lid, (m) => m.map);
-    c.group.add(c.lid);
-    c.group.traverse((o) => o.isMesh && o.material.vertexColors && c.materials.push(o.material));
-    const z = CASE_Z;
-    const x = pathX(z) + POI.supplyCase.off;
-    c.group.position.set(x, heightAt(x, z) + 0.015, z);
-    c.group.rotation.set(0, Math.PI / 2 - 0.25, 0.03); // lid hinge away from the road
-    c.materials.forEach(addRim);
-    const emitter = this.#caseEmitterModel();
-    emitter.position.copy(c.slot);
-    emitter.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
-    c.group.add(emitter);
-    this.root.add(c.group);
-    this.farCull.push(c.group);
-    this.caseEmitter = emitter;
-    this.caseLid = c.lid;
-    this.physics.addBox(c.group.position.clone().setY(c.group.position.y + 0.2), new THREE.Vector3(0.6, 0.4, 0.95));
-    this.#casePickup(c.group, 0.45, 1.3);
   }
 
   /** Two blue recharge cells: one past the case, one on the way to the cabin. */

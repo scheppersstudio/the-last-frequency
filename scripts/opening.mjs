@@ -140,18 +140,23 @@ try {
 
   // 3. Follow the trail to the supply case, take the emitter
   s = await state();
-  const [cx, , cz] = s.caseAt;
+  const [cx, cy, cz] = s.caseAt;
   await walkPath(cz + 2.2);
   await walkTo(cx + 1.1, cz + 0.5, 0.35);
   await page.keyboard.press('KeyR'); // close the scanner (radio back on the belt)
-  await aim((q) => yawTo(q, cx, cz), (q) => pitchTo(q, cx, 0.3, cz));
+  await aim((q) => yawTo(q, cx, cz), (q) => pitchTo(q, cx, cy, cz)); // N1: the case sits on a stand at eye height
   await until(() => window.__game.interaction.focused?.prompt === 'Take the signal emitter', 'emitter prompt', 10_000);
   await page.keyboard.press('KeyE');
   await until(() => window.__game.weapon.unlocked && window.__game.viewModel.current === 'emitter', 'emitter held', 10_000);
 
-  // 4. On to the tower: the Echo trigger
-  await walkPath(-60, (q) => q.m.echo_trigger !== undefined);
+  // 4. N1: the first Echo comes to us 5–8 s after the pickup, in front: turn down the road and wait
+  const picked = (await state()).t;
+  await aim((q) => yawTo(q, pathX(q.z - 12), q.z - 12), () => 0);
+  await until(() => window.__game.metrics.echo_trigger !== undefined, 'early Echo (5–8 s after the pickup)', 12_000);
   await until(() => window.__game.enemies.list.length > 0, 'Echo spawn', 10_000);
+  const echoDelay = (await state()).t - picked;
+  console.log(`[opening] first Echo ${echoDelay.toFixed(1)} s after the emitter pickup`);
+  if (echoDelay > 9) throw new Error(`first Echo came ${echoDelay.toFixed(1)} s after the pickup (want 5–8 s)`);
 
   // 5. Fight: aim at the Echo's chest and fire when lined up
   let shots = 0;
