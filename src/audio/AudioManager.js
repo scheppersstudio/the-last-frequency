@@ -18,7 +18,7 @@ const jitter = (r = 0.06) => 1 + (Math.random() * 2 - 1) * r;
 const EXPLORE = { forest: 'music_explore_forest', facility: 'music_explore_facility', reactor: 'music_explore_reactor' };
 /** Per-track trims (the generated tracks range from -14.5 to -28 dB mean; forest explore is the reference). */
 const TRIM = { music_explore_facility: 0.5, music_tension: 0.6, music_finale: 0.45, music_boss: 0.5 };
-const BASE = { music_menu: 0.8, music_tension: 0.6, music_finale: 0.65, music_boss: 0.7, music_ending_a: 0.7, music_ending_b: 0.7, explore: 0.38 };
+const BASE = { music_menu: 1.0, music_tension: 0.6, music_finale: 0.65, music_boss: 0.7, music_ending_a: 0.7, music_ending_b: 0.7, explore: 0.38 };
 
 /** Enemy sound sets per kind (Enemy.kind). Brute / Crawler / boss are planned: the files already exist. */
 const KINDS = {
