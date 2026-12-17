@@ -756,6 +756,34 @@ export function fixClipUnits(gltf) {
       }
     }
   }
+  stripRootMotion(gltf);
+}
+
+/**
+ * The Tripo Walk/Run clips of the Listener (and Brute) carry the Hip bone metres forward and snap it
+ * back every loop: the body (and the boss crystals on its spine) jumped away from the collider.
+ * Removes each travelling axis' linear drift and centres it on the rest pose (the bob stays).
+ */
+function stripRootMotion(gltf) {
+  const hip = gltf.scene.getObjectByName('Hip');
+  if (!hip) return;
+  const rest = hip.position.toArray();
+  for (const clip of gltf.animations) {
+    const t = clip.tracks.find((x) => x.name === 'Hip.position');
+    if (!t || t.times.length < 2) continue;
+    const v = t.values;
+    const n = t.times.length;
+    const t0 = t.times[0];
+    const span = t.times[n - 1] - t0;
+    for (let a = 0; a < 3; a++) {
+      const drift = v[(n - 1) * 3 + a] - v[a];
+      if (Math.abs(drift) < 0.15) continue;
+      let sum = 0;
+      for (let i = 0; i < n; i++) sum += v[i * 3 + a] -= (drift * (t.times[i] - t0)) / span;
+      const off = sum / n - rest[a];
+      for (let i = 0; i < n; i++) v[i * 3 + a] -= off;
+    }
+  }
 }
 
 // --- static/glitch overlay for the textured GLB material ----------------------------
@@ -787,18 +815,19 @@ export function glitchMaterial(src, look = LOOKS.echo) {
     uRimColor: { value: new THREE.Color(...look.rim) }, uDust: { value: look.dusty ? 1 : 0 },
     uObjScale: { value: 1 },
   };
+  u.uShift = { value: look === LOOKS.listener ? 0 : 1 }; // the boss flickers, never shifts
   m.userData.glitch = u;
   m.customProgramCacheKey = () => 'echo-glitch-13c';
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uGlitch; uniform float uObjScale; varying vec3 vGlW; varying vec3 vObj;')
+      .replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uGlitch; uniform float uObjScale; uniform float uShift; varying vec3 vGlW; varying vec3 vObj;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position * uObjScale;')
       .replace('#include <skinning_vertex>', /* glsl */ `#include <skinning_vertex>
         {
           float band = step(0.9, fract(sin(floor(transformed.y * 7.0) * 91.7 + floor(uTime * 8.0) * 13.1) * 4375.5));
-          transformed.x += band * (0.006 + uGlitch * 0.1) * sin(uTime * 60.0 + transformed.y * 20.0);
-          transformed.z += band * (0.004 + uGlitch * 0.07) * cos(uTime * 47.0);
+          transformed.x += uShift * band * (0.006 + uGlitch * 0.1) * sin(uTime * 60.0 + transformed.y * 20.0);
+          transformed.z += uShift * band * (0.004 + uGlitch * 0.07) * cos(uTime * 47.0);
         }
         vGlW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader

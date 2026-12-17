@@ -191,7 +191,7 @@ export class Listener extends Echo {
     // signal distortion: the figure skips sideways for a frame now and then; the cracked core
     // flickers like a bad carrier, and fades with the dissolve
     const skip = Math.random() < (this.state === 'detect' || this.state === 'stunned' ? 0.12 : 0.025);
-    p.torso.position.x = skip ? (Math.random() - 0.5) * 0.12 : 0;
+    p.torso.position.x = skip && this.kind !== 'boss' ? (Math.random() - 0.5) * 0.12 : 0;
     if (p.glow) {
       const fl = (0.8 + Math.sin(t * 13) * Math.sin(t * 3.1) * 0.2) * (Math.random() < 0.04 ? 0.3 : 1) * (this.heardNow ? 1.4 : 1);
       p.glow.color.setRGB(0.35 * fl, 1.1 * fl, 2.4 * fl);
