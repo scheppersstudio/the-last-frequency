@@ -33,7 +33,17 @@ export const ECHO_CFG = {
   emergeTime: 1.9, // clawing out of the ground / a wall (s)
   cannonDamage: 3, // hits dealt by one charged Resonance Cannon beam (kills an Echo)
   ignoreLight: false, // true: the flashlight does not slow it
+  // N2 hearing (blind: src/systems/NoiseSystem.js)
+  hearMul: 1, // scales every noise radius for this kind
+  alertDist: 4.5, // a player noise closer than this = hunt at once
+  loudNoise: 12, // a player noise with a radius this big (sprint, shot, landing) = hunt
+  investigateSpeed: 1.8,
+  searchTime: 6,
+  lockTime: 2.5, // s it tracks the player after the alert without hearing more
+  touch: 1.3, // brushing past it (any noise at all)
 };
+/** States without their own clip list borrow another state's. */
+const CLIP_ALIAS = { investigate: 'patrol', search: 'idle', probe: 'idle', grab: 'attack', listen: 'idle', alert: 'detect' };
 
 /** Clip names in the GLB (Tripo: Idle, Walk, Run, Attack, Hit, Twitch, Shamble; Listener adds Roar). */
 const CLIP_PATTERNS = {
@@ -89,7 +99,7 @@ export class Echo extends Enemy {
   static EYE_BAND = [0.05, 0.075];
   /** Which clip each state plays (first existing wins). */
   static STATE_CLIPS = {
-    idle: ['idle'], patrol: ['shamble', 'walk'], detect: ['idle'], chase: ['run', 'walk', 'shamble'],
+    idle: ['idle'], patrol: ['shamble', 'walk'], detect: ['alert', 'idle'], investigate: ['walk', 'shamble'], probe: ['listen', 'idle'], chase: ['run', 'walk', 'shamble'],
     attack: ['attack'], stunned: ['hit', 'idle'], dissolve: ['hit', 'idle'], emerge: ['shamble', 'walk'],
     // stealth states (N3 clips Listen / Search / Alert / Grab; Idle where a rig has none)
     listen: ['listen', 'idle'], search: ['search', 'idle'], alert: ['alert', 'idle'], grab: ['grab', 'attack'], qte: ['grab', 'attack'],
@@ -343,7 +353,8 @@ export class Echo extends Enemy {
 
   #playClip(state) {
     if (!this.clips) return;
-    const keys = this.constructor.STATE_CLIPS[state] ?? ['idle'];
+    const SC = this.constructor.STATE_CLIPS;
+    const keys = SC[state] ?? SC[CLIP_ALIAS[state]] ?? ['idle'];
     let key = keys.find((k) => this.clips[k] && (!this.clips[k].pose || state === 'stunned' || state === 'dissolve'));
     key ??= this.clips.walk ? 'walk' : Object.keys(this.clips)[0];
     if (!key) return;
@@ -381,7 +392,13 @@ export class Echo extends Enemy {
   onStateChange(state) {
     this.#playClip(state);
     const audio = this.game.audio;
-    if (state === 'detect') audio.screech(0.12);
+    if (state === 'detect') {
+      audio.screech(0.12);
+      this.lockT = this.cfg.lockTime ?? 2.5;
+      if (this.kind !== 'boss') events.emit('echo:alert', { position: this.feet.clone(), enemy: this });
+    }
+    if (state === 'search') this.clickT = 0.4;
+    if (state !== 'investigate' && state !== 'probe') this.lured = state === 'search' ? this.lured : false;
     if (state === 'attack') this.struck = false;
     if (state === 'idle') {
       this.pauseFor = this.cfg.pause[0] + Math.random() * (this.cfg.pause[1] - this.cfg.pause[0]);
@@ -399,6 +416,7 @@ export class Echo extends Enemy {
     this.hits += amount;
     this.hitFlash = 1;
     this.lastSeen = 0;
+    this.lockT = Math.max(this.lockT ?? 0, 1.5); // it felt where that came from
     this.target.copy(this.game.player.position);
     this.game.audio.staticBurst(0.35, 0.28, 2600);
     events.emit('enemy:hit', { enemy: this, hits: this.hits, point });
@@ -417,30 +435,142 @@ export class Echo extends Enemy {
     }
   }
 
-  // --- perception hooks (overridden by the Listener) ------------------------------
-
-  /** True when the player is detected this tick (sight or sprint noise). */
-  sense(dist) {
-    const C = this.cfg;
-    const player = this.game.player;
-    this.sightTimer -= 1 / 60;
-    if (this.sightTimer <= 0) {
-      this.sightTimer = 0.15;
-      this.canSeeCached = this.#canSee(dist, this.state === 'chase' || this.state === 'attack');
-    }
-    const hears = player.sprinting && player.horizontalSpeed > 1 && dist < C.hearSprint;
-    return this.canSeeCached || hears;
+  /** N2: pushed back (QTE break-free); stops at walls. */
+  shove(dir, dist) {
+    if (!this.collider) return;
+    this.controller.computeColliderMovement(this.collider, { x: dir.x * dist, y: 0, z: dir.z * dist });
+    const m = this.controller.computedMovement();
+    this.pos.x += m.x;
+    this.pos.z += m.z;
+    this.body.setNextKinematicTranslation(this.pos);
   }
 
-  /** Where the chase heads (the Echo sees you, so: you). */
+  // --- perception hooks (overridden by the Listener) ------------------------------
+
+  /**
+   * N2: blind. True when it hears the player this tick (NoiseSystem: footsteps, sprint, shots,
+   * landings, the scanner's static, breath) or is still locked on after its alert. Other sounds (a
+   * lure) land in this.heardNoise and are handled by react() / the stealth states.
+   */
+  sense(dist) {
+    const g = this.game;
+    const n = g.noise ? g.noise.hear(this, this.cfg.hearMul ?? 1) : null;
+    this.heardNoise = n;
+    if (this.lockT > 0 && !g.hiding?.hidden) return true;
+    if (n?.player) return true;
+    return dist < this.cfg.touch && (g.noise?.radius ?? 1) > 0;
+  }
+
+  /** A sound reached it while idle / patrolling / searching: hunt (close or loud) or go and listen. */
+  react(dist, sensed) {
+    const n = this.heardNoise;
+    if (this.constructor.BLIND_AI === false) return sensed && this.setState('detect');
+    if (n && !n.player) return this.investigate(n.pos, n.kind === 'lure');
+    if (!sensed) return;
+    if (this.#wantsHunt(dist, n)) this.setState('detect');
+    else this.investigate(n?.pos ?? this.game.player.position);
+  }
+
+  #wantsHunt(dist, n) {
+    const C = this.cfg;
+    if (this.lockT > 0) return true;
+    if (!n?.player) return dist < C.touch;
+    return dist < C.alertDist || (n.r >= C.loudNoise && n.kind !== 'move') || (n.kind === 'move' && n.r >= C.loudNoise && dist < n.r * 0.6);
+  }
+
+  /** Walk over to a sound (lured: a frequency beacon, it hurries). */
+  investigate(pos, lured = false) {
+    this.target.copy(pos);
+    this.lured = lured;
+    this.probeSpot = null;
+    if (this.state !== 'investigate') this.setState('investigate');
+  }
+
+  /** Where the chase heads: the player while it is locked on / hearing them, else the last sound. */
   chasePoint() {
-    return this.game.player.position;
+    return this.lockT > 0 || this.lastSeen < 0.3 ? this.game.player.position : this.target;
   }
 
   /** Called each chase tick; return a state name to switch to. */
-  chaseCheck(dist) {
-    if (this.lastSeen > this.cfg.loseTime && dist > 10) return 'patrol';
+  chaseCheck(dist, toTarget) {
+    const n = this.heardNoise;
+    if (n?.kind === 'lure' && this.lastSeen > 0.5) {
+      this.target.copy(n.pos);
+      this.lured = true;
+      return 'investigate';
+    }
+    if (this.lastSeen > 1.0 && toTarget < 1.3) return 'search';
+    if (this.lastSeen > this.cfg.loseTime) return 'search';
     return null;
+  }
+
+  /** Investigate / search / probe (a hiding spot) / grab (QTE): base stealth states. */
+  stealthState(dt, dist, sensed) {
+    const C = this.cfg;
+    const g = this.game;
+    const n = this.heardNoise;
+    switch (this.state) {
+      case 'investigate': {
+        if (sensed && this.#wantsHunt(dist, n)) {
+          this.setState('detect');
+          return { move: 0, face: _to };
+        }
+        if (n && (!n.player || sensed) && !this.probeSpot) this.target.copy(n.pos); // follow the newest sound
+        const to = _dir.subVectors(this.target, this.feet).setY(0);
+        if (to.length() < (this.probeSpot ? 0.9 : 1.3) || this.stateTime > 14) {
+          this.setState(this.probeSpot ? 'probe' : 'search');
+          return { move: 0, face: null };
+        }
+        return { move: this.lured ? C.chaseSpeed * 0.75 : C.investigateSpeed, face: to };
+      }
+      case 'search': {
+        if (sensed || (n && !n.player)) {
+          this.react(dist, sensed);
+          if (this.state !== 'search') return { move: 0, face: null };
+        }
+        this.clickT -= dt;
+        if (this.clickT <= 0) {
+          this.clickT = 1.2 + Math.random() * 0.8;
+          events.emit('echo:search', { position: this.feet.clone().setY(this.feet.y + C.height * 0.85), enemy: this });
+        }
+        // a hiding spot close by: it may go and check it (src/systems/Hiding.js)
+        if (!this.probed && this.stateTime > 1.2) {
+          this.probed = true;
+          const spot = g.hiding?.spotToProbe(this);
+          if (spot) {
+            this.investigate(spot.front);
+            this.probeSpot = spot;
+            return { move: 0, face: null };
+          }
+        }
+        this.yaw += Math.sin(this.stateTime * 1.3) * dt * 0.9; // head and chest sweeping
+        if (this.stateTime > C.searchTime) {
+          events.emit('echo:lost', { position: this.feet.clone().setY(this.feet.y + C.height * 0.8), enemy: this });
+          this.probed = false;
+          this.setState('patrol');
+        }
+        return { move: 0, face: null };
+      }
+      case 'probe': {
+        // right outside the spot, listening: a breath gives the player away
+        const spot = this.probeSpot;
+        this.probed = true; // one look per search
+        if (sensed && g.hiding?.hidden && spot && g.hiding.spot === spot) {
+          g.hiding.pullOut(this);
+          return { move: 0, face: null };
+        }
+        if (this.stateTime > 3.2 || !spot) {
+          this.probeSpot = null;
+          this.setState('search');
+          this.stateTime = C.searchTime - 2; // a short last listen, then it gives up
+        }
+        return { move: 0, face: spot ? _dir.subVectors(spot.pos, this.feet).setY(0) : null };
+      }
+      case 'grab':
+        return { move: 0, face: _to }; // the QTE (src/systems/QTE.js) ends it
+      default:
+        return null;
+    }
   }
 
   /** Extra states for subclasses: return {move, face} or null. */
@@ -458,6 +588,7 @@ export class Echo extends Enemy {
     const player = g.player;
     _to.subVectors(player.position, this.feet).setY(0);
     const dist = _to.length();
+    if (this.lockT > 0) this.lockT -= dt;
     const sensed = this.sense(dist);
     if (sensed) {
       this.lastSeen = 0;
@@ -468,8 +599,9 @@ export class Echo extends Enemy {
     let face = null;
     switch (this.state) {
       case 'idle':
-        if (sensed) this.setState('detect');
-        else if (this.stateTime > this.pauseFor) this.setState('patrol');
+        if (sensed || this.heardNoise) this.react(dist, sensed);
+        if (this.state !== 'idle') break;
+        if (this.stateTime > this.pauseFor) this.setState('patrol');
         break;
       case 'patrol':
         _dir.subVectors(this.waypoint, this.feet).setY(0);
@@ -480,7 +612,7 @@ export class Echo extends Enemy {
         }
         move = C.patrolSpeed;
         face = _dir;
-        if (sensed) this.setState('detect');
+        if (sensed || this.heardNoise) this.react(dist, sensed);
         break;
       case 'detect':
         face = _to;
@@ -505,6 +637,8 @@ export class Echo extends Enemy {
         face = _to;
         if (!this.struck && this.stateTime >= C.attackWindup) {
           this.struck = true;
+          // N2: now and then it grabs instead (QTE: mash E) — Echo and Brute only
+          if (dist < C.attackRange + 0.4 && g.qte?.tryGrab(this)) break;
           if (dist < C.attackRange + 0.4) {
             g.health.damage(C.attackDamage, this);
             this.onStrike?.();
@@ -535,7 +669,7 @@ export class Echo extends Enemy {
         if (this.stateTime > C.dissolveTime) this.#remove();
         return;
       default: {
-        const r = this.extraState(dt, dist, sensed);
+        const r = this.extraState(dt, dist, sensed) ?? this.stealthState(dt, dist, sensed);
         if (r) ({ move, face } = r);
         break;
       }
@@ -564,6 +698,40 @@ export class Echo extends Enemy {
     this.body.setNextKinematicTranslation(this.pos);
     this.object.position.set(this.pos.x, this.pos.y - C.halfHeight - C.radius, this.pos.z);
     this.object.rotation.y = this.yaw;
+    this.endStep();
+  }
+
+  /**
+   * N2 render interpolation: AI + physics run at a fixed 60 Hz; each rendered frame draws the enemy
+   * between its last two simulated poses (Game.alpha), so it never stutters or skips when the frame
+   * rate and the physics rate disagree. EnemySystem calls beginStep() before every fixed step.
+   */
+  beginStep() {
+    if (!this.simFeet) return;
+    // from the capsule (the authority: a scripted move of this.pos, e.g. the Sleeper stepping out, wins)
+    const C = this.cfg;
+    this.object.position.set(this.pos.x, this.pos.y - C.halfHeight - C.radius, this.pos.z);
+    this.object.rotation.y = this.simYaw;
+    this.prevFeet.copy(this.simFeet);
+    this.prevYaw = this.simYaw;
+  }
+
+  endStep() {
+    if (!this.simFeet) {
+      this.simFeet = this.object.position.clone();
+      this.prevFeet = this.simFeet.clone();
+      this.prevYaw = this.object.rotation.y;
+    } else this.simFeet.copy(this.object.position);
+    this.simYaw = this.object.rotation.y;
+  }
+
+  #interpolate() {
+    if (!this.simFeet) return;
+    const a = this.game.alpha ?? 1;
+    if (this.prevFeet.distanceToSquared(this.simFeet) > 2.25) return; // a real teleport (Sleeper steps out of its tube)
+    this.object.position.lerpVectors(this.prevFeet, this.simFeet, a);
+    const d = Math.atan2(Math.sin(this.simYaw - this.prevYaw), Math.cos(this.simYaw - this.prevYaw));
+    this.object.rotation.y = this.prevYaw + d * a;
   }
 
   #newWaypoint() {
@@ -584,7 +752,13 @@ export class Echo extends Enemy {
     if (ahead >= 1.6) return;
     const left = this.#free(origin, _ray.copy(desired).applyAxisAngle(THREE.Object3D.DEFAULT_UP, 0.7), 1.6);
     const right = this.#free(origin, _ray.copy(desired).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -0.7), 1.6);
-    desired.applyAxisAngle(THREE.Object3D.DEFAULT_UP, left >= right ? 1.0 : -1.0);
+    // N2: keep the chosen side for a moment (it flip-flopped every step along railings: a sideways jitter)
+    const now = this.game.playTime;
+    if (!(now < this.avoidUntil)) {
+      this.avoidSide = left >= right ? 1 : -1;
+      this.avoidUntil = now + 0.6;
+    }
+    desired.applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.avoidSide);
   }
 
   #free(origin, dir, len) {
@@ -612,6 +786,7 @@ export class Echo extends Enemy {
   update(dt) {
     if (this.dead) return;
     const g = this.game;
+    this.#interpolate();
     // Flashlight: a steady beam on it slows it down
     const fl = g.flashlight;
     _ray.set(this.pos.x, this.pos.y + 0.4, this.pos.z).sub(g.camera.position);
@@ -812,12 +987,16 @@ function stripRootMotion(gltf) {
     const t0 = t.times[0];
     const span = t.times[n - 1] - t0;
     for (let a = 0; a < 3; a++) {
+      // N2: close the loop on every axis (Walk's vertical/side residue popped at each wrap, ~0.25 m on the boss)
       const drift = v[(n - 1) * 3 + a] - v[a];
+      if (Math.abs(drift) > 1e-4) for (let i = 0; i < n; i++) v[i * 3 + a] -= (drift * (t.times[i] - t0)) / span;
       if (Math.abs(drift) < 0.15) continue;
+      // the travel axis: centred on the rest pose, and only a quarter of the surge left (the body
+      // no longer lunges ahead of its collider and back every step)
       let sum = 0;
-      for (let i = 0; i < n; i++) sum += v[i * 3 + a] -= (drift * (t.times[i] - t0)) / span;
-      const off = sum / n - rest[a];
-      for (let i = 0; i < n; i++) v[i * 3 + a] -= off;
+      for (let i = 0; i < n; i++) sum += v[i * 3 + a];
+      const mean = sum / n;
+      for (let i = 0; i < n; i++) v[i * 3 + a] = rest[a] + (v[i * 3 + a] - mean) * 0.25;
     }
   }
 }

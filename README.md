@@ -37,12 +37,17 @@ Lullaby to learn what happened to Mara.
 | Shift | Sprint |
 | C or Ctrl | Crouch |
 | Space | Jump |
-| E | Interact / pick up / read |
+| E | Interact / pick up / read / hide in a locker, under a desk, behind crates, in a duct or bush (E again to leave) |
+| Space (hidden) | Hold your breath while an Echo is right outside (about 5 s) |
+| E (mash) / Space (timed) | Quick-time events: break free of a grab, force a jammed door, dodge a rockfall or the boss's slam |
 | Left mouse | Fire the signal emitter (hold with the Resonance Cannon to charge a beam) |
-| R | Radio scanner |
+| R | Radio scanner (hold it on an Echo to tune to its frequency) |
+| Right mouse, scanner up | Throw a lure beacon: 8 s of static that draws Echoes (3 charges, ammo crates refill) |
+| Right mouse, scanner down | Resonant burst on the tuned frequency: stuns those Echoes for 3 s |
 | F | Flashlight |
 | 1 / 2, mouse wheel | Signal emitter / Resonance Cannon (once found) |
 | Arrow keys | Look (keyboard alternative) |
+| E at a node (boss fight) | Jam the signal: the Listener is deaf for 5 s and its crystals are exposed |
 | Esc | Pause: Resume / Restart from checkpoint / Settings / Main menu |
 | F3 | Debug / FPS overlay |
 

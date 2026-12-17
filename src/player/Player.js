@@ -105,7 +105,7 @@ export class Player {
   }
 
   fixedUpdate(dt) {
-    if (!this.controller) return;
+    if (!this.controller || this.frozen) return; // N2: hidden in a locker / held in a grab
     const inp = this.input;
     const on = this.enabled;
     const fwdAxis = on ? (inp.isDown('KeyW') ? 1 : 0) - (inp.isDown('KeyS') ? 1 : 0) : 0;
@@ -159,6 +159,25 @@ export class Player {
     this.horizontalSpeed = Math.hypot(m.x, m.z) / dt;
 
     if (this.currPos.y < -30) this.respawn();
+  }
+
+  /** N2: puts the feet at `p` (hiding spots, QTE shove); velocity cleared. */
+  teleport(p) {
+    this.currPos.set(p.x, p.y + this.centreToFeet + 0.05, p.z);
+    this.prevPos.copy(this.currPos);
+    this.velocity.set(0, 0, 0);
+    this.horizontalSpeed = 0;
+    this.body?.setTranslation(this.currPos, true);
+  }
+
+  /** N2: a quick push that respects walls (QTE dodges). */
+  nudge(v) {
+    if (!this.controller || !this.collider) return;
+    this.controller.computeColliderMovement(this.collider, { x: v.x, y: 0, z: v.z });
+    const m = this.controller.computedMovement();
+    this.currPos.x += m.x;
+    this.currPos.z += m.z;
+    this.body.setNextKinematicTranslation(this.currPos);
   }
 
   respawn() {

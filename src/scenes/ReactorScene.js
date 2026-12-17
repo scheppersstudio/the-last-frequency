@@ -816,6 +816,27 @@ export class ReactorScene extends BaseScene {
     return open ? open.pos.clone().setY(1.1) : new THREE.Vector3(0, 1.2, 0);
   }
 
+  /**
+   * N2: camera points for the HEART and CHOICE cutscenes (src/data/cutscenes.js). Mara stands on the
+   * core platform at the centre; the bridge runs out to the entrance side (+z).
+   */
+  cutsceneAnchor(id) {
+    const v = (x, y, z) => new THREE.Vector3(x, y, z);
+    const m = this.maraGroup?.position ?? v(0, 0, 0);
+    const head = v(m.x, 1.45, m.z);
+    const core = this.sphere?.getWorldPosition(v(0, 0, 0)) ?? v(0, CORE_Y, 0);
+    const p = this.game.player.position;
+    switch (id) {
+      case 'reactor.entry': return { position: v(0.6, 1.65, R - 2.2), target: core };
+      case 'reactor.mara_wide': return { position: v(m.x + 1.9, 2.9, m.z + PIT + 0.8), target: head.clone().setY(1.9) };
+      case 'reactor.mara_close': return { position: v(m.x + 0.45, 1.28, m.z + 1.5), target: head };
+      case 'reactor.mara': return { position: head, target: head };
+      case 'reactor.core': return { position: core, target: core };
+      case 'reactor.eye': return { position: v(p.x, p.y + 1.6, p.z), target: head };
+      default: return null;
+    }
+  }
+
   /** Waypoints for the scripted test. */
   get nav() {
     return {

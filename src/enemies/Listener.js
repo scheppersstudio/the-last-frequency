@@ -46,6 +46,7 @@ export class Listener extends Echo {
   static CFG = CFG;
   static KIND = 'listener';
   static EYES = false; // it has none
+  static BLIND_AI = false; // its own hearing (below); lures still pull it
   static LOOK = 'listener';
   static CORE_BAND = [0.64, 0.7];
   static MODEL_YAW = -Math.PI / 2; // GLB only (Tripo faces +X); the procedural body ignores it
@@ -69,6 +70,13 @@ export class Listener extends Echo {
   sense(dist) {
     const C = this.cfg;
     const p = this.game.player;
+    // N2: a lure beacon / other sounds pull it (it charges the sound, then listens there)
+    const n = this.kind === 'boss' ? null : this.game.noise?.hear(this, 1.2);
+    if (n && !n.player && (this.state === 'idle' || this.state === 'patrol' || this.state === 'search')) {
+      this.target.copy(n.pos);
+      this.lastSeen = 2;
+      this.setState('chase');
+    }
     const moving = p.grounded && p.horizontalSpeed > 0.6;
     let heard = false;
     if (p.sprinting && p.horizontalSpeed > 1 && dist < C.hearSprint) heard = true;
@@ -78,7 +86,8 @@ export class Listener extends Echo {
       this.shotHeard = false;
     }
     const hunting = this.state === 'chase' || this.state === 'attack' || this.state === 'search';
-    if (hunting && dist < C.touch) heard = true;
+    if (hunting && dist < C.touch && !this.game.hiding?.hidden) heard = true;
+    if (this.game.hiding?.hidden) heard = this.shotHeard = false;
     this.heardNow = heard;
     return heard;
   }

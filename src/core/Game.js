@@ -27,9 +27,14 @@ import { EnemySystem } from '../enemies/EnemySystem.js';
 import { CombatFX } from '../systems/CombatFX.js';
 import { WaveDirector } from '../systems/WaveDirector.js';
 import { Pickups } from '../systems/Pickups.js';
+import { NoiseSystem } from '../systems/NoiseSystem.js';
+import { Hiding } from '../systems/Hiding.js';
+import { QTE } from '../systems/QTE.js';
+import { FreqPowers } from '../systems/FreqPowers.js';
 import { UI } from '../ui/UI.js';
 import { DebugOverlay } from '../ui/DebugOverlay.js';
 import { MainMenu } from '../ui/MainMenu.js';
+import { HudExtras } from '../ui/HudExtras.js';
 import { installCapture } from './Capture.js';
 import '../systems/SignalMemories.js'; // N4: optional collectibles, attaches itself on scene:loaded
 
@@ -71,6 +76,7 @@ export class Game {
     this.renderer.setup(this.scene, this.camera);
 
     this.ui = new UI();
+    this.hudx = new HudExtras(this); // N2: hitmarker, flash, crystal markers, noise meter, QTE, hiding
     this.menu = new MainMenu(this); // 12M title / pause / loading screens
     this.input = new Input(this.renderer.canvas);
     this.input.allowUnlocked = this.smoke; // tests click without pointer lock
@@ -91,6 +97,10 @@ export class Game {
     this.enemies = new EnemySystem(this);
     this.waves = new WaveDirector(this);
     this.pickups = new Pickups(this);
+    this.noise = new NoiseSystem(this); // N2: blind Echoes hunt by sound
+    this.hiding = new Hiding(this); // N2: lockers, desks, crates, ducts, bushes
+    this.qte = new QTE(this); // N2: grabs, jammed door, rockfall, boss slam
+    this.freq = new FreqPowers(this); // N2: lure beacon, tuned stun, boss jam
     // test-only damage multiplier (?smoke&dmg=4): lets the scripted boss fight finish quickly
     const dmg = Number(new URLSearchParams(location.search).get('dmg'));
     if (this.smoke && dmg > 0) this.weapon.damageScale = dmg;
@@ -336,6 +346,7 @@ export class Game {
     this.checkpoints.clear();
     this.health.reset();
     this.weapon.reset();
+    this.freq.reset();
   }
 
   // --- loop ------------------------------------------------------------------------
@@ -380,6 +391,7 @@ export class Game {
       if (steps >= MAX_STEPS) this.accumulator = 0;
       alpha = this.accumulator / FIXED_DT;
     }
+    this.alpha = alpha; // enemies draw between their last two fixed steps
     this.player.updateCamera(alpha, this.state === 'paused' ? 0 : dt);
     this.#applyShake(dt);
     this.cameraOverride?.(dt, this.camera);
@@ -391,6 +403,10 @@ export class Game {
     this.weapon.update(dt, playing);
     this.health.update(dt, world);
     this.enemies.update(dt, world);
+    this.noise.update(dt, playing);
+    this.hiding.update(dt, playing);
+    this.qte.update(dt, playing);
+    this.freq.update(dt, playing);
     this.waves.update(dt, world);
     this.pickups.update(dt, playing);
     this.effects.update(this.state === 'paused' ? 0 : dt);

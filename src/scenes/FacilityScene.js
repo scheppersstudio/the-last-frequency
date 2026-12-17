@@ -949,7 +949,33 @@ export class FacilityScene extends BaseScene {
     if (this.doorOpen) return;
     if (!this.power) return this.#denied('NO POWER');
     if (!this.card) return this.#denied('ACCESS DENIED — KEYCARD REQUIRED');
+    if (this.game.qte && !this.doorForced) return this.#jamDoor();
     this.#openDoor();
+  }
+
+  /**
+   * N2: the security door jams half-open: mash E to force it. The banging carries (16 m): an Echo
+   * claws up out of the corridor floor behind you and comes for the noise.
+   */
+  #jamDoor() {
+    const g = this.game;
+    if (g.qte.busy) return;
+    g.audio.staticBurst(0.5, 0.2, 260);
+    g.shake(0.25);
+    g.ui.toast('THE DOOR JAMS — FORCE IT OPEN', 1.8);
+    if (!this.jamEcho) {
+      this.jamEcho = g.enemies.spawn('echo', { position: new THREE.Vector3(0, 0, -24), yaw: Math.PI, patrolRadius: 1.5, emerge: { mode: 'ground' } });
+      events.emit('enemy:emerge', { position: new THREE.Vector3(0, 0, -24) });
+    }
+    g.qte.mash({
+      key: 'KeyE', label: 'FORCE THE DOOR', time: 6, perPress: 0.085, decay: 0.1, noise: 16,
+      onTick: (q) => q.t % 0.5 < 0.02 && g.shake(0.06),
+      onSuccess: () => {
+        this.doorForced = true;
+        this.#openDoor();
+      },
+      onFail: () => g.ui.toast('STILL JAMMED — TRY AGAIN', 1.6),
+    });
   }
 
   #openDoor(instant = false) {

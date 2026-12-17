@@ -26,7 +26,9 @@
     "record": "npm run build && node scripts/record-60s.mjs",
     "n1": "npm run build && node scripts/n1-shots.mjs",
     "test:cutscenes": "npm run build && node scripts/cutscenes.mjs",
-    "n4": "npm run build && node scripts/n4-shots.mjs"
+    "n4": "npm run build && node scripts/n4-shots.mjs",
+    "test:stealth": "npm run build && node scripts/stealth.mjs",
+    "probe:boss": "npm run build && node scripts/boss-probe.mjs"
   },
   "dependencies": {
     "@dgreenheck/ez-tree": "^1.1.0",

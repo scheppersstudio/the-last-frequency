@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Listener } from './Listener.js';
 import { ECHO_CFG } from './Echo.js';
 import { events } from '../core/EventBus.js';
+import { bark } from '../systems/bark.js';
 
 const CFG = {
   ...ECHO_CFG,
@@ -29,6 +30,37 @@ const DMG = { cannon: { crystal: 13, body: 3 }, emitter: { crystal: 2.4, body: 0
 /** Crystal mounts on the procedural body's torso (local, before the 1.6x body scale). Two chest, one back. */
 const MOUNTS = [[-0.15, 0.8, 0.14, 0.25], [0.15, 0.6, 0.14, -0.2], [0, 0.9, -0.15, 3.14]];
 const BODY_SCALE = 1.6; // the procedural Listener body is 2.5 m; the boss is 4 m
+/** N2: it guards its chest while it attacks: crystals are covered (dim, glancing hits) in these states. */
+const COVERED = new Set(['rise', 'windup', 'slam', 'chargeWind', 'charge', 'dissolve']);
+const JAM_TIME = 5;
+const COVER_DMG = 0.3; // a covered crystal takes this fraction (it can still be worn down)
+
+/** Fresnel shell round each crystal (additive, instanced): reads as an outline glow on any background. */
+function shellMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uK: { value: 1 } },
+    vertexShader: /* glsl */ `
+      varying vec3 vN; varying vec3 vV; varying vec3 vC;
+      void main() {
+        mat4 m = modelMatrix * instanceMatrix;
+        vec4 wp = m * vec4(position, 1.0);
+        vN = normalize(mat3(m) * normal);
+        vV = normalize(cameraPosition - wp.xyz);
+        vC = vec3(1.0);
+        #ifdef USE_INSTANCING_COLOR
+          vC = instanceColor;
+        #endif
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uK; varying vec3 vN; varying vec3 vV; varying vec3 vC;
+      void main() {
+        float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);
+        gl_FragColor = vec4(vC * (0.12 + f * 1.8) * uK, 1.0);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false,
+  });
+}
 
 const _to = new THREE.Vector3();
 const _d = new THREE.Vector3();
@@ -38,6 +70,8 @@ const _m4 = new THREE.Matrix4();
 const _q4 = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _one = new THREE.Vector3(1, 1, 1);
+const _s = new THREE.Vector3();
+const _c = new THREE.Color();
 
 /** Merges every mesh into its nearest ancestor in `keep` (the parts that animate): fewer draws. */
 function consolidate(root, keep) {
@@ -92,7 +126,7 @@ export class Boss extends Listener {
   static CFG = CFG;
   static KIND = 'boss';
   static STATE_CLIPS = {
-    rise: ['roar', 'idle'], stalk: ['walk'], search: ['idle'], windup: ['attack'], slam: ['attack'], recover: ['idle'],
+    rise: ['roar', 'idle'], deaf: ['hit', 'idle'], stalk: ['walk'], search: ['idle'], windup: ['attack'], slam: ['attack'], recover: ['idle'],
     roar: ['roar', 'idle'], chargeWind: ['roar', 'idle'], charge: ['run', 'walk'], stagger: ['hit', 'idle'], dissolve: ['hit', 'idle'],
   };
 
@@ -132,6 +166,20 @@ export class Boss extends Listener {
     return this.crystals.filter((c) => c.hp <= 0).length;
   }
 
+  /** Crystals glow and take full damage (it is not guarding its chest, or it is jammed). */
+  get exposed() {
+    return this.jamT > 0 || (!COVERED.has(this.state) && !(this.state === 'roar' && this.stateTime < 0.6));
+  }
+
+  /** N2 BOSS JAM (freq:jam on a tuned node): deaf for 5 s, clutches its head, crystals wide open. */
+  jam(seconds = JAM_TIME) {
+    if (this.dead || this.state === 'dissolve' || this.state === 'rise') return false;
+    this.jamT = seconds;
+    this.heard = false;
+    this.setState('deaf');
+    return true;
+  }
+
   #playerDist() {
     return _to.subVectors(this.game.player.position, this.feet).setY(0).length();
   }
@@ -168,6 +216,11 @@ export class Boss extends Listener {
     this.crystalMesh.frustumCulled = false;
     this.crystalMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     parent.add(this.crystalMesh);
+    this.shellMesh = new THREE.InstancedMesh(geo, shellMaterial(), mounts.length);
+    this.shellMesh.frustumCulled = false;
+    this.shellMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.shellMesh.raycast = () => {};
+    parent.add(this.shellMesh);
     for (const [i, [x, y, z, ry, isBack = z < 0]] of mounts.entries()) {
       const pivot = new THREE.Object3D();
       if (glb) pivot.position.set(x * BODY_SCALE, 1.0 * BODY_SCALE + y * BODY_SCALE, z * BODY_SCALE);
@@ -181,6 +234,7 @@ export class Boss extends Listener {
       this.crystals.push({ i, hp: CRYSTAL_HP, pivot, hb, flash: 0, spin: i * 1.3, color: new THREE.Color(), back: isBack });
       this.hitboxes.push(hb);
       this.crystalMesh.setColorAt(i, new THREE.Color(1.2, 3.2, 5.5));
+      this.shellMesh.setColorAt(i, new THREE.Color(0.4, 1.1, 2.2));
     }
   }
 
@@ -206,7 +260,8 @@ export class Boss extends Listener {
   sense(dist) {
     let h = this.heard;
     this.heard = false;
-    if (dist < HEAR.touch && this.state !== 'rise') h = true;
+    if (this.jamT > 0) return (this.heardNow = false);
+    if (dist < HEAR.touch && this.state !== 'rise' && !(this.game.hiding?.hidden && dist > 1.6)) h = true;
     this.heardNow = h;
     return h;
   }
@@ -217,7 +272,8 @@ export class Boss extends Listener {
     const scale = this.game.weapon.damageScale ?? 1;
     const c = Number.isInteger(info.part) ? this.crystals[info.part] : null;
     const crystal = c && c.hp > 0 ? c : null;
-    const dmg = DMG[weapon][crystal ? 'crystal' : 'body'] * scale;
+    const open = this.exposed;
+    const dmg = DMG[weapon][crystal ? 'crystal' : 'body'] * scale * (crystal && !open ? COVER_DMG : 1);
     // body hits wear down the weakest crystal (slow, but the fight can always be finished)
     const target = crystal ?? this.crystals.filter((x) => x.hp > 0).sort((a, b) => a.hp - b.hp)[0];
     if (!target) return;
@@ -229,8 +285,24 @@ export class Boss extends Listener {
     this.game.audio.staticBurst(crystal ? 0.5 : 0.3, crystal ? 0.3 : 0.2, crystal ? 3400 : 1600);
     events.emit('enemy:hit', { enemy: this, hits: 1, point });
     if (crystal) events.emit('boss_weakpoint_crack', { position: point?.clone() ?? this.feet.clone(), hp: Math.max(0, target.hp), crystal: target.i });
+    if (crystal && open) this.#crystalHit(crystal, point);
+    else if (crystal) bark(this.game, 'n_boss_crystal_03', { cooldown: 14 }); // "It's covering them. Wait for the glow."
+    else this.game.hudx?.hitmarker('normal');
     if (target.hp <= 0) return this.#shatter(target, point);
     if (weapon === 'cannon' && this.staggerCd <= 0 && !['charge', 'roar', 'stagger'].includes(this.state)) this.#stagger(0.9);
+  }
+
+  /** Exposed crystal hit: distinct from a body hit (glassy ring, white flash, X marker, a jolt). */
+  #crystalHit(c, point) {
+    const g = this.game;
+    const at = point?.clone() ?? c.pivot.getWorldPosition(new THREE.Vector3());
+    c.flash = 2;
+    g.hudx?.hitmarker('crystal');
+    g.hudx?.flash(0.22, 120);
+    g.shake(0.22);
+    g.effects.burst(at, { count: 14, speed: 3, life: 0.4, size: 0.05, spread: 0.6 });
+    events.emit('crystal:hit', { position: at, crystal: c.i, hp: Math.max(0, c.hp) });
+    if (c.hp > 0) bark(g, 'n_boss_crystal_hit', { cooldown: 25 });
   }
 
   #shatter(c, point) {
@@ -240,11 +312,16 @@ export class Boss extends Listener {
     this.hitboxes = this.hitboxes.filter((h) => h !== c.hb);
     const at = c.pivot.getWorldPosition(_w).clone();
     g.effects.burst(at, { count: 90, speed: 6, life: 1.1, size: 0.08, spread: 1.5 });
-    g.shake(0.45);
+    g.effects.burst(at, { count: 40, speed: 9, life: 0.6, size: 0.12, spread: 0.4 }); // shards
+    g.hudx?.flash(0.45, 260);
+    g.shake(0.55);
+    events.emit('crystal:break', { position: at, crystal: c.i });
+    events.emit('boss:pain', { position: this.feet.clone() });
     events.emit('boss:weakpoint', { position: at, crystal: c.i });
     events.emit('boss_weakpoint_crack', { position: at, hp: 0, crystal: c.i, shattered: true });
     void point;
     const broken = this.broken;
+    if (broken === 2) bark(g, 'n_boss_crystal_last', { force: true, once: true });
     if (broken >= 3) return this.#die();
     this.fight = broken + 1;
     events.emit('boss:phase', { phase: this.fight, enemy: this });
@@ -261,6 +338,7 @@ export class Boss extends Listener {
 
   #die() {
     const g = this.game;
+    g.hudx?.setMarkers([]);
     this.setState('dissolve');
     if (this.collider) {
       this.world.removeCollider(this.collider, false);
@@ -284,7 +362,24 @@ export class Boss extends Listener {
     const g = this.game;
     if (state === 'roar' || state === 'chargeWind') this.roared = false;
     if (state === 'slam') this.slammed = false;
-    if (state === 'windup') this.game.audio.screech(0.15);
+    if (state === 'windup') {
+      this.game.audio.screech(0.15);
+      this.dodged = false;
+      // N2: a timed dodge when you are inside its reach (Space: a sidestep out of the slam)
+      if (this.#playerDist() < SLAM.range + 1) {
+        const w = PHASES[this.fight].windup;
+        g.qte?.timed({
+          key: 'Space', label: 'DODGE', window: w * 0.95,
+          onSuccess: () => {
+            this.dodged = true;
+            const p = g.player.position;
+            const away = _d.subVectors(p, this.feet).setY(0).normalize();
+            const side = new THREE.Vector3(-away.z, 0, away.x).multiplyScalar(Math.random() < 0.5 ? -1 : 1);
+            g.player.nudge?.(side.multiplyScalar(1.4).addScaledVector(away, 1.4));
+          },
+        });
+      }
+    }
     void g;
   }
 
@@ -307,8 +402,24 @@ export class Boss extends Listener {
     this.slamCd -= dt;
     this.chargeCd -= dt;
     this.staggerCd -= dt;
+    if (this.jamT > 0) this.jamT -= dt;
     const toPlayer = _to.subVectors(g.player.position, this.feet).setY(0);
+    // Mara calls the openings (first time it is open, then after it stops guarding)
+    const open = this.exposed;
+    if (open && !this.wasOpen && this.state !== 'rise') {
+      if (!this.calledOpen) this.calledOpen = bark(g, 'n_boss_crystal_01', { once: true });
+      else bark(g, 'n_boss_crystal_02', { cooldown: 30 });
+    }
+    this.wasOpen = open;
     switch (this.state) {
+      case 'deaf':
+        // jammed: staggers on the spot, head in its hands, deaf
+        if (this.jamT <= 0) {
+          this.lastSeen = 3;
+          this.setState('search');
+        }
+        this.yaw += Math.sin(this.stateTime * 5) * dt * 0.6;
+        return { move: 0, face: null };
       case 'rise': {
         const k = Math.min(1, this.stateTime / 2.6);
         this.rig.position.y = -CFG.height * (1 - (1 - (1 - k) ** 3));
@@ -445,7 +556,7 @@ export class Boss extends Listener {
     const fwd = _d.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     const at = this.feet.clone().addScaledVector(fwd, SLAM.reach);
     const p = g.player.position;
-    if (Math.hypot(p.x - at.x, p.z - at.z) < SLAM.radius && p.y - at.y < 1.4) g.health.damage(SLAM.damage, this);
+    if (!this.dodged && Math.hypot(p.x - at.x, p.z - at.z) < SLAM.radius && p.y - at.y < 1.4) g.health.damage(SLAM.damage, this);
     g.shake(Math.max(0.15, 0.8 - this.#playerDist() * 0.04));
     g.audio.staticBurst(0.8, 0.32, 500);
     g.combatFx?.crack(at, null, { size: 3.6, life: 7 });
@@ -509,23 +620,47 @@ export class Boss extends Listener {
     const t = this.glitchTime ?? 0;
     const im = this.crystalMesh;
     if (!im) return;
+    const sh = this.shellMesh;
+    const open = this.exposed;
+    const marks = [];
     for (const c of this.crystals) {
       if (c.hp <= 0) {
         im.setMatrixAt(c.i, _m4.makeScale(0, 0, 0));
+        sh?.setMatrixAt(c.i, _m4);
         continue;
       }
       c.flash = Math.max(0, c.flash - dt * 4);
       const dmg = 1 - c.hp / CRYSTAL_HP; // cracked crystals flicker and redden
       const flick = dmg > 0.45 && Math.random() < dmg * 0.25 ? 0.3 : 1;
-      const wind = this.state === 'chargeWind' || this.state === 'windup' ? 1.6 : 1;
-      const k = (0.9 + Math.sin(t * 5 + c.i) * 0.15) * flick * wind + c.flash * 2;
+      // N2: exposed = a strong pulse (fast when jammed); covered = dim and still
+      c.open = THREE.MathUtils.damp(c.open ?? 1, open ? 1 : 0, 8, dt);
+      const pulse = 0.5 + 0.5 * Math.sin(t * (this.jamT > 0 ? 11 : 6) + c.i * 2.1);
+      const k = (0.35 + c.open * (0.85 + pulse * 0.7)) * flick + c.flash * 2;
       im.setColorAt(c.i, c.color.setRGB((0.9 + dmg * 1.9) * k, (2.4 - dmg * 1.05) * k, (4.1 - dmg * 2.2) * k));
+      const ks = c.open * (0.45 + pulse * 0.75) + c.flash * 0.8;
+      sh?.setColorAt(c.i, _c.setRGB((0.35 + dmg * 1.2) * ks, (1.1 - dmg * 0.4) * ks, 2.3 * ks * (1 - dmg * 0.5)));
       c.spin += dt * 1.2;
       _e.set(c.pivot.rotation.x, c.pivot.rotation.y + c.spin, 0);
       im.setMatrixAt(c.i, _m4.compose(c.pivot.position, _q4.setFromEuler(_e), _one));
+      // the shell: 1.5x, breathing with the pulse
+      sh?.setMatrixAt(c.i, _m4.compose(c.pivot.position, _q4, _s.setScalar(1.45 + pulse * 0.25 * c.open + c.flash * 0.3)));
+      if (open && c.pivot.visible) {
+        c.pivot.getWorldPosition(_w);
+        marks.push({ x: _w.x, y: _w.y, z: _w.z, hot: c.flash > 0.3 });
+      }
     }
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    if (sh) {
+      sh.instanceMatrix.needsUpdate = true;
+      if (sh.instanceColor) sh.instanceColor.needsUpdate = true;
+    }
+    this.game.hudx?.setMarkers(marks);
+  }
+
+  dispose() {
+    this.game.hudx?.setMarkers([]);
+    super.dispose();
   }
 
   /** Procedural body: borrow the Listener's poses for the boss states; collapse when it dies. */
@@ -538,7 +673,7 @@ export class Boss extends Listener {
       rise: ['detect', Math.max(0, realT - 2.2)], roar: ['detect', realT], chargeWind: ['detect', realT],
       stalk: ['patrol', realT], search: ['search', realT], charge: ['patrol', realT],
       windup: ['attack', realT], slam: ['attack', w + realT], recover: ['idle', realT],
-      stagger: ['stunned', realT], dissolve: ['dissolve', realT],
+      stagger: ['stunned', realT], deaf: ['stunned', realT], dissolve: ['dissolve', realT],
     }[real] ?? [real, realT];
     const prevW = C.attackWindup;
     C.attackWindup = w;

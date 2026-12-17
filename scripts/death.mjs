@@ -78,7 +78,12 @@ try {
     p.yaw = 0;
   });
   await until(() => /^first-echo(-weapon)?$/.test(window.__game.objectives.current?.id) && window.__game.enemies.list.length === 1, 'echo encounter', 10_000);
-  await until(() => window.__game.state === 'dead', 'death at the tower', 60_000);
+  // N2: Echoes are blind; a still player is never found, so the bot makes noise (a shout every 1.5 s)
+  const shout = setInterval(() => page.evaluate(() => {
+    const g = window.__game;
+    if (g.state === 'playing') g.noise?.emit(g.player.position, 25, 'shout', true);
+  }).catch(() => {}), 1500);
+  await until(() => window.__game.state === 'dead', 'death at the tower', 60_000).finally(() => clearInterval(shout));
   await until(() => !!document.querySelector('.screen.gameover [data-a="retry"]'), 'SIGNAL LOST (2)', 10_000);
   await page.click('.screen.gameover [data-a="retry"]');
   await until(() => window.__game.state === 'playing' && !window.__game.scenes.busy && !window.__game.transitioning, 'retry (2)', 30_000);

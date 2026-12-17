@@ -51,7 +51,10 @@ export class EnemySystem {
 
   fixedUpdate(dt) {
     this.tokenT = Math.max(0, (this.tokenT ?? 0) - dt);
-    for (const e of this.list) e.fixedUpdate(dt);
+    for (const e of this.list) {
+      e.beginStep?.();
+      e.fixedUpdate(dt);
+    }
   }
 
   update(dt, playing) {

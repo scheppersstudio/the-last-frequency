@@ -29,6 +29,16 @@ page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
 page.on('requestfailed', (r) => errors.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`));
 page.on('response', (r) => r.status() >= 400 && errors.push(`HTTP ${r.status()}: ${r.url()}`));
 
+// heartbeat: where the bot is every 20 s (a stall shows up in the log, not as silence)
+const beat = setInterval(() => {
+  Promise.race([page.evaluate(() => {
+    const g = window.__game;
+    const b = g?.enemies.list.find((e) => e.kind === 'boss');
+    const p = g?.player.position;
+    return g && `t ${g.playTime.toFixed(0)} · ${g.scenes.currentKey} · obj ${g.objectives.current?.id} · hp ${Math.round(g.health.hp)} · p ${p.x.toFixed(1)},${p.z.toFixed(1)} · modal ${!!g.modal} hidden ${g.hiding?.hidden} qte ${!!g.qte?.busy} · boss ${b ? `${b.state} ${b.hpFraction.toFixed(2)}` : '-'}`;
+  }), new Promise((r) => setTimeout(() => r('page busy (evaluate > 5 s)'), 5000))]).then((t) => console.log('[reactor] ·', t), () => {});
+}, 20000);
+beat.unref();
 const d = makeDriver(page);
 const { state, until } = d;
 const ORDER = ['C', 'B', 'A'];

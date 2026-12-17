@@ -53,3 +53,5 @@ Status: open · fixed · won't fix.
 | 2026-12-17 | Claude Code (scripted run-through) | 14S (pre-release) | Music and ambience competed with voice lines; tunnel had no own ambience; two SFX clipped | major | fixed (ducking, limiter, levelled VO, tunnel bed) |
 | 2026-12-17 | Claude Code (test:fullrun) | 14S (pre-release) | Tunnel is the shortest section (about 1.5–2.5 min) and the ending sequence is about 25 s | minor | open (Dilshan's area, see reports/14S-for-dilshan.md) |
 | 2026-12-17 | Claude Code (automated screenshot review) | 14S (pre-release) | Facility spawn view almost black on Medium | minor | open (Dilshan's area) |
+| 2026-12-17 | Mentors (live play) + Claude Code (headed probe) | N2 | Listener boss jittered / skipped, crystals hard to hit (Walk loop pop + no render interpolation) | major | fixed |
+| 2026-12-17 | Claude Code (automated screenshot review) | N2 | Noise meter overlapped the scanner panel | minor | fixed |
