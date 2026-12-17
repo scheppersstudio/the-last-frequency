@@ -282,12 +282,12 @@ export class EpilogueScene extends BaseScene {
       for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'color') n.deleteAttribute(k);
       return n;
     };
-    const wallMat = this.#graded(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
-    const roofMat = this.#graded(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
+    const wallMat = this.#graded(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, map: stripeTexture('siding') }));
+    const roofMat = this.#graded(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, map: stripeTexture('tiles') }));
     const metalMat = this.#graded(new THREE.MeshStandardMaterial({ color: 0x8a8f94, roughness: 0.5, metalness: 0.6 }));
     const town = new THREE.Group();
-    town.add(new THREE.Mesh(mergeGeometries(walls.map(plain)), wallMat));
-    town.add(new THREE.Mesh(mergeGeometries(roofs.map(plain)), roofMat));
+    town.add(new THREE.Mesh(worldUV(mergeGeometries(walls.map(plain)), 0.5, 2.2), wallMat)); // a clapboard every ~45 cm
+    town.add(new THREE.Mesh(worldUV(mergeGeometries(roofs.map(plain)), 0.8, 3), roofMat)); // tile rows
     town.add(new THREE.Mesh(mergeGeometries(metalParts.map(plain)), metalMat));
     town.traverse((o) => o.isMesh && (o.receiveShadow = true));
     this.root.add(town);
@@ -490,6 +490,46 @@ const FOG1 = new THREE.Color(0xc9b4a2);
 const _c = new THREE.Color();
 
 // --- small builders ---------------------------------------------------------------------------------
+
+/** World-space UVs (u along x + z, v up), so siding and tiles keep one size on every house. */
+function worldUV(geo, su, sv) {
+  const p = geo.attributes.position;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    uv[i * 2] = (p.getX(i) + p.getZ(i)) * su;
+    uv[i * 2 + 1] = p.getY(i) * sv;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geo;
+}
+
+/** Small tiling textures for the town: 'siding' (clapboards) or 'tiles' (roof rows). Multiplied by the vertex colour. */
+function stripeTexture(kind) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const r = rng(kind === 'tiles' ? 51 : 52);
+  const grad = g.createLinearGradient(0, 0, 0, 64);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.85, kind === 'tiles' ? '#c9c9c9' : '#e4e4e4');
+  grad.addColorStop(0.9, '#6a6a6a'); // the shadow line under each board / row
+  grad.addColorStop(1, '#9a9a9a');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  if (kind === 'tiles') {
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    for (let x = 0; x < 64; x += 16) g.fillRect(x, 0, 2, 58); // tile joints
+  }
+  for (let i = 0; i < 160; i++) {
+    g.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${0.04 + r() * 0.06})`;
+    g.fillRect(r() * 64, r() * 64, 1 + r() * 6, 1);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
 
 /** A gable roof as a closed prism (w across, d deep, h tall), base at y = 0. */
 function gableRoof(w, d, h) {

@@ -752,3 +752,4 @@
 - **VO:** pulled; the "VO needed" list in docs/NIGHT-PLAN.md is still "none open", so there are no late lines to voice. Only the rewritten Kessler line was re-voiced (noted there).
 - **Tests:** test:cutscenes choice, test:reactor (both endings through the choice), smoke.
 - **Credits roll (endings):** the same cinema sheet restyles it: thin type, the list rolls all the way through (it used to stop half-read) under soft black edges, and MAIN MENU is a quiet text link in the corner instead of a box sitting over the model list.
+- **Ending A town:** clapboard siding on the walls and tile rows on the roofs (small tiling canvas textures, world-space UVs, so every house shares one scale). It reads as a real town in the morning haze instead of flat boxes.
