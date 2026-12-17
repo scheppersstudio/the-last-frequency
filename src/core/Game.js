@@ -16,6 +16,7 @@ import { WeaponSystem } from '../systems/WeaponSystem.js';
 import { ObjectiveSystem } from '../systems/ObjectiveSystem.js';
 import { DialogueSystem } from '../systems/DialogueSystem.js';
 import { EndingSystem } from '../systems/EndingSystem.js';
+import { CutsceneSystem } from '../systems/Cutscene.js';
 import { AudioManager } from '../audio/AudioManager.js';
 import { SelfTalk } from '../systems/SelfTalk.js';
 import { StoryDirector } from '../systems/StoryDirector.js';
@@ -95,6 +96,7 @@ export class Game {
     this.objectives = new ObjectiveSystem(this);
     this.dialogue = new DialogueSystem(this);
     this.endings = new EndingSystem(this);
+    this.cutscenes = new CutsceneSystem(this);
     this.selfTalk = new SelfTalk(this);
     this.story = new StoryDirector(this); // story beats + objectives from story:* events (docs/STORY.md)
     this.debug = new DebugOverlay(this);
@@ -343,8 +345,9 @@ export class Game {
     const dt = Math.min(rawDt, 0.1);
     const input = this.input;
     const live = this.state === 'playing' && !this.transitioning;
-    const playing = live && !this.modal;
-    const world = live && (!this.modal || !!this.modal.live); // live modals (reactor nodes): enemies keep coming
+    const cut = this.cutscenes.active; // cutscene: no control, no enemies
+    const playing = live && !this.modal && !cut;
+    const world = live && !cut && (!this.modal || !!this.modal.live); // live modals (reactor nodes): enemies keep coming
 
     if (input.wasPressed('F3')) this.debug.toggle();
     if (this.debug.visible && !this.transitioning) {
@@ -379,6 +382,7 @@ export class Game {
     this.player.updateCamera(alpha, this.state === 'paused' ? 0 : dt);
     this.#applyShake(dt);
     this.cameraOverride?.(dt, this.camera);
+    this.cutscenes.update(dt, input, live);
 
     this.flashlight.update(dt);
     this.viewModel.update(dt, this.player, input);

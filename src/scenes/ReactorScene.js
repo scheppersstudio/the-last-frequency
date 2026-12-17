@@ -775,6 +775,7 @@ export class ReactorScene extends BaseScene {
     if (this.flags.maraSpoke) this.maraEntry.enabled = true;
     if (instant) return;
     g.mark('converge');
+    this.#after(2.2, () => g.cutscenes?.play('HEART')); // first sight of Mara (N3)
     this.surgeT = 0;
     g.shake(0.7);
     g.audio.staticBurst(1.2, 0.3, 500);
@@ -785,7 +786,9 @@ export class ReactorScene extends BaseScene {
 
   #choose() {
     this.game.mark('choice');
-    this.game.endings.offerChoice();
+    const offer = () => this.game.endings.offerChoice();
+    if (this.game.cutscenes) this.game.cutscenes.play('CHOICE').then((ok) => ok && offer());
+    else offer();
   }
 
   /** Objective diamond target while scanning (ids: docs/STORY.md). */
