@@ -1,6 +1,6 @@
 # How we built The Last Frequency with AI
 
-A Siam University team of two built this game in about 30 hours at the AI Game Making hackathon
+Scheppers, a team of two, built this game in about 30 hours at the AI Game Making hackathon
 (16–17 Dec 2026). The design document was written before the event as a pre-written prompt, as the
 rules allow. All code and assets were made after the theme reveal, in this repo.
 

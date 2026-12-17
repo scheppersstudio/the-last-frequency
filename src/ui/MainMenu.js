@@ -219,7 +219,7 @@ export class MainMenu {
   showTitle(h) {
     const items = [['new', 'NEW GAME'], h.continue ? ['continue', 'CONTINUE'] : null, ['settings', 'SETTINGS'], ['controls', 'CONTROLS'], ['credits', 'CREDITS']].filter(Boolean);
     const root = this.#root('title', `${this.#logo()}${this.#menu(items)}<canvas class="mm-wave"></canvas>`,
-      '<div class="mm-foot l">A Siam University team · AI Game Making 2026</div><div class="mm-foot r">v0.9 · Headphones recommended</div>');
+      '<div class="mm-foot l">Team Scheppers · AI Game Making 2026</div><div class="mm-foot r">v0.9 · Headphones recommended</div>');
     this.#wireMenu(root, h);
     this.#mount(root, () => {});
     this.#startWave(root.querySelector('.mm-wave'));

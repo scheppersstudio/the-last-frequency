@@ -4,7 +4,7 @@
 
 # HACKATHON BUILD SCOPE (16–17 Dec 2026)
 
-Theme: **Save the World**. Team: Siam University students (2 people).
+Theme: **Save the World**. Team: Scheppers (2 people).
 Deadline: submit 17 Dec 15:00 (team target 12:00).
 
 ## What we actually build

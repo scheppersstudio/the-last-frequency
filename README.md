@@ -1,7 +1,7 @@
 # The Last Frequency
 
 **A first-person horror adventure for the browser. Theme: _Save the World_.**
-By a Siam University team, made for the AI Game Making hackathon (16–17 Dec 2026).
+By team Scheppers, made for the AI Game Making hackathon (16–17 Dec 2026).
 
 The world is going silent. Every radio, every satellite, every voice is being swallowed by one
 signal. Elias, a radio engineer, wakes beside his crashed car on a forest road at night. The radio
