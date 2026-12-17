@@ -16,6 +16,20 @@ const CSS = `
 .arc .tc { top: 14vh; right: 4vw; }
 .arc .cam { bottom: 22vh; left: 4vw; font-size: 16px; }
 .arc canvas { position: absolute; right: 4vw; bottom: 20vh; width: 22vw; height: 7vh; }
+.arc .tape { position: absolute; left: 50%; top: 64%; width: 420px; height: 250px; margin: -125px 0 0 -210px; transform: scale(.8); display: none; border-radius: 14px;
+  background: linear-gradient(#3a3631, #221f1c); box-shadow: 0 0 0 3px #110f0d, 0 20px 60px #000; filter: sepia(.5) contrast(1.05); }
+.arc .tape .label { position: absolute; left: 28px; right: 28px; top: 22px; height: 62px; background: #d9cfae; color: #2a2a3a; font: italic 22px "Segoe Script", cursive; padding: 14px 18px; box-sizing: border-box; }
+.arc .tape .win { position: absolute; left: 92px; right: 92px; top: 108px; height: 76px; border-radius: 38px; background: #0f0d0b; box-shadow: inset 0 0 0 3px #4a4540; }
+.arc .tape .reel { position: absolute; top: 116px; width: 60px; height: 60px; border-radius: 50%; background: repeating-conic-gradient(#d8d2c4 0 20deg, #6a645a 20deg 60deg); animation: arc-spin 1.6s linear infinite; }
+.arc .tape .reel.l { left: 104px; } .arc .tape .reel.r { right: 104px; }
+.arc .tape .reel::after { content: ''; position: absolute; inset: 22px; border-radius: 50%; background: #0f0d0b; }
+.arc.stopped .tape .reel { animation-play-state: paused; }
+.arc.tapemode img, .arc.lostmode img { visibility: hidden; }
+.arc.tapemode .tape { display: block; }
+.arc.tapemode .rec b, .arc.lostmode .rec b { display: none; }
+.arc.lostmode { background: #020303; }
+.arc.lostmode .cam, .arc.lostmode .rec { color: #ff5a4a; }
+@keyframes arc-spin { to { transform: rotate(360deg); } }
 @keyframes arc-roll { from { top: -10vh; } to { top: 100vh; } }
 @keyframes arc-blink { 50% { opacity: 0; } }
 `;
@@ -31,13 +45,16 @@ export class ArchiveFeed {
     const el = document.createElement('div');
     el.className = 'arc';
     el.innerHTML = '<img alt=""><div class="lines"></div><div class="vig"></div><div class="roll"></div>' +
-      '<div class="rec"><b></b>REC</div><div class="tc"></div><div class="cam"></div><canvas width="320" height="60"></canvas>';
+      '<div class="rec"><b></b>REC</div><div class="tc"></div><div class="cam"></div><canvas width="320" height="60"></canvas>' +
+      '<div class="tape"><div class="label"></div><div class="win"></div><span class="reel l"></span><span class="reel r"></span></div>';
     parent.appendChild(el);
     this.el = el;
     this.img = el.querySelector('img');
     this.tc = el.querySelector('.tc');
     this.cam = el.querySelector('.cam');
     this.ctx = el.querySelector('canvas').getContext('2d');
+    this.rec = el.querySelector('.rec');
+    this.label = el.querySelector('.tape .label');
     this.spec = null;
   }
 
@@ -48,6 +65,12 @@ export class ArchiveFeed {
     this.img.style.visibility = spec.image ? 'visible' : 'hidden';
     if (spec.image) this.img.src = `assets/textures/archive/${spec.image}.jpg`;
     this.cam.textContent = spec.cam ?? '';
+    // C2: 'tape' = a recorded audio log (cassette, PLAY), 'lost' = no carrier, flat line
+    this.el.classList.toggle('tapemode', spec.mode === 'tape');
+    this.el.classList.toggle('lostmode', spec.mode === 'lost');
+    this.el.classList.remove('stopped');
+    this.label.textContent = spec.label ?? '';
+    this.rec.lastChild.textContent = spec.mode === 'tape' ? '▶ PLAY' : spec.mode === 'lost' ? '■ NO CARRIER' : 'REC';
   }
 
   update(t, speaking) {
@@ -57,9 +80,10 @@ export class ArchiveFeed {
     this.tc.textContent = `${p(total / 3600)}:${p((total / 60) % 60)}:${p(total % 60)}:${p((total % 1) * 25)}`;
     const c = this.ctx;
     c.clearRect(0, 0, 320, 60);
-    c.fillStyle = '#9fe3b4';
+    c.fillStyle = this.spec.mode === 'lost' ? '#ff5a4a' : '#9fe3b4';
+    if (this.spec.mode === 'tape') this.el.classList.toggle('stopped', !speaking && t > 1);
     for (let i = 0; i < 64; i++) {
-      const env = speaking ? Math.abs(Math.sin(i * 0.37 + t * 9) * Math.sin(i * 0.11 - t * 5)) : 0.04;
+      const env = speaking && this.spec.mode !== 'lost' ? Math.abs(Math.sin(i * 0.37 + t * 9) * Math.sin(i * 0.11 - t * 5)) : 0.04;
       const h = 2 + env * 54 * (0.55 + Math.random() * 0.45);
       c.fillRect(i * 5, 30 - h / 2, 3, h);
     }

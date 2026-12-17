@@ -452,7 +452,8 @@ export class ForestScene extends BaseScene {
     g.dialogue.clear();
     g.dialogue.play('f_mara_01', { onEnd: () => g.viewModel.holdRadio('call', false) });
     g.dialogue.play('f_elias_01');
-    g.dialogue.play('f_mara_02', {
+    // C2: the first live words in three years (the objective + scanner hint keep their old timing)
+    g.dialogue.play('c2_mara_years', {
       onStart: () => {
         // N1: the emitter first (it is 18 m up the road), the signal after
         if (!this.emitterTaken && !this.echoFired) g.objectives.set('take-emitter');
@@ -460,6 +461,8 @@ export class ForestScene extends BaseScene {
         if (!this.scannerUsed) g.ui.setHint('[R] SCANNER');
       },
     });
+    g.dialogue.play('c2_mara_close');
+    g.dialogue.play('f_mara_02');
     if (!this.emitterTaken) g.dialogue.play('n_gun_reveal');
   }
 

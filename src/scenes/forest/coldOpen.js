@@ -1,7 +1,7 @@
 /**
  * The 5-second hook. The shots themselves are data (COLDOPEN in src/data/cutscenes.js, played by
- * src/systems/Cutscene.js): static → Mara's voice → "2049" → the driver's seat of the wreck →
- * climbing out. This only starts it and hands control back to the forest.
+ * src/systems/Cutscene.js): static → Mara's weak voice → "MARA VALE — MISSING 3 YEARS", "2049" →
+ * Elias in the driver's seat. This only starts it and hands control back to the forest.
  */
 export class ColdOpen {
   constructor(game, { onDone }) {

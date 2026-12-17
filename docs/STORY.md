@@ -2,11 +2,19 @@
 
 **The why, in one breath.** Kessler's team found a signal 3 km down and built a network (**Project Lullaby**) to keep it asleep. The network only holds if human minds stay connected. Thousands were pulled in, and the signal is now the only thing keeping those minds *alive*. **Echoes** are the minds that slipped out. They crawl up out of the ground to **protect the signal**, not to hunt Elias: every time he tunes, opens or breaks something on the network, they come. The network was collapsing, so **Mara connected herself** to hold it together. The **Listener** is the network's guardian: it hears every breach. The doubt the player keeps is whether this is really Mara, or something using her voice.
 
+## Timeline
+- **2046.** Mara Vale, a signal engineer on Project Lullaby, sees the network failing. She records a last log ("The network is failing. If no one holds it, everything goes quiet. I'm going in, Dad. Don't come looking.") and connects herself. Contact lost.
+- **2046–2049.** Elias never stops searching: her photo on the sun visor, a map with the zones he has checked circled in red, an old radio always tuned to her frequency.
+- **2049, tonight.** He follows rumours of "singing in the ground" into the dead forest. Near the zone the signal surges, the car's electrics die and he crashes.
+- **He wakes** and the radio catches her voice for the first time in three years. She can reach him only because he is close and on her frequency. Her mind is inside the network, which is why she knows the way and can guide him.
+
+On screen (C2): the cold open is the hook (her voice, "MARA VALE — MISSING 3 YEARS", "2049", Elias in the wreck). The OPENING tells the past: 2046 archive (Kessler, Mara's last log, CONTACT LOST), then 2049 in the car (photo, map, radio, "TONIGHT, THE SIGNAL CAME BACK", the crash as a memory flash).
+
 Line ids are in `src/data/dialogue.js`, documents in `src/data/documents.js`, objectives in `src/data/objectives.js`.
 **Trigger** = the event or place that starts the beat. ✅ = wired now; 🔌 = hook for the combat teammate (see the end).
 
 ## ACT 1: THE DEAD FOREST (≈ 4 min)
-**N1 (17 Dec):** NEW GAME opens with a ≤10 s cold open (static → MARA "DAD!" → crash → an Echo in the headlights → "2049"), then the OPENING cutscene (KESSLER's log, Mara's message; `src/data/cutscenes.js`). The emitter now sits on a crate stand 19 m up the road (objective `take-emitter`, `n_gun_reveal` / `n_gun_pickup`), and the first Echo claws out of the road 5–8 s after the pickup (rows 4–5 below are the fallback if the player skips the crate).
+**C2 (18 Dec):** NEW GAME opens with a 10 s cold open (static → MARA "Dad…? Dad, can you hear me?" → "MARA VALE — MISSING 3 YEARS" → "2049" → `c2_hook_elias` in the wreck), then the OPENING (2046 archive → 2049 car → crash flash; see Timeline). First contact after the radio pickup: `f_mara_01`, `f_elias_01`, `c2_mara_years`, `c2_mara_close`, `f_mara_02`. The emitter now sits on a crate stand 19 m up the road (objective `take-emitter`, `n_gun_reveal` / `n_gun_pickup`), and the first Echo claws out of the road 5–8 s after the pickup (rows 4–5 below are the fallback if the player skips the crate).
 | # | Objective (title — action) | Trigger | Lines / documents |
 |---|---|---|---|
 | 1 | THE CALL — Pick up the radio on the car | ✅ New Game; the hood radio crackles at 3 s | broken `MARA: ...Dad?...` from the hood; `st_wake`, `st_radio_wait` |

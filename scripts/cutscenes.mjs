@@ -3,6 +3,7 @@
 // checks the camera rules on the per-frame log (window.__camLog): a shot may only move along one
 // straight line, never further than its declared push-in nor faster than 0.3 m/s, and never turns.
 // Pass names to run a subset: node scripts/cutscenes.mjs heart endingB
+// CUTS_TAG=C2 writes reports/C2-<name>.* instead of C1 (and 6 stills instead of 3).
 import { preview } from 'vite';
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
@@ -14,6 +15,8 @@ import { DIALOGUE } from '../src/data/dialogue.js';
 const root = resolve(import.meta.dirname, '..');
 const tmp = resolve(root, 'reports/.video');
 const only = process.argv.slice(2);
+const TAG = process.env.CUTS_TAG ?? 'C1';
+const STILLS = TAG === 'C1' ? [0.2, 0.5, 0.8] : [0.08, 0.25, 0.42, 0.58, 0.75, 0.92];
 validateCutscenes(Object.keys(DIALOGUE));
 
 const G = (page, fn, arg) => page.evaluate(fn, arg);
@@ -106,16 +109,16 @@ try {
     const length = (Date.now() - born) / 1000 - start;
     const video = page.video();
     await context.close();
-    const mp4 = resolve(root, `reports/C1-${name}.mp4`);
+    const mp4 = resolve(root, `reports/${TAG}-${name}.mp4`);
     execFileSync('ffmpeg', ['-y', '-v', 'error', '-ss', start.toFixed(2), '-i', await video.path(), '-t', length.toFixed(2), '-c:v', 'libx264', '-crf', '27', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', mp4]);
-    [0.2, 0.5, 0.8].forEach((k, i) => execFileSync('ffmpeg', ['-y', '-v', 'error', '-ss', (length * k).toFixed(2), '-i', mp4, '-frames:v', '1', resolve(root, `reports/C1-${name}-${i + 1}.png`)]));
+    STILLS.forEach((k, i) => execFileSync('ffmpeg', ['-y', '-v', 'error', '-ss', (length * k).toFixed(2), '-i', mp4, '-frames:v', '1', resolve(root, `reports/${TAG}-${name}-${i + 1}.png`)]));
   }
 } finally {
   await browser.close();
   server.httpServer.close();
   rmSync(tmp, { recursive: true, force: true });
 }
-writeFileSync(resolve(root, 'reports/.C1-camera-log.json'), JSON.stringify(logs));
+writeFileSync(resolve(root, `reports/.${TAG}-camera-log.json`), JSON.stringify(logs));
 if (failures.length) console.error('[cuts] ' + [...new Set(failures)].slice(0, 20).join('\n[cuts] '));
 console.log(failures.length ? `[cuts] FAILED (${failures.length})` : '[cuts] PASSED');
 process.exitCode = failures.length ? 1 : 0;

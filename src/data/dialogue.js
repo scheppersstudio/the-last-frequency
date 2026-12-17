@@ -148,6 +148,11 @@ export const DIALOGUE = {
   m_lock_kessler_2: { speaker: 'KESSLER', radio: true, text: 'It is the lock on the door. And we have been feeding the lock, so the door stays shut.' },
   m_core_mara_1: { speaker: 'MARA', radio: true, clear: true, text: 'I connected myself, Dad. Someone had to hold the door.' },
   m_core_mara_2: { speaker: 'MARA', radio: true, clear: true, text: "Don't be angry. You taught me how to fix things. This is me, fixing it." },
+  // C2 story timeline (2046: Mara connects herself; 2049: Elias crashes near the zone). VO needed.
+  c2_hook_elias: { speaker: 'ELIAS', radio: false, whisper: true, text: 'Three years… that’s her voice.' },
+  c2_log_mara: { speaker: 'MARA', radio: true, text: "The network is failing. If no one holds it, everything goes quiet. I'm going in, Dad. Don't come looking." }, // recorded log, 2046
+  c2_mara_years: { speaker: 'MARA', radio: true, text: 'Dad… it’s been so long. I can’t feel time in here.' },
+  c2_mara_close: { speaker: 'MARA', radio: true, text: "I can only reach you because you're close. Follow my frequency." },
   // N4 forest frequency moment (src/scenes/forest/relay.js)
   n4_stone_elias: { speaker: 'ELIAS', radio: false, text: 'Eighty-eight point six. Painted fresh. Somebody wanted this found.' },
   n4_relay_elias: { speaker: 'ELIAS', radio: false, text: "The ranger's relay. There's still a signal in it." },

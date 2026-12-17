@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildLostFigure, loadLostFigure } from './lostFigure.js';
+import { developPhoto } from './maraPhoto.js';
 
 /**
  * Reactor camera anchors and shot-only effects for the cutscenes (the reactor scene itself is not
@@ -20,6 +21,8 @@ const REACTOR = {
 };
 
 export function stageAnchor(game, id) {
+  // C2 OPENING: close shots inside the wreck and the road behind it (src/scenes/forest/crash.js)
+  if (id.startsWith('car.')) return game.scenes.current?.wreck?.view?.(id) ?? null;
   if (game.scenes.currentKey !== 'reactor' || !REACTOR[id]) return null;
   const [position, target] = REACTOR[id]();
   return { position, target };
@@ -36,6 +39,15 @@ export function enterStage(game, id) {
     s.wreck?.setSeat(id === 'wreck');
   }
   if (id === 'radio_dash') s.wreck?.setSeat(true);
+  // C2 OPENING: the photo is developed while the 2046 archive plays
+  if (id === 'archive_2046' && s.wreck?.photoTexture) developPhoto(game, s.wreck.photoTexture);
+  const focus = { car_photo: 'photo', car_map: 'map', car_radio: 'radio' }[id];
+  if (focus || id === 'memory_flash') {
+    exposure ??= game.renderer.renderer.toneMappingExposure;
+    game.renderer.renderer.toneMappingExposure = exposure * (focus ? 1.6 : 1.2);
+    s.wreck?.setFocus(focus ?? null);
+    if (!focus) live.road = s.wreck?.view('car.road');
+  }
   if (id === 'tubes_open') live.tubes = buildTubes(game, s);
   if (id === 'eye_opens') live.eye = buildEye(s);
 }
@@ -68,6 +80,12 @@ export function updateStage(game, id, t, dur, dt) {
   else if (id === 'eye_opens') {
     s.coreLight.intensity *= 1 - smooth(0, 2, t) * 0.6;
     live.eye?.update(t, dt);
+  } else if (id === 'memory_flash' && live.road) {
+    // the radio screams, the headlights stutter and die, then the impact (white flash in the data)
+    const dying = t > 1.1 && t < 1.75 ? (Math.random() < 0.45 ? 1 : 0.05) : 1;
+    const level = t < 1.75 ? dying : 0;
+    const v = live.road;
+    s.wreck.headlights(v.position.clone().add(new THREE.Vector3(0, -0.45, 0)), v.target, level);
   } else if (id === 'radio_dash') {
     if (t > 4.6 && !live.silent) {
       live.silent = true;
@@ -84,6 +102,7 @@ export function leaveStages(game) {
   exposure = null;
   const s = game.scenes.current;
   s?.wreck?.setSeat(false);
+  s?.wreck?.headlights?.(null, null, 0);
 }
 
 // the sleepers are loaded ahead of ending B (EndingSystem, when the choice opens)

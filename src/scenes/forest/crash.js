@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { photoTexture } from '../../cinematics/maraPhoto.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /**
  * C1: makes the car read as crashed, in the forest and in the ending-A epilogue. Everything is in
@@ -8,6 +10,14 @@ import * as THREE from 'three';
 const NOSE = -2.65;
 const SEAT_EYE = [-0.36, 1.2, 0.22];
 const SEAT_LOOK = [-0.22, 1.02, -3];
+// side / roof dents: [side x (0 = roof), y, z, radius, depth] in car space
+const DENTS = [
+  [-1, 0.72, 0.15, 0.38, 0.07], // driver door
+  [-1, 0.62, -1.55, 0.3, 0.06], // front left wing
+  [1, 0.8, -1.25, 0.45, 0.11], // front right wing, where it slid along the tree
+  [1, 0.6, 1.7, 0.32, 0.05], // rear quarter
+  [0, 1.55, -0.2, 0.42, 0.06], // roof, a branch came down
+];
 
 /** Pushes the front of the car in and buckles the hood up. Call before anything raycasts onto it. */
 export function crumple(car, model) {
@@ -27,9 +37,23 @@ export function crumple(car, model) {
       if (k > 0) {
         const side = v.x > 0 ? 1.25 : 0.75; // hit harder on the right, where the tree is
         const buckle = v.y > 0.6 ? k * (1 - k) * 0.95 : 0;
+        // C2: sharp folds across the hood and wings (sheet metal creases, not soft waves)
+        const fold = Math.abs(((v.z * 3.1 + v.x * 0.8) % 1 + 1) % 1 - 0.5) * 2;
         v.z += k * k * 0.5 * side + k * Math.sin(v.x * 9 + v.y * 7) * 0.07;
-        v.y += buckle + k * Math.sin(v.x * 6.5 + v.z * 11) * 0.08;
+        v.y += buckle + k * Math.sin(v.x * 6.5 + v.z * 11) * 0.08 + (v.y > 0.6 ? k * (fold - 0.5) * 0.07 : 0);
         v.x += k * Math.sin(v.y * 13 + v.z * 5) * 0.07;
+        // the tree: a deep vertical notch in the right of the nose
+        const tree = Math.exp(-((v.x - 0.55) ** 2) / 0.05) * k;
+        v.z += tree * 0.32;
+      }
+      // dents along the sides and roof (scraped trees on the way into the ditch)
+      for (const [dx, dy, dz, r, depth] of DENTS) {
+        if (dx && Math.sign(v.x) !== Math.sign(dx)) continue;
+        const d2 = ((dx ? 0 : v.x) ** 2 + (v.y - dy) ** 2 + (v.z - dz) ** 2) / (r * r);
+        if (d2 >= 1) continue;
+        const f = (1 - d2) ** 2 * depth;
+        if (dx) v.x -= Math.sign(dx) * f;
+        else v.y -= f;
       }
       v.applyMatrix4(back).toArray(out, i * 3);
     }
@@ -43,11 +67,25 @@ export function crumple(car, model) {
 /**
  * ground(x, z): world ground height. radio: a prop to stand on the dashboard (shown in-car only).
  * glows: the forest's GlowBatch (hazard halos); without it the hazards are off (the epilogue).
+ * C2: dents and creases (crumple), wet and dried mud, skid marks off the road, deployed airbags,
+ * the smashed left headlight with a stuttering bare bulb, steam that leans with the wind, safety
+ * glass, and the car interior for the OPENING (Mara's photo on the visor, the map, the radio).
  */
 export function dressWreck({ car, root, ground, radio, glows, smoke = true }) {
   car.updateMatrixWorld(true);
   const world = (x, y, z) => car.localToWorld(new THREE.Vector3(x, y, z));
+  const fwd = new THREE.Vector3(0, 0, -1).transformDirection(car.matrixWorld);
   const owned = [];
+  const add = (o, parent = root) => {
+    parent.add(o);
+    owned.push(o);
+    return o;
+  };
+
+  // the smashed left headlight: where the lens was (raycast onto the crumpled nose)
+  const rc = new THREE.Raycaster(world(-0.6, 0.74, -4.6), fwd.clone().negate(), 0, 3);
+  const hit = rc.intersectObject(car, true).find((h) => h.object.isMesh && h.object.visible);
+  const bulbAt = hit ? car.worldToLocal(hit.point.clone()).add(new THREE.Vector3(0, 0, 0.04)) : new THREE.Vector3(-0.6, 0.74, -2.2);
 
   const crack = new THREE.Mesh(
     new THREE.PlaneGeometry(1.42, 0.4),
@@ -55,40 +93,94 @@ export function dressWreck({ car, root, ground, radio, glows, smoke = true }) {
   );
   crack.position.set(0, 1.27, -0.78);
   crack.rotation.x = 0.55;
-  car.add(crack);
+  add(crack, car);
 
-  // broken glass on the ground round the nose and a few pieces on the hood
+  // --- ground: skid marks off the road, churned mud where it went into the ditch ---------------
+  const decal = (map, { color = 0xffffff, opacity = 1, rough = 0.9 } = {}) =>
+    new THREE.MeshStandardMaterial({ map, color, transparent: true, opacity, roughness: rough, metalness: 0, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+  const skidMat = decal(skidTexture(), { color: 0x060505, opacity: 0.85, rough: 0.6 });
+  const skids = [];
+  for (const sx of [-0.78, 0.78]) {
+    // straight on the road far back, then sliding right into the ditch (the rear wheels end here)
+    const path = [];
+    for (let i = 0; i <= 24; i++) {
+      const u = i / 24;
+      const z = 15 - u * 13.3;
+      path.push([sx * (1 - u * 0.12) - 1.5 * (1 - u) ** 2, z]);
+    }
+    skids.push(ribbon(path, 0.21, world, ground));
+  }
+  add(new THREE.Mesh(mergeGeometries(skids), skidMat)); // one draw
+  const mudMat = decal(mudTexture(), { color: 0xffffff, opacity: 0.95, rough: 0.42 });
+  const dryMat = decal(mudTexture(true), { color: 0xffffff, opacity: 0.85, rough: 0.95 });
+  const muds = [[], []];
+  for (const [x, z, w, l, rot, dry] of [
+    [-0.8, -1.7, 1.1, 1.6, 0.2, 0], [0.85, -1.6, 1.2, 1.7, -0.3, 0], // dug in round the front wheels
+    [0.2, -3.6, 2.6, 1.6, 0.1, 0], // thrown ahead of the nose
+    [1.6, -0.6, 1.4, 2.6, 0.5, 1], [-1.7, 0.4, 1.2, 2.2, -0.4, 1], // spray, dried at the edges
+    [0.0, 1.6, 1.9, 1.3, 0.0, 1], // the rear wheels spun here
+  ]) muds[dry].push(patch(x, z, w, l, rot, world, ground));
+  muds.forEach((list, dry) => add(new THREE.Mesh(mergeGeometries(list), dry ? dryMat : mudMat)));
+
+  // --- broken glass: windscreen shards, safety-glass cubes, headlight lens pieces --------------
   const shardGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.5, 0, -0.3), new THREE.Vector3(0.6, 0, -0.1), new THREE.Vector3(-0.1, 0, 0.6)]);
   shardGeo.computeVertexNormals();
   const shardMat = new THREE.MeshStandardMaterial({ color: 0xbfd6e6, roughness: 0.08, metalness: 0.6, emissive: 0x20303a, side: THREE.DoubleSide });
-  const shards = new THREE.InstancedMesh(shardGeo, shardMat, 170);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const e = new THREE.Euler();
   const s = new THREE.Vector3();
-  for (let i = 0; i < 170; i++) {
-    const onHood = i < 30;
-    const p = onHood ? world((Math.random() - 0.5) * 1.2, 1.02, -1.0 - Math.random() * 0.4) : world(-0.2 + Math.random() * 2.2, 0, -1.6 - Math.random() * 2);
-    if (!onHood) p.y = ground(p.x, p.z) + 0.02;
-    q.setFromEuler(e.set((Math.random() - 0.5) * 0.5, Math.random() * 6.3, (Math.random() - 0.5) * 0.5));
-    shards.setMatrixAt(i, m.compose(p, q, s.setScalar(0.02 + Math.random() * 0.055)));
-  }
-  root.add(shards);
-  owned.push(shards);
+  const scatter = (geo, count, at, size) => {
+    const mesh = new THREE.InstancedMesh(geo, shardMat, count);
+    for (let i = 0; i < count; i++) {
+      const [p, onGround] = at(i);
+      if (onGround) p.y = ground(p.x, p.z) + 0.012;
+      q.setFromEuler(e.set((Math.random() - 0.5) * 0.5, Math.random() * 6.3, (Math.random() - 0.5) * 0.5));
+      mesh.setMatrixAt(i, m.compose(p, q, s.setScalar(size())));
+    }
+    return add(mesh);
+  };
+  scatter(shardGeo, 190, (i) => {
+    if (i < 30) return [world((Math.random() - 0.5) * 1.2, 1.02, -1.0 - Math.random() * 0.4), false];
+    if (i < 60) return [world(bulbAt.x + (Math.random() - 0.5) * 0.9, 0, bulbAt.z - 0.2 - Math.random() * 1.2), true]; // headlight lens
+    return [world(-0.2 + Math.random() * 2.2, 0, -1.6 - Math.random() * 2), true];
+  }, () => (Math.random() < 0.12 ? 0.06 + Math.random() * 0.03 : 0.02 + Math.random() * 0.04));
+  scatter(new THREE.BoxGeometry(1, 0.6, 1), 260, () => {
+    const a = Math.random() * 6.3;
+    const r = Math.sqrt(Math.random());
+    // most under the driver's window and in front of the windscreen
+    return Math.random() < 0.55 ? [world(-1.05 - r * 0.9, 0, 0.2 + Math.cos(a) * 0.8), true] : [world(Math.sin(a) * r * 1.4, 0, -3.0 + Math.cos(a) * r * 1.2), true];
+  }, () => 0.007 + Math.random() * 0.012);
 
-  // smoke and steam from the bent hood
+  // --- airbags: driver's hanging off the wheel, passenger's draped over the dash ---------------
+  const bagMat = new THREE.MeshStandardMaterial({ color: 0x7a766c, roughness: 1, side: THREE.DoubleSide });
+  add(new THREE.Mesh(mergeGeometries([
+    airbagGeometry(0.34, 0.3, 1).translate(-0.37, 0.95, -0.36), // hanging off the wheel hub
+    airbagGeometry(0.38, 0.3, 2).translate(0.64, 0.99, -0.66), // draped from the dash top towards the seat
+  ]), bagMat), car); // one draw
+
+  // --- the smashed headlight: bare bulb on its wire, flickering ---------------------------------
+  // (no mesh: the glow batch draws the bulb, so the flicker costs no extra draw call)
+  const bulb = { position: bulbAt.clone().add(new THREE.Vector3(0.02, -0.05, 0)) };
+  const bulbGlow = glows?.add(world(bulb.position.x, bulb.position.y, bulb.position.z - 0.05), new THREE.Color(1.0, 0.72, 0.42), 0.4, { opacity: 0, fog: 0.2 });
+  const bulbHot = glows?.add(world(bulb.position.x, bulb.position.y, bulb.position.z - 0.04), new THREE.Color(2.4, 1.9, 1.3), 0.07, { opacity: 0, fog: 0.1 });
+
+  // --- smoke and steam from the bent hood, leaning with the wind --------------------------------
   const puffs = [];
   if (smoke) {
     const tex = puffTexture();
-    const from = world(0.3, 1.0, -1.9);
-    for (let i = 0; i < 26; i++) {
-      const mat = new THREE.SpriteMaterial({ map: tex, color: 0x9aa3ad, transparent: true, opacity: 0, depthWrite: false });
-      const sprite = new THREE.Sprite(mat);
-      root.add(sprite);
-      owned.push(sprite);
-      puffs.push({ sprite, mat, from, phase: i / 26, dx: Math.random() - 0.5, dz: Math.random() - 0.5 });
+    for (const [n, from, color, rise, op] of [
+      [18, world(0.3, 1.0, -1.9), 0xb4bcc4, 1.9, 0.34], // steam through the hood crease
+      [8, world(-0.2, 0.55, -2.35), 0x7d8288, 1.1, 0.24], // thinner, darker from the radiator
+    ]) {
+      for (let i = 0; i < n; i++) {
+        const mat = new THREE.SpriteMaterial({ map: tex, color, transparent: true, opacity: 0, depthWrite: false });
+        const sprite = add(new THREE.Sprite(mat));
+        puffs.push({ sprite, mat, from, rise, op, phase: i / n, dx: Math.random() - 0.5, dz: Math.random() - 0.5 });
+      }
     }
   }
+  const wind = new THREE.Vector3(0.85, 0, 0.4).normalize();
 
   const hazards = glows
     ? [[-0.72, 0.72, -2.2], [0.72, 0.72, -2.2], [-0.8, 0.82, 2.55], [0.8, 0.82, 2.55]].map(([x, y, z]) => glows.add(world(x, y, z), new THREE.Color(2.4, 1.1, 0.12), 0.5, { opacity: 0, fog: 0.3 }))
@@ -98,27 +190,80 @@ export function dressWreck({ car, root, ground, radio, glows, smoke = true }) {
   const light = new THREE.PointLight(0xff9a2a, 0, 6, 2);
   car.add(light);
   const hazardAt = new THREE.Vector3(-1.7, 1.5, -3.0); // road side of the nose, so the damage reads
+  // headlights for the OPENING's memory flash (always in the scene: switching never recompiles)
+  const beams = new THREE.SpotLight(0xfff0d8, 0, 45, 0.55, 0.6, 1.1);
+  add(beams);
+  add(beams.target);
+
+  // --- the interior for the OPENING: photo on the driver's visor, map on the passenger seat -----
+  const visor = add(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.15, 0.012), new THREE.MeshStandardMaterial({ color: 0x161411, roughness: 0.95 })), car);
+  visor.position.set(-0.36, 1.37, -0.5);
+  visor.rotation.x = -0.25;
+  const photoTex = photoTexture();
+  const photo = new THREE.Mesh(new THREE.PlaneGeometry(0.082, 0.1), new THREE.MeshStandardMaterial({ map: photoTex, roughness: 0.55 }));
+  photo.position.set(0.03, -0.012, 0.008);
+  photo.rotation.z = -0.06;
+  visor.add(photo);
+  const clip = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.006), new THREE.MeshStandardMaterial({ color: 0x9a9a96, roughness: 0.3, metalness: 0.9 }));
+  clip.position.set(0.03, 0.04, 0.012);
+  visor.add(clip);
+  const map = add(new THREE.Mesh(mapGeometry(), new THREE.MeshStandardMaterial({ map: mapTexture(), roughness: 0.85, side: THREE.DoubleSide })), car);
+  map.position.set(0.4, 0.66, 0.18);
+  map.rotation.set(-Math.PI / 2 + 0.3, 0, 0.25);
+  const tape = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.02), new THREE.MeshStandardMaterial({ map: tapeTexture(), roughness: 0.8 }));
 
   if (radio) {
     radio.position.set(0.16, 0.94, -0.56);
     radio.rotation.set(-0.1, -0.35, 0.03);
     radio.visible = false;
     car.add(radio);
+    // the tape lies on the dash just in front of the radio: drop it onto the real surface
+    // search forward beside the radio for the dash top (the first surface at dash height)
+    let dash = null;
+    for (let z = -0.42; z > -0.95 && !dash; z -= 0.04) {
+      const down = new THREE.Raycaster(world(0.0, 1.3, z), new THREE.Vector3(0, -1, 0).transformDirection(car.matrixWorld), 0, 0.6);
+      const h = down.intersectObject(car, true).find((x) => x.object.isMesh && x.object !== radio && !radio.getObjectById(x.object.id));
+      if (h && car.worldToLocal(h.point.clone()).y > 0.8) dash = h;
+    }
+    tape.position.copy(dash ? car.worldToLocal(dash.point.clone()) : new THREE.Vector3(0.0, 0.94, -0.6)).add(new THREE.Vector3(0, 0.004, 0));
+    const n = dash?.face ? dash.face.normal.clone().transformDirection(dash.object.matrixWorld).transformDirection(car.matrixWorld.clone().invert()) : new THREE.Vector3(0, 1, 0);
+    tape.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -0.15));
+    tape.rotateX(-0.75); // the end has curled up off the dash, towards the driver
+    tape.rotateY(Math.PI).rotateZ(Math.PI); // face the driver, upright: the arrow points at the radio
+    tape.scale.setScalar(1.8);
+    tape.material.side = THREE.DoubleSide;
+    add(tape, car);
   }
+  for (const o of [visor, map, tape]) o.visible = false;
   const led = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 2.6, 0.8), fog: false }));
   led.position.set(0.17, 1.02, -0.52);
   led.visible = false;
   car.add(led);
 
+  const FOCUS = {
+    // light offset from the subject (car space), colour, intensity
+    photo: [[-0.1, -0.2, 0.25], 0xd8c8a8, 0.32],
+    map: [[-0.2, 0.45, 0.0], 0xa8bce0, 0.4],
+    radio: [[-0.15, 0.2, 0.2], 0x9fffc4, 0.5],
+  };
   let seat = false;
+  let focus = null;
   let radioOn = true;
   let t = 0;
+  let bulbLevel = 0;
+  let stutter = 0;
   return {
     update(dt) {
       t += dt;
       const on = t % 1.1 < 0.55 ? 1 : 0;
       hazards.forEach((h) => h.set(on * 0.75));
-      if (seat) {
+      if (focus) {
+        const [off, color, power] = FOCUS[focus.id];
+        light.position.copy(focus.at).add(new THREE.Vector3(...off));
+        light.color.setHex(color);
+        light.intensity = power * (focus.id === 'radio' ? 0.75 + Math.random() * 0.5 : 1);
+        led.visible = focus.id === 'radio' && Math.random() > 0.1;
+      } else if (seat) {
         light.position.set(-0.1, 1.22, -0.35);
         light.color.setHex(radioOn ? 0x9fffc4 : 0xffb46a);
         light.intensity = radioOn ? 0.35 + Math.random() * 0.12 + on * 0.25 : 0.14;
@@ -128,28 +273,151 @@ export function dressWreck({ car, root, ground, radio, glows, smoke = true }) {
         light.color.setHex(0xff9a2a);
         light.intensity = glows ? 1.4 + on * 3.2 : 0;
       }
+      // the bare bulb: mostly on, stutters, now and then dies for a moment and buzzes back
+      stutter -= dt;
+      if (stutter <= 0) stutter = Math.random() < 0.08 ? -(0.3 + Math.random() * 0.9) : 0.05 + Math.random() * 0.25;
+      const target = stutter < 0 ? (Math.random() < 0.15 ? 0.6 : 0) : Math.random() < 0.18 ? 0.25 : 0.85 + Math.random() * 0.15;
+      bulbLevel += (target - bulbLevel) * Math.min(1, dt * 30);
+      bulbGlow?.set(bulbLevel * 0.55);
+      bulbHot?.set(bulbLevel);
+      const gust = 0.55 + Math.sin(t * 0.37) * 0.3 + Math.sin(t * 1.3 + 1) * 0.15;
       for (const p of puffs) {
-        const k = (t / 4.5 + p.phase) % 1;
-        p.sprite.position.set(p.from.x + p.dx * 0.25 + k * k * 0.55 + Math.sin(k * 9 + p.phase * 20) * 0.08, p.from.y + k * 1.9, p.from.z + p.dz * 0.25);
-        p.sprite.scale.setScalar(0.22 + k * 1.15);
-        p.mat.opacity = 0.34 * Math.min(1, k * 6) * (1 - k);
-        p.mat.rotation = p.phase * 6 + k;
+        const k = (t / (p.rise > 1.5 ? 4.5 : 6) + p.phase) % 1;
+        const drift = k ** 1.4 * (0.4 + gust * 1.6);
+        const swirl = Math.sin(k * 9 + p.phase * 20) * 0.08;
+        p.sprite.position.set(
+          p.from.x + p.dx * 0.25 + wind.x * drift + swirl,
+          p.from.y + k * p.rise,
+          p.from.z + p.dz * 0.25 + wind.z * drift + swirl * 0.5,
+        );
+        p.sprite.scale.setScalar(0.22 + k * (p.rise > 1.5 ? 1.15 : 0.8));
+        p.mat.opacity = p.op * Math.min(1, k * 6) * (1 - k);
+        p.mat.rotation = p.phase * 6 + k + gust * 0.3;
       }
     },
     setSeat(value) {
       seat = value;
+      focus = null;
+      for (const o of [visor, map, tape]) o.visible = value; // cutscene props: no draws in play
       if (radio) radio.visible = value;
       if (!value) led.visible = false;
+    },
+    /** Lights one prop for a close shot (photo | map | radio), or null. */
+    setFocus(id) {
+      this.setSeat(!!id);
+      const v = id ? this.view(`car.${id}`) : null;
+      focus = v ? { id, at: car.worldToLocal(v.target.clone()) } : null;
     },
     radioOff() {
       radioOn = false;
       led.visible = false;
     },
+    /** The OPENING's memory flash: headlights from `from` towards `to`, level 0..1. */
+    headlights(from, to, level) {
+      beams.intensity = level * 80;
+      if (from) beams.position.copy(from);
+      if (to) beams.target.position.copy(to);
+      beams.target.updateMatrixWorld();
+    },
+    photoTexture: photoTex,
     seatView: () => ({ position: world(...SEAT_EYE), target: world(...SEAT_LOOK) }),
+    /** Close shots inside the car + the road behind it (C2 OPENING). */
+    view(id) {
+      const at = (o, dx, dy, dz) => {
+        o.updateMatrixWorld(true);
+        const target = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+        return { position: car.localToWorld(car.worldToLocal(target.clone()).add(new THREE.Vector3(dx, dy, dz))), target };
+      };
+      if (id === 'car.photo') return at(photo, 0.03, -0.06, 0.3);
+      if (id === 'car.map') return at(map, -0.14, 0.4, 0.2);
+      if (id === 'car.radio' && radio) {
+        // the radio and the "MARA →" tape on the dash in front of it, from just above
+        const r = at(radio, 0, 0, 0).target;
+        const target = r.clone().lerp(tape.getWorldPosition(new THREE.Vector3()), 0.5);
+        return { position: car.localToWorld(car.worldToLocal(target.clone()).add(new THREE.Vector3(-0.1, 0.1, 0.36))), target };
+      }
+      if (id === 'car.road') {
+        const position = world(-0.36, 0, 3.6);
+        position.y = ground(position.x, position.z) + 1.15;
+        const target = world(-0.9, 0, 40);
+        target.y = ground(target.x, target.z) + 0.6;
+        return { position, target };
+      }
+      return null;
+    },
     dispose() {
       owned.forEach((o) => o.removeFromParent());
+      light.removeFromParent();
     },
   };
+}
+
+/** A strip draped over the ground along a car-space path [[x, z]...]. */
+function ribbon(path, width, world, ground) {
+  const pos = [];
+  const uv = [];
+  const idx = [];
+  const pts = path.map(([x, z]) => world(x, 0, z));
+  pts.forEach((p, i) => {
+    const a = pts[Math.max(0, i - 1)];
+    const b = pts[Math.min(pts.length - 1, i + 1)];
+    const side = new THREE.Vector3(b.z - a.z, 0, a.x - b.x).normalize().multiplyScalar(width / 2);
+    for (const sgn of [-1, 1]) {
+      const x = p.x + side.x * sgn;
+      const z = p.z + side.z * sgn;
+      pos.push(x, ground(x, z) + 0.05, z); // the road mesh sits over the terrain (coarser, 1.8 cm+)
+      uv.push((sgn + 1) / 2, i / (pts.length - 1));
+    }
+    if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A w × l patch at car-space (x, z), turned by rot, draped over the ground. */
+function patch(x, z, w, l, rot, world, ground) {
+  const g = new THREE.PlaneGeometry(w, l, 6, 6).rotateX(-Math.PI / 2).rotateY(rot);
+  const p = g.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const wp = world(x + v.x, 0, z + v.z);
+    p.setXYZ(i, wp.x, ground(wp.x, wp.z) + 0.035, wp.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A deflated airbag: a sheet of fabric hanging from its top edge (y = 0), folded, sagging towards +z. */
+function airbagGeometry(w, h, seed) {
+  const g = new THREE.PlaneGeometry(w, h, 14, 12).translate(0, -h / 2, 0);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const y = p.getY(i);
+    const k = -y / h; // 0 at the top, 1 at the bottom
+    const folds = Math.sin(x * 38 + seed * 2 + k * 3) * 0.014 * (0.4 + k) + Math.sin(x * 71 - k * 9 + seed) * 0.005;
+    p.setXYZ(i, x * (1 - k * 0.15) + Math.sin(k * 5 + seed) * 0.01, y, k * k * 0.16 + folds + Math.sin(k * 7 + x * 9) * 0.008);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A folded road map: a 4 × 3 grid with alternating fold ridges. */
+function mapGeometry() {
+  const g = new THREE.PlaneGeometry(0.46, 0.34, 8, 6);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const ix = Math.round((p.getX(i) / 0.46 + 0.5) * 8);
+    const iy = Math.round((p.getY(i) / 0.34 + 0.5) * 6);
+    p.setZ(i, (ix % 2 ? 0.012 : 0) + (iy % 2 ? 0.006 : 0) + (ix === 8 ? 0.02 : 0));
+  }
+  g.computeVertexNormals();
+  return g;
 }
 
 function canvasTexture(w, h, draw) {
@@ -211,5 +479,125 @@ function puffTexture() {
       g.fillStyle = grad;
       g.fillRect(0, 0, 128, 128);
     }
+  });
+}
+
+/** Rubber streaks along the strip (v = along), feathered at the edges and both ends. */
+function skidTexture() {
+  const tex = canvasTexture(64, 512, (g) => {
+    g.fillStyle = 'rgba(255,255,255,0.35)'; // the tyre band itself
+    g.fillRect(4, 0, 56, 512);
+    for (let i = 0; i < 46; i++) {
+      const x = 6 + Math.random() * 52;
+      g.strokeStyle = `rgba(255,255,255,${0.4 + Math.random() * 0.5})`;
+      g.lineWidth = 1 + Math.random() * 3;
+      g.beginPath();
+      const y0 = Math.random() * 120;
+      g.moveTo(x, y0);
+      g.lineTo(x + (Math.random() - 0.5) * 4, 400 + Math.random() * 112);
+      g.stroke();
+    }
+    g.globalCompositeOperation = 'destination-in';
+    const fade = g.createLinearGradient(0, 0, 0, 512);
+    fade.addColorStop(0, 'rgba(0,0,0,0)');
+    fade.addColorStop(0.3, 'rgba(0,0,0,1)');
+    fade.addColorStop(1, 'rgba(0,0,0,1)');
+    g.fillStyle = fade;
+    g.fillRect(0, 0, 64, 512);
+  });
+  return tex;
+}
+
+/** Mud splat: wet (dark, glossy via low roughness) or dried (paler, cracked edges). */
+function mudTexture(dry = false) {
+  return canvasTexture(256, 256, (g) => {
+    const base = dry ? [92, 74, 52] : [34, 26, 18];
+    for (let i = 0; i < 70; i++) {
+      const r = 6 + Math.random() * 46 * (i < 12 ? 1.4 : 0.6);
+      const a = Math.random() * 6.3;
+      const d = Math.random() ** 1.6 * 92;
+      const x = 128 + Math.cos(a) * d;
+      const y = 128 + Math.sin(a) * d * 1.25;
+      const grad = g.createRadialGradient(x, y, 0, x, y, r);
+      const k = 0.7 + Math.random() * 0.5;
+      grad.addColorStop(0, `rgba(${base[0] * k | 0},${base[1] * k | 0},${base[2] * k | 0},${dry ? 0.55 : 0.85})`);
+      grad.addColorStop(1, `rgba(${base[0]},${base[1]},${base[2]},0)`);
+      g.fillStyle = grad;
+      g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // flecks thrown outwards
+    for (let i = 0; i < 160; i++) {
+      const a = Math.random() * 6.3;
+      const d = 60 + Math.random() * 66;
+      g.fillStyle = `rgba(${base[0]},${base[1]},${base[2]},${0.4 + Math.random() * 0.5})`;
+      g.beginPath();
+      g.arc(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 0.8 + Math.random() * 2.4, 0, 6.3);
+      g.fill();
+    }
+  });
+}
+
+/** Elias's road map: forest roads, contour lines, the zones he has checked circled in red. */
+function mapTexture() {
+  return canvasTexture(512, 384, (g) => {
+    g.fillStyle = '#d9d2bb';
+    g.fillRect(0, 0, 512, 384);
+    g.strokeStyle = 'rgba(120,140,100,0.5)';
+    g.lineWidth = 1;
+    for (let i = 0; i < 14; i++) {
+      g.beginPath();
+      g.ellipse(300 + Math.sin(i) * 20, 190, 40 + i * 18, 26 + i * 13, 0.4, 0, 6.3);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(70,110,60,0.18)';
+    g.fillRect(180, 40, 300, 300);
+    g.strokeStyle = '#7a5a3a';
+    g.lineWidth = 3;
+    for (const pts of [[[0, 300], [140, 260], [260, 200], [360, 180], [512, 90]], [[120, 0], [170, 120], [260, 200], [300, 384]]]) {
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.stroke();
+    }
+    g.fillStyle = '#3c3a33';
+    g.font = 'bold 15px sans-serif';
+    g.fillText('BLACKPINE STATE FOREST', 200, 30);
+    g.font = '11px sans-serif';
+    g.fillText('restricted · 2041', 290, 46);
+    // his circles: old ones crossed out, tonight's one heavy, a question mark
+    g.lineWidth = 3;
+    for (const [x, y, r, crossed] of [[90, 250, 26, 1], [170, 110, 22, 1], [420, 120, 30, 1], [330, 300, 24, 1], [262, 196, 34, 0]]) {
+      g.strokeStyle = crossed ? 'rgba(180,30,30,0.7)' : 'rgba(205,20,20,0.95)';
+      g.lineWidth = crossed ? 2.5 : 5;
+      g.beginPath();
+      g.ellipse(x, y, r, r * 0.85, 0.3, 0, 6.3);
+      g.stroke();
+      if (crossed) {
+        g.beginPath();
+        g.moveTo(x - r * 0.6, y - r * 0.6);
+        g.lineTo(x + r * 0.6, y + r * 0.6);
+        g.stroke();
+      }
+    }
+    g.fillStyle = 'rgba(205,20,20,0.95)';
+    g.font = 'bold 30px "Segoe Script", cursive';
+    g.fillText('?', 300, 170);
+    g.font = '16px "Segoe Script", cursive';
+    g.fillText('singing?', 230, 250);
+    // folds
+    g.strokeStyle = 'rgba(0,0,0,0.12)';
+    g.lineWidth = 2;
+    for (let i = 1; i < 4; i++) g.strokeRect((512 / 4) * i, 0, 0.5, 384);
+    g.strokeRect(0, 192, 512, 0.5);
+  });
+}
+
+/** A strip of masking tape on the dashboard: "MARA" and an arrow to the dial. */
+function tapeTexture() {
+  return canvasTexture(256, 72, (g) => {
+    g.fillStyle = '#d8cba0';
+    g.fillRect(0, 0, 256, 72);
+    g.fillStyle = '#1d2238';
+    g.font = 'bold 40px "Segoe Script", "Bradley Hand", cursive';
+    g.fillText('MARA →', 26, 52);
   });
 }

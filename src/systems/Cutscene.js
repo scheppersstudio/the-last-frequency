@@ -80,6 +80,7 @@ export class CutsceneSystem {
 
   /** Skip from outside (EndingSystem). */
   stop() {
+    if (this.run) this.run.skipped = true; // a skip ends a chain (def.next) too
     this.game.dialogue.clear();
     this.#finish(true);
   }
@@ -153,7 +154,7 @@ export class CutsceneSystem {
     const r = this.run;
     const g = this.game;
     r.cues = [
-      ...(shot.lines ?? []).map((l) => ({ at: l.at, fn: () => g.dialogue.play(l.id) })),
+      ...(shot.lines ?? []).map((l) => ({ at: l.at, fn: () => (l.cut && g.dialogue.clear(), g.dialogue.play(l.id)) })), // cut: ends the line still running
       ...(shot.sfx ?? []).map((s) => ({ at: s.at, fn: () => events.emit(s.ev, { ...(s.payload ?? {}) }) })),
       ...(shot.fx ?? []).filter((f) => f.kind === 'shake').map((f) => ({ at: f.at, fn: () => (r.jolt = f.value ?? 0.5) })),
     ];
@@ -268,6 +269,17 @@ export class CutsceneSystem {
     const r = this.run;
     if (!r) return;
     const g = this.game;
+    // C2: def.next plays straight on in the same letterbox; play() resolves at the end of the chain
+    const next = completed && !r.skipped && CUTSCENES[r.def.next];
+    if (next) {
+      leaveStages(g);
+      this.archive.show(null);
+      events.emit('cutscene:end', { id: r.def.id, completed: true });
+      Object.assign(r, { def: next, shot: -1, t: 0, held: 0, jolt: 0, path: null, cues: [] });
+      this.skip.firstChild.textContent = next.skippable === 'press' ? 'SPACE · SKIP' : next.skippable ? 'HOLD SPACE TO SKIP' : '';
+      events.emit('cutscene:start', { id: next.id, music: next.music });
+      return;
+    }
     this.run = null;
     this.#fov(r.fov);
     leaveStages(g);

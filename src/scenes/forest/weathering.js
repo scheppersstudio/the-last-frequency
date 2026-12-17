@@ -51,9 +51,13 @@ export function weatherCar(mat, box) {
   c = mix(c, rustCol, rust * 0.75);
   c = mix(c, vec3(0.075, 0.062, 0.05), dirt * 0.7);
   c *= 1.0 - streak * 0.3;
+  // C2: mud splatter thrown up from the ditch, wet (dark) and dried (pale) in patches
+  float spl = smoothstep(0.6, 0.68, wn(p * 30.0) * 0.75 + wn(p * 6.0) * 0.25 + (1.0 - h) * 0.5 - 0.22) * (1.0 - smoothstep(0.22, 0.45, h)); // lower body only
+  float dried = smoothstep(0.42, 0.62, wn(p * 2.3 + 7.0));
+  c = mix(c, mix(vec3(0.04, 0.03, 0.021), vec3(0.11, 0.09, 0.066), dried), spl * 0.8);
   diffuseColor.rgb = c;
   gRust = rust;
-  gWet = smoothstep(0.55, 0.92, normalize(vNObj).y) * (1.0 - rust) * (1.0 - dirt);
+  gWet = max(smoothstep(0.55, 0.92, normalize(vNObj).y) * (1.0 - rust) * (1.0 - dirt), spl * (1.0 - dried) * 0.8);
 }`)
       .replace('#include <roughnessmap_fragment>', /* glsl */ `#include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor, 0.97, gRust);

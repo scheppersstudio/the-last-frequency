@@ -3,14 +3,15 @@
  * show. Spec + anchor list: docs/CUTSCENES.md.
  *
  * Cutscene: { id, scene, maxDur, skippable: true (hold) | 'press' | false, letterbox, holdClock?,
- *             instant? (false = plays in ?smoke too), music?, shots: [Shot], onEnd? }
+ *             instant? (false = plays in ?smoke too), music?, next? (plays on in the same letterbox),
+ *             shots: [Shot], onEnd? }
  * Shot: {
  *   id, dur (s),
  *   camera: { at, push?, fov? }        // TRIPOD: anchor `at` gives position + look target, fixed for the
  *           | 'black' | 'archive'      // whole shot; `push` = straight push-in in metres (≤0.3 m/s)
- *   archive: { image, cam, time }      // with camera 'archive' (src/cinematics/archive.js)
+ *   archive: { image, cam, time, mode?: 'tape' | 'lost', label? } // camera 'archive' (src/cinematics/archive.js)
  *   stage:  id                         // shot-only effects (src/cinematics/stage.js)
- *   lines:  [{ id, at }]               // dialogue ids (src/data/dialogue.js), at = s into the shot
+ *   lines:  [{ id, at, cut? }]         // dialogue ids (src/data/dialogue.js), at = s into the shot; cut ends the running line
  *   sfx:    [{ ev, at, payload? }]     // events.emit(ev, payload) — names from docs/AUDIO-EVENTS.md
  *   fx:     [{ kind, at, dur?, value?, big? }] // fade-in | fade-out | white-in | white-out | static |
  *                                      //  glitch | shake (impacts only) | flash | title (value = text)
@@ -23,6 +24,11 @@ export const ANCHORS = {
   'forest.seat': "Elias's eyes, slumped in the driver's seat, looking out over the bent hood",
   'forest.exit': 'standing beside the road, the crashed car nosed into the tree',
   'forest.eye': "Elias's eye position at spawn (hand-off to gameplay)",
+  // inside the wreck + the road behind it (C2 OPENING; crash.js view())
+  'car.photo': "Mara's photo clipped to the driver's sun visor",
+  'car.map': 'the folded map with red circles on the passenger seat',
+  'car.radio': 'the dashboard radio, taped "MARA →"',
+  'car.road': 'the road behind the car at windscreen height (memory flash, headlights)',
   // reactor (src/cinematics/stage.js)
   'reactor.walk': 'on the bridge at eye height, Mara ahead',
   'reactor.close': 'steady close shot of Mara',
@@ -36,97 +42,146 @@ export const ANCHORS = {
 };
 
 export const CUTSCENES = {
-  // The 5-second hook: static → Mara → "2049" → Elias comes round in the wreck → climbs out.
+  // C2 — the 5-second hook (10 s): static → Mara, weak and broken → "MARA VALE — MISSING 3 YEARS",
+  // "2049" → the driver's seat of the wreck: Elias hears her voice for the first time in three years.
   COLDOPEN: {
     id: 'COLDOPEN',
     scene: 'forest',
-    maxDur: 18,
+    maxDur: 10,
     skippable: 'press',
     letterbox: true,
     holdClock: true,
     shots: [
       {
         id: 'signal',
-        dur: 5,
+        dur: 3,
         camera: 'black',
-        sfx: [{ ev: 'cutscene:static', at: 0.2, payload: { level: 1 } }, { ev: 'cutscene:static', at: 2.6, payload: { level: 0.5 } }],
-        lines: [{ id: 'n_hook_mara', at: 0.9 }, { id: 'n_hook_mara_call', at: 2.3 }],
-        fx: [{ kind: 'static', at: 0.2, dur: 4.8, value: 0.55 }, { kind: 'glitch', at: 0.9, dur: 3.9, value: 0.9 }],
+        sfx: [{ ev: 'cutscene:static', at: 0.05, payload: { level: 1 } }, { ev: 'cutscene:static', at: 1.4, payload: { level: 0.35 } }],
+        lines: [{ id: 'n_hook_mara_call', at: 0.2 }], // VO 7.0 s (words end at 6.8): runs on over the title cards
+        fx: [{ kind: 'static', at: 0.05, dur: 2.95, value: 0.5 }, { kind: 'glitch', at: 0.2, dur: 2.6, value: 0.7 }],
       },
       {
         id: 'title',
         dur: 3,
         camera: 'black',
-        sfx: [{ ev: 'cutscene:sting', at: 0.1 }],
-        fx: [{ kind: 'title', at: 0.1, dur: 2.9, value: '2049', big: true }, { kind: 'static', at: 0, dur: 0.25, value: 0.7 }],
+        sfx: [{ ev: 'cutscene:sting', at: 1.5 }],
+        fx: [
+          { kind: 'title', at: 0.1, dur: 1.35, value: 'MARA VALE — MISSING 3 YEARS' },
+          { kind: 'title', at: 1.55, dur: 1.4, value: '2049', big: true },
+          { kind: 'static', at: 1.45, dur: 0.12, value: 0.7 },
+        ],
       },
       {
         id: 'seat',
-        dur: 6,
+        dur: 4,
         camera: { at: 'forest.seat', fov: 68 },
         stage: 'wreck',
-        lines: [{ id: 'n_hook_elias', at: 1.8 }],
-        fx: [{ kind: 'fade-in', at: 0, dur: 1.8 }, { kind: 'fade-out', at: 5.4, dur: 0.6 }],
-      },
-      {
-        id: 'climb_out',
-        dur: 3.5,
-        camera: { at: 'forest.exit', fov: 55 },
-        stage: 'wreck_out',
-        sfx: [{ ev: 'player:land', at: 0.2, payload: { speed: 4 } }],
-        fx: [{ kind: 'fade-in', at: 0.1, dur: 0.7 }, { kind: 'fade-out', at: 3, dur: 0.5 }],
+        lines: [{ id: 'c2_hook_elias', at: 1.05, cut: true }], // right after her last word (7.0 s)
+        fx: [{ kind: 'fade-in', at: 0, dur: 1.2 }, { kind: 'fade-out', at: 3.65, dur: 0.35 }],
       },
     ],
     onEnd: 'gameplay',
   },
 
-  // Archive footage (the station, Kessler's log), Mara's last message, back to Elias.
+  // C2 OPENING, part 1 — 2046, archive footage: Project Lullaby (Kessler), Mara's last log, contact
+  // lost. Plays straight on into OPENING_2049 (next); hold Space skips both.
   OPENING: {
     id: 'OPENING',
     scene: 'forest',
-    maxDur: 30,
+    maxDur: 20,
     skippable: true,
     letterbox: true,
     music: null,
+    next: 'OPENING_2049',
     shots: [
       {
         id: 'archive_lab',
-        dur: 6,
+        dur: 4.5,
         camera: 'archive',
-        archive: { image: 'lab', cam: 'CAM 02 · LABORATORY — LOG 41', time: 51732 },
+        archive: { image: 'lab', cam: 'CAM 02 · LABORATORY — 2046', time: 51732 },
+        stage: 'archive_2046',
         sfx: [{ ev: 'cutscene:whoosh', at: 0 }],
-        fx: [{ kind: 'static', at: 0, dur: 0.6, value: 0.8 }],
-        lines: [{ id: 'n_cs_open_kessler_1', at: 0.3 }], // VO 9.2 s
-      },
-      {
-        id: 'archive_tubes',
-        dur: 6,
-        camera: 'archive',
-        archive: { image: 'tubes', cam: 'CAM 05 · CONTAINMENT — SUBJECTS 01–12', time: 74110 },
-        fx: [{ kind: 'static', at: 0, dur: 0.3, value: 0.6 }],
-        lines: [{ id: 'n_cs_open_kessler_2', at: 3.6 }], // VO 8.6 s
+        fx: [{ kind: 'static', at: 0, dur: 0.6, value: 0.8 }, { kind: 'title', at: 0.4, dur: 2.8, value: '2046 — PROJECT LULLABY' }],
+        lines: [{ id: 'n_cs_open_kessler_2', at: 0.6 }], // VO 8.6 s, over both stills
       },
       {
         id: 'archive_reactor',
-        dur: 6.5,
+        dur: 5,
         camera: 'archive',
         archive: { image: 'reactor', cam: 'CAM 09 · REACTOR — PROJECT LULLABY', time: 90245 },
         fx: [{ kind: 'static', at: 0, dur: 0.3, value: 0.6 }],
       },
       {
-        id: 'archive_message',
-        dur: 6,
+        id: 'last_log',
+        dur: 6.5,
         camera: 'archive',
-        archive: { image: null, cam: 'INCOMING VOICE MESSAGE · M. — 6 DAYS AGO', time: 0 },
-        fx: [{ kind: 'static', at: 0, dur: 0.5, value: 0.7 }],
-        lines: [{ id: 'n_cs_open_mara', at: 0.3 }], // VO 8 s, carries over the cut back to Elias
+        archive: { image: null, mode: 'tape', label: 'M. Vale — last log · 2046', cam: 'AUDIO LOG · M. VALE · RECORDED 2046', time: 0 },
+        sfx: [{ ev: 'cutscene:static', at: 0, payload: { level: 0.3 } }],
+        fx: [{ kind: 'static', at: 0, dur: 0.4, value: 0.7 }, { kind: 'title', at: 0.1, dur: 1.9, value: '2046 — LAST LOG: M. VALE' }],
+        lines: [{ id: 'c2_log_mara', at: 0.4 }],
+      },
+      {
+        id: 'contact_lost',
+        dur: 3.5,
+        camera: 'archive',
+        archive: { image: null, mode: 'lost', cam: 'M. VALE — SIGNAL', time: 0 },
+        sfx: [{ ev: 'cutscene:static', at: 0, payload: { level: 0.8 } }],
+        fx: [{ kind: 'static', at: 0, dur: 0.5, value: 0.9 }, { kind: 'title', at: 1.1, dur: 2.2, value: 'CONTACT LOST', big: true }],
+      },
+    ],
+  },
+
+  // C2 OPENING, part 2 — 2049: steady close shots in the car (her photo, the map, the radio on her
+  // frequency), the memory of tonight's crash (sound + white, no crash shown), back to the wreck.
+  OPENING_2049: {
+    id: 'OPENING_2049',
+    scene: 'forest',
+    maxDur: 21,
+    skippable: true,
+    letterbox: true,
+    music: null,
+    shots: [
+      {
+        id: 'photo',
+        dur: 4.5,
+        camera: { at: 'car.photo', push: 0.06, fov: 38 },
+        stage: 'car_photo',
+        fx: [{ kind: 'fade-in', at: 0, dur: 1 }, { kind: 'title', at: 0.5, dur: 3.4, value: '2049 — HE NEVER STOPPED LOOKING' }],
+      },
+      {
+        id: 'map',
+        dur: 4,
+        camera: { at: 'car.map', push: 0.08, fov: 42 },
+        stage: 'car_map',
+      },
+      {
+        id: 'radio',
+        dur: 4.5,
+        camera: { at: 'car.radio', fov: 32 },
+        stage: 'car_radio',
+        sfx: [{ ev: 'cutscene:static', at: 1.0, payload: { level: 0.35 } }],
+        fx: [{ kind: 'title', at: 1.1, dur: 3.2, value: 'TONIGHT, THE SIGNAL CAME BACK' }, { kind: 'static', at: 3.6, dur: 0.9, value: 0.25 }],
+      },
+      {
+        id: 'flash',
+        dur: 3,
+        camera: { at: 'car.road', fov: 60 },
+        stage: 'memory_flash',
+        sfx: [{ ev: 'cutscene:static', at: 0, payload: { level: 1 } }, { ev: 'cutscene:crash', at: 1.85 }],
+        fx: [
+          { kind: 'static', at: 0, dur: 1.8, value: 0.35 },
+          { kind: 'glitch', at: 0.3, dur: 1.5, value: 0.8 },
+          { kind: 'shake', at: 1.8, value: 1 },
+          { kind: 'white-out', at: 1.9, dur: 0.08 }, // the impact: white, held into the next shot
+        ],
       },
       {
         id: 'back',
-        dur: 4.5,
-        camera: { at: 'forest.eye' },
-        fx: [{ kind: 'fade-in', at: 0, dur: 1 }],
-        lines: [{ id: 'n_cs_open_elias', at: 2.6 }],
+        dur: 4,
+        camera: { at: 'forest.seat', fov: 68 },
+        stage: 'wreck',
+        fx: [{ kind: 'white-in', at: 0, dur: 1.6 }],
+        lines: [{ id: 'n_cs_open_elias', at: 1.3 }],
       },
     ],
     onEnd: 'gameplay',
@@ -247,6 +302,7 @@ export function validateCutscenes(lines) {
     const bad = (m) => {
       throw new Error(`[cutscenes] ${c.id}: ${m}`);
     };
+    if (c.next && !CUTSCENES[c.next]) bad(`next ${c.next} does not exist`);
     const total = c.shots.reduce((s, x) => s + x.dur, 0);
     if (total > c.maxDur) bad(`${total}s > ${c.maxDur}s`);
     if (c.shots.length < 3 || c.shots.length > 5) bad(`${c.shots.length} shots (3–5)`);
