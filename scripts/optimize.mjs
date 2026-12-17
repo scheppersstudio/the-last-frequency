@@ -46,6 +46,7 @@ const TARGETS = [
   [/^scifi_corridor/i, 14000],
   [/^reactor_core_ext/i, 16000],
   // Tripo / generated (raw/)
+  [/^arm_glove/i, 4000],
   [/^(radio|handheld_radio)/i, 3000],
   [/^emitter/i, 3000],
   [/^car/i, 5000],

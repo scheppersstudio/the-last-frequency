@@ -3,6 +3,21 @@ import { assets } from '../core/assets.js';
 import { SIZES, scaleFor } from '../core/normalize.js';
 import { events } from '../core/EventBus.js';
 import { mergeGLB } from '../world/forest/props.js';
+import { makeArm, setArmPose, vmDepth } from './arms.js';
+
+const ARM_FILE = 'assets/models/arm_glove.glb';
+/**
+ * Where each hand grips (anchor / left-group space): fist centre, forearm direction (elbow -> fist), roll.
+ * right: the item in the right hand; support: the left hand under the cannon's barrel.
+ */
+const GRIPS = {
+  emitter: { at: [0.005, -0.035, 0.035], dir: [-0.25, 0.3, -0.92], roll: 0.1 },
+  cannon: { at: [-0.01, -0.06, 0.03], dir: [-0.25, 0.3, -0.92], roll: 0 },
+  support: { at: [-0.05, -0.05, -0.15], dir: [0.55, 0.3, -0.78], roll: 0 },
+  radio: { at: [0.0, -0.07, 0.012], dir: [0.3, 0.45, -0.84], roll: 0 },
+};
+const PICKUP_TIME = 1.5;
+const v3 = (a) => new THREE.Vector3(...a);
 
 /**
  * Held items. Right hand (bottom-right anchor): the signal emitter once it is taken; it stays out
@@ -67,11 +82,25 @@ export class ViewModel {
     this.probeT = 0;
     this.t = 0;
     this.lastCam = null;
+    this.grips = GRIPS; // (tuning from the console)
+    this.charge = 0; // Resonance Cannon charge 0..1 (charge pose)
+    this.chargeSeen = 0;
+    this.pickupT = 0; // first-gun pickup animation (s left)
+    this.depthT = 0;
+    events.on('cannon:charge', ({ state, level }) => {
+      this.charge = state === 'stop' ? 0 : level ?? 0;
+      this.chargeSeen = 0;
+    });
+    events.on('gun:pickup', () => this.playPickup());
     this.equip('radio', true);
   }
 
   /** Swap placeholders for GLBs that exist in the manifest. */
   async loadModels() {
+    const armFile = assets.has(ARM_FILE) ? ARM_FILE : null;
+    const armGltf = armFile ? this.loader.tryGLB(armFile) : Promise.resolve(null);
+    armGltf.then((gl) => gl && this.#buildArms(gl));
+    await armGltf;
     await Promise.all(Object.entries(ITEMS).map(async ([name, def]) => {
       const file = assets.first(def.files);
       if (!file) return;
@@ -98,6 +127,24 @@ export class ViewModel {
     }));
   }
 
+  #buildArms(gltf) {
+    this.arms = { right: makeArm(gltf), left: makeArm(gltf, { mirror: true }), support: makeArm(gltf, { mirror: true }) };
+    for (const a of Object.values(this.arms)) a.traverse((o) => o.isMesh && addFill(o.material, 0.85));
+    this.anchor.add(this.arms.right, this.arms.support);
+    this.left.add(this.arms.left);
+    console.info(`[viewmodel] arms from ${ARM_FILE}`);
+  }
+
+  /** First pickup of the emitter: it comes up from the crate, turned in the hand, then settles. */
+  playPickup() {
+    this.pickupT = PICKUP_TIME;
+  }
+
+  /** Every held mesh renders in the view-model depth layer (never clips into walls). */
+  #layer() {
+    for (const root of [this.anchor, this.left]) root.traverse((o) => o.material && [o.material].flat().forEach(vmDepth));
+  }
+
   /** Hide the hands entirely (before the radio is picked up, endings). Showing raises them into view. */
   setHidden(hidden) {
     if (!hidden && this.hidden) this.raise = 0;
@@ -122,6 +169,10 @@ export class ViewModel {
   equip(name, instant = false) {
     if (!this.items[name] || name === this.current) return;
     if (name === 'radio' && this.current === 'emitter' && !instant) return;
+    if (name === 'emitter' && this.current === 'radio' && !instant && !this.pickedOnce) {
+      this.pickedOnce = true;
+      this.playPickup();
+    }
     if (instant || !this.current) {
       this.pending = null;
       this.#show(name);
@@ -165,16 +216,38 @@ export class ViewModel {
     const hand = this.hand ?? _zero;
     const L = this.lag, r = this.retract;
     const breathe = Math.sin(this.t * 1.35) * 0.0035;
+    const sway2 = Math.sin(this.t * 0.6) * 0.004; // slow idle drift (figure-eight with breathe)
+    // cannon charge: pulled in to the body, tilted, trembling when full
+    this.chargeSeen += dt;
+    if (this.chargeSeen > 0.25) this.charge = 0;
+    this.chargeK = (this.chargeK ?? 0) + ((this.current === 'cannon' ? this.charge : 0) - (this.chargeK ?? 0)) * Math.min(1, dt * 10);
+    const c = this.chargeK;
+    const shiver = c > 0.9 ? (Math.random() - 0.5) * 0.004 : 0;
+    // switching: the old item drops away rolling out, the new one rolls in
+    const sw = 1 - this.raise;
+    // first pickup: lifted from below, turned to look at it, settles into the grip
+    let pu = 0, puTurn = 0;
+    if (this.pickupT > 0) {
+      this.pickupT = Math.max(0, this.pickupT - dt);
+      const k = 1 - this.pickupT / PICKUP_TIME;
+      pu = (1 - THREE.MathUtils.smoothstep(k, 0, 0.35)) * 0.3;
+      puTurn = Math.sin(Math.min(1, k / 0.85) * Math.PI) * 0.75;
+    }
     this.anchor.position.set(
-      this.restPos.x + hand.x + this.sway.x - b.x * 0.35 - L.x * 0.6 - r * 0.02,
-      this.restPos.y + hand.y + this.sway.y + b.y * 0.45 - (1 - this.raise) * 0.35 + player.landDip * 0.05 - L.y * 0.5 + breathe - r * 0.035,
-      this.restPos.z + hand.z + this.kick * 0.06 + L.z * 0.5 + r * 0.08,
+      this.restPos.x + hand.x + this.sway.x - b.x * 0.35 - L.x * 0.6 - r * 0.02 - c * 0.035 + sway2 - puTurn * 0.06 + shiver,
+      this.restPos.y + hand.y + this.sway.y + b.y * 0.45 - sw * 0.35 + player.landDip * 0.05 - L.y * 0.5 + breathe - r * 0.035 - c * 0.012 - pu + puTurn * 0.03 + shiver,
+      this.restPos.z + hand.z + this.kick * 0.06 + L.z * 0.5 + r * 0.08 + c * 0.03 + puTurn * 0.04,
     );
     this.anchor.rotation.set(
-      this.kick * 0.25 + this.sway.y * 2 + breathe * 1.5 + r * 0.22,
-      this.sway.x * 2 + L.x * 1.2 + r * 0.22,
-      -b.x * 1.2 - L.x * 1.5 + b.y * 0.6,
+      this.kick * 0.25 + this.sway.y * 2 + breathe * 1.5 + r * 0.22 - sw * 0.6 + c * 0.05 - pu * 1.6 + puTurn * 0.15,
+      this.sway.x * 2 + L.x * 1.2 + r * 0.22 + c * 0.09 + puTurn * 0.9,
+      -b.x * 1.2 - L.x * 1.5 + b.y * 0.6 + sw * 0.7 + puTurn * 0.55 + sway2 * 2,
     );
+    this.#poseArms();
+    if ((this.depthT -= dt) <= 0) {
+      this.depthT = 0.5;
+      this.#layer();
+    }
     this.#updateGlow(this.items.emitter, this.kick);
     this.#updateGlow(this.items.radio, 0);
 
@@ -191,6 +264,19 @@ export class ViewModel {
     );
     // screen turned a little more to the eye than before, so the amber display reads
     this.left.rotation.set(down * 0.55 + this.sway.y * 1.6 + 0.08, 0.3 + this.sway.x * 1.6 - L.x, down * 0.35 + b.x * 1.0 - L.x * 1.2);
+  }
+
+  #poseArms() {
+    const A = this.arms;
+    if (!A) return;
+    const item = this.current === 'cannon' ? 'cannon' : this.current === 'emitter' ? 'emitter' : null;
+    A.right.visible = !!item;
+    A.support.visible = item === 'cannon' && !this.radioUp;
+    const P = (arm, G, extra = 0) => setArmPose(arm, _g.set(...G.at), _d.set(...G.dir), G.roll + extra);
+    P(A.left, GRIPS.radio);
+    if (!item) return;
+    P(A.right, GRIPS[item], (this.chargeK ?? 0) * 0.08 + this.kick * 0.05);
+    if (A.support.visible) P(A.support, GRIPS.support);
   }
 
   /** Inertia: the hands trail the body's motion a little (camera-space velocity, smoothed). */
@@ -368,6 +454,8 @@ function addFill(mat, strength = FILL.strength) {
 }
 
 const _zero = new THREE.Vector3();
+const _g = new THREE.Vector3();
+const _d = new THREE.Vector3();
 /** Ray filter: skip the tall invisible boundary boxes (≥9 m), the hands should not retract at them. */
 const ignoreBounds = (c) => {
   try {
