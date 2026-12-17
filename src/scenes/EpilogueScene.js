@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import { BaseScene } from './BaseScene.js';
 import { assets } from '../core/assets.js';
 import { fitGLB, instancedFromGLB } from './forest/props.js';
+import { mergeGLB } from '../world/forest/props.js';
+import { crumple, dressWreck } from './forest/crash.js';
 import { rng } from './facility/dressing.js';
 
 /**
- * Ending A epilogue: the forest at dawn. The crashed car, the radio on its hood; Mara's last line
- * comes through it, then the radio goes silent. A small clearing of its own (it does not touch the
- * main ForestScene) using the same GLBs. No player control: EndingSystem drives cinematicCamera().
+ * Ending A epilogue: the forest road at dawn. The same crashed car nosed into its tree; Mara's last
+ * line comes through the dashboard radio, then it goes silent. A small set of its own (it does not
+ * touch the main ForestScene). No player control: END_A_DAWN in src/data/cutscenes.js films it.
  */
 export class EpilogueScene extends BaseScene {
   constructor(game) {
@@ -16,7 +18,7 @@ export class EpilogueScene extends BaseScene {
     this.spawn = { position: new THREE.Vector3(0, 0, 8), yaw: 0 };
     this.env = {
       fogColor: 0x8c8790, fogDensity: 0.03, moonIntensity: 1.4, moonColor: 0xffc49a, moonDir: [0.75, 0.16, -0.64],
-      hemiIntensity: 0.75, hemiSky: 0xd8c0b0, hemiGround: 0x2a2620, sky: false, hdri: false, exposure: 1.15,
+      hemiIntensity: 1.3, hemiSky: 0xd8c0b0, hemiGround: 0x2a2620, sky: false, hdri: false, exposure: 1.15,
     };
     this.surface = 'dirt';
     this.ambience = 'epilogue_dawn';
@@ -41,32 +43,31 @@ export class EpilogueScene extends BaseScene {
     this.root.add(floor);
     this.wall([140, 0.2, 140], [0, -0.1, 0]);
     this.root.add(dawnSky());
-    // the car, the radio on the hood
-    const carObj = car ? fitGLB(car, { length: 1 }, 4.6) : fallbackCar();
-    carObj.rotation.y = 0.35;
-    carObj.position.y = -0.16; // the crashed model's bbox reaches below the wheels: settle it in the grass
-    this.root.add(carObj);
-    carObj.updateMatrixWorld(true);
-    const bb = new THREE.Box3().setFromObject(carObj);
-    const along = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), carObj.rotation.y);
-    const len = bb.max.x - bb.min.x > bb.max.z - bb.min.z ? bb.max.x - bb.min.x : bb.max.z - bb.min.z;
-    const spot = carObj.position.clone().addScaledVector(along, len * 0.3);
-    const ray = new THREE.Raycaster(spot.clone().setY(5), new THREE.Vector3(0, -1, 0));
-    const hit = ray.intersectObject(carObj, true)[0];
-    spot.y = hit ? hit.point.y : bb.max.y * 0.7;
+    // the road the wreck left, running past it
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 140).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3a3a3d, roughness: 0.92 }));
+    road.position.set(-3.4, 0.01, 0);
+    this.root.add(road);
+    const line = new THREE.MeshStandardMaterial({ color: 0xb8ab84, roughness: 0.8 });
+    for (let z = -60; z < 60; z += 6) {
+      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 2.6).rotateX(-Math.PI / 2), line);
+      dash.position.set(-3.4, 0.02, z);
+      this.root.add(dash);
+    }
+    // the same car, half off the road, nose in the tree, leaning
+    const wreckCar = new THREE.Group();
+    wreckCar.position.set(0.5, -0.13, 0);
+    wreckCar.rotation.set(-0.05, -0.32, 0.07, 'YXZ');
+    const model = car ? fitGLB(mergeGLB(car), { length: 5.3 }) : fallbackCar();
+    model.rotation.y = Math.PI;
+    model.traverse((o) => o.isMesh && Object.assign(o.material, { transparent: false, depthWrite: true, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.62, metalness: 0.3 }) && (o.castShadow = o.receiveShadow = true));
+    wreckCar.add(model);
+    this.root.add(wreckCar);
+    crumple(wreckCar, model);
     const radioObj = radio ? fitGLB(radio, { maxDim: 1 }, 0.24) : fallbackRadio();
-    radioObj.position.copy(spot);
-    radioObj.rotation.y = carObj.rotation.y + 0.5;
-    this.root.add(radioObj);
-    this.radioPos = spot.clone().add(new THREE.Vector3(0, 0.1, 0));
-    this.ledMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 2.6, 0.8) });
-    const led = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), this.ledMat);
-    led.position.copy(spot).add(new THREE.Vector3(0, 0.2, 0));
-    this.root.add(led);
-    this.radioGlow = new THREE.PointLight(0x7fffb0, 0.6, 2.5, 2);
-    this.radioGlow.position.copy(led.position);
-    this.root.add(this.radioGlow);
-    this.carDir = along;
+    const dashRadio = new THREE.Group();
+    dashRadio.add(radioObj);
+    this.wreck = dressWreck({ car: wreckCar, root: this.root, ground: () => 0, radio: dashRadio });
+    this.wreckCar = wreckCar;
     // a ring of trees around the clearing
     const r = rng(5);
     trees.filter(Boolean).forEach((tree, k) => {
@@ -74,7 +75,12 @@ export class EpilogueScene extends BaseScene {
       for (let i = 0; i < 14; i++) {
         const a = r() * Math.PI * 2;
         const d = 9 + r() * 24;
-        list.push({ position: new THREE.Vector3(Math.sin(a) * d, 0, Math.cos(a) * d - 4), rotY: r() * 6, scale: 8 + r() * 5 });
+        const at = new THREE.Vector3(Math.sin(a) * d, 0, Math.cos(a) * d - 4);
+        if (at.x > -7.5 && at.x < 0.5) at.x = at.x < -3.4 ? at.x - 5 : at.x + 7; // off the road
+        list.push({ position: at, rotY: r() * 6, scale: 8 + r() * 5 });
+      }
+      if (k === 1) list.push({ position: wreckCar.localToWorld(new THREE.Vector3(0.62, 0, -2.75)).setY(0), rotY: 1, scale: 11 });
+      for (let i = 0; i < 0; i++) {
       }
       const g = instancedFromGLB(tree, list, { height: 1 }, 1);
       g.traverse((o) => o.isMesh && ((o.castShadow = k === 0), (o.receiveShadow = false)));
@@ -82,40 +88,29 @@ export class EpilogueScene extends BaseScene {
     });
   }
 
-  /** Slow dolly towards the radio on the hood. */
-  cinematicCamera() {
-    const target = this.radioPos;
-    const side = new THREE.Vector3(-this.carDir.z, 0, this.carDir.x);
-    const from = target.clone().addScaledVector(this.carDir, 2.6).addScaledVector(side, 2.2).setY(target.y + 0.9);
-    const to = target.clone().addScaledVector(this.carDir, 0.9).addScaledVector(side, 0.7).setY(target.y + 0.35);
-    let t = 0;
-    return (dt, camera) => {
-      t += dt;
-      const k = Math.min(1, t / 15);
-      const e = k * k * (3 - 2 * k);
-      camera.position.lerpVectors(from, to, e);
-      camera.position.y += Math.sin(t * 0.7) * 0.02;
-      camera.lookAt(target);
-    };
+  /** Fixed shots of src/data/cutscenes.js (END_A_DAWN). */
+  cutsceneAnchor(id) {
+    if (id === 'epilogue.seat') return this.wreck.seatView();
+    if (id === 'epilogue.road') return { position: new THREE.Vector3(-4.3, 1.6, -5.6), target: new THREE.Vector3(0.3, 0.8, -0.6) };
+    return null;
   }
 
   /** The radio goes silent. */
   radioOff() {
     this.radioOn = false;
-    this.ledMat.color.setRGB(0.05, 0.08, 0.06);
-    this.radioGlow.intensity = 0;
+    this.wreck.radioOff();
     this.game.audio.staticBurst(0.25, 0.08, 2600);
   }
 
   update(dt) {
     super.update(dt);
+    this.wreck.update(dt);
     if (!this.radioOn) return;
     this.crackleT -= dt;
     if (this.crackleT <= 0) {
       this.crackleT = 0.5 + Math.random() * 0.9;
       this.game.audio.staticBurst(0.12, 0.035, 2400);
     }
-    this.radioGlow.intensity = 0.5 + Math.sin(this.time * 9) * 0.1;
   }
 }
 

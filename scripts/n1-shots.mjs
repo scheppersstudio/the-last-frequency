@@ -32,17 +32,13 @@ try {
   await page.goto(base + '?smoke&coldopen&cuts', { waitUntil: 'load' });
   await page.waitForFunction(() => window.__game?.scenes?.current?.cold?.started, null, { timeout: 60_000 });
   const t0 = Date.now();
-  await wait(700);
+  await wait(1500);
   await shot('coldopen-static');
-  await wait(1000);
-  await shot('coldopen-dad');
-  await page.waitForFunction(() => window.__game.scenes.current.cold.t > 4.35, null, { timeout: 15_000 });
-  await shot('coldopen-echo');
-  await page.waitForFunction(() => window.__game.scenes.current.cold.t > 6.9, null, { timeout: 15_000 });
+  await wait(4500);
   await shot('coldopen-2049');
-  await page.waitForFunction(() => window.__game.scenes.current.cold.done && window.__game.state === 'playing', null, { timeout: 20_000 });
+  await page.waitForFunction(() => window.__game.scenes.current.cold.done, null, { timeout: 30_000, polling: 30 });
   const took = (Date.now() - t0) / 1000;
-  check(took <= 11, `cold open hands back control in ${took.toFixed(1)} s (≤10 s + load slack)`);
+  check(took <= 19, `cold open hands over in ${took.toFixed(1)} s (≤18 s + load slack)`);
   check(await g(() => window.__game.metrics.cold_open_done !== undefined && window.__game.playTime < 1.5), 'playTime clock waited for the cold open (60-second rule intact)');
   // OPENING cutscene (src/systems/Cutscene.js) right after the cold open
   const hasCut = await g(() => !!window.__game.cutscenes);
@@ -65,12 +61,12 @@ try {
   await shot('wake');
 
   // 2. skip
-  await page.goto(base + '?smoke&coldopen', { waitUntil: 'load' });
+  await page.goto(base + '?smoke&coldopen&cuts', { waitUntil: 'load' });
   await page.waitForFunction(() => window.__game?.scenes?.current?.cold?.started, null, { timeout: 60_000 });
   await wait(1200);
   await page.keyboard.press('Space');
   await wait(300);
-  check(await g(() => window.__game.scenes.current.cold.done && window.__game.state === 'playing'), 'Space skips the cold open');
+  check(await g(() => window.__game.scenes.current.cold.done), 'Space skips the cold open');
 
   // 3. the emitter: from the spawn, walk up the road to the stand
   await page.goto(base + '?smoke', { waitUntil: 'load' });

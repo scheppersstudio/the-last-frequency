@@ -239,7 +239,7 @@ try {
   await until(() => window.__game.endings.phase === 'sequence', 'ending B sequence', 5000);
   await page.waitForTimeout(2600);
   await page.screenshot({ path: shot('08-endB-shatter') });
-  await until(() => window.__game.metrics.white_noise !== undefined, 'white noise', 30_000);
+  await until(() => window.__game.metrics.world_wakes !== undefined, 'the world wakes', 40_000);
   await page.screenshot({ path: shot('08-endB-noise') });
   const phasesB = await followEnding('B', { skipCredits: true, seen: ['sequence'] });
   console.log('[reactor] ending B phases', phasesB.join(' → '));

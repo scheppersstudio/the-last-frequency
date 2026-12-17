@@ -7,6 +7,7 @@ import { FrequencyPuzzle } from '../ui/FrequencyPuzzle.js';
 import { DocumentReader } from '../ui/DocumentReader.js';
 import { FOREST_MARKINGS } from '../data/signals.js';
 import { rng, buildHologram, puddleGeometry, debrisGeometry, cableGeometry, paperGeometry, paperTexture } from './facility/dressing.js';
+import { swapLostFigure } from '../cinematics/lostFigure.js';
 import { TUBE_CM, TUBE_PROFILE, buildTubeCorridor, prepareLab, shareMaterials, buildDust, meshBox } from './facility/models.js';
 import { buildGenerator, buildSecurityDoor, hazardMaterial, lightFixture, recessedStrip, cyl, part, boxGeo } from './facility/kit.js';
 
@@ -506,6 +507,7 @@ export class FacilityScene extends BaseScene {
     this.holo.mesh.rotation.y = -Math.PI / 2 - 0.3; // faces the door
     this.holo.mesh.scale.setScalar(this.holoScale);
     this.root.add(this.holo.mesh);
+    swapLostFigure(this.game, this.holo); // C1: the Lost is a person, not the capsule placeholder
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.02, 6, 28).rotateX(Math.PI / 2), this.mats.cyan);
     ring.position.copy(this.lostPos).setY(this.lostPos.y + 0.01);
     this.root.add(ring);

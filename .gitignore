@@ -3,3 +3,4 @@ dist
 builds
 .env
 .env.*
+reports/.C1-camera-log.json

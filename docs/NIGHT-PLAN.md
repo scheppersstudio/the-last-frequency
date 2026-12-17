@@ -60,6 +60,15 @@ Play them with `game.dialogue.play('n_hide_01')` (or a list). Suggested triggers
 - **Enemy clips for stealth (Dilshan PC):** Echo / Sleeper / Brute / Listener have `Listen`, `Search`, `Alert` (once), `Grab` (loop). Set the state to `listen` | `search` | `alert` | `grab` (or `qte`) and the clip follows, or call `enemy.playClip('grab')`. The Crawler is procedural, so it has none.
 
 ## Requests
-- **Sun → forest:** add a clear `forest.sky` camera point (`cutsceneAnchor('forest.sky')`) for the OPENING cutscene. The current high shot is blocked by the trees.
-- **Dilshan PC → reactor:** add `cutsceneAnchor()` points for `reactor.entry`, `reactor.mara_wide`, `reactor.mara_close`, `reactor.mara`, `reactor.core`, `reactor.eye` (used by HEART and CHOICE; generic fallbacks until then).
-- **Dilshan PC → facility/reactor:** test:fullrun fails only on "falls out of the map" (facility stairwell, reactor at 7, 5.3) during bot teleports. It predates N1/N3 (same result on 040e49d).
+- C1 (cutscene redo) needs no anchors from the forest or reactor any more, so the earlier two anchor requests are dropped. See [CUTSCENES.md](CUTSCENES.md).
+
+## VO needed (Sun)
+Subtitle only until `public/assets/audio/vo/<id>.mp3` exists.
+
+| id | Speaker | Line | Where |
+|---|---|---|---|
+| `n_hook_mara_call` | MARA (radio, distorted, breaking through static) | "Dad…? Dad, can you hear me?" | cold open, 2.3 s after black |
+
+## C1 hooks in other sessions' files
+- `FacilityScene.js`: one line, `swapLostFigure(...)` (the Lost is a person now).
+- `ReactorScene.js`: unchanged. The ending cutscenes no longer call `playEnding()` / `cinematicCamera()`; both are now unused and can be removed by Dilshan PC.

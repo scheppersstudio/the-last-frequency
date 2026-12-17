@@ -26,6 +26,7 @@ import { buildRocks } from './forest/rocks.js';
 import { weatherCar, litWindowTexture } from './forest/weathering.js';
 import { addSpill } from '../player/Flashlight.js';
 import { ColdOpen } from './forest/coldOpen.js';
+import { crumple, dressWreck } from './forest/crash.js';
 
 // N1: the cutscene player (Dilshan laptop) may not exist yet: feature-detect it, never import it directly
 const CUTSCENE_MODULE = import.meta.glob('../systems/Cutscene.js');
@@ -227,7 +228,7 @@ export class ForestScene extends BaseScene {
       this.cold.started = true;
       this.cold.start();
     }
-    if (this.cold?.started && !this.cold.done) this.cold.update(dt);
+    this.wreck?.update(dt);
     // the forest's own clock (radio at 3 s, first Echo timer) waits for the cold open and any cutscene
     const live = g.state === 'playing' && !g.transitioning && !g.cutscenes?.active;
     if (live) this.clock += dt;
@@ -592,15 +593,7 @@ export class ForestScene extends BaseScene {
     }
     const g = this.game;
     this.revealPending = false; // after the cold open (+ OPENING)
-    const cz = this.carPos.z - 6.5;
-    const cx = pathX(cz) + 0.6;
-    this.cold = new ColdOpen(g, {
-      headlight: this.headLens,
-      nose: this.carNose,
-      camera: new THREE.Vector3(cx, heightAt(cx, cz) + 1.25, cz), // on the road ahead of the car, looking into the beam
-      setHeadlight: (v) => (this.headOverride = v),
-      onDone: () => this.#afterColdOpen(),
-    });
+    this.cold = new ColdOpen(g, { onDone: () => this.#afterColdOpen() });
   }
 
   async #afterColdOpen() {
@@ -650,6 +643,8 @@ export class ForestScene extends BaseScene {
       case 'forest.radio': return { position: radio.clone().add(sp.clone().sub(radio).setY(0).normalize().multiplyScalar(0.9)).setY(radio.y + 0.25), target: radio.clone() };
       case 'forest.car_wide': return { position: this.carPos.clone().addScaledVector(toTower, 7).setY(this.carPos.y + 1.8), target: this.carPos.clone().setY(this.carPos.y + 0.8) };
       case 'forest.car_door': return { position: sp.clone().add(new THREE.Vector3(0, 0.6, 0)), target: radio.clone() };
+      case 'forest.seat': return this.wreck.seatView();
+      case 'forest.exit': return { position: this.carLocal(-3.7, 1.55, -4.3), target: this.carLocal(0, 0.9, -1.5) };
       case 'forest.eye': return { position: eye, target: eye.clone().add(new THREE.Vector3(-Math.sin(this.spawn.yaw), Math.tan(this.spawn.pitch ?? 0), -Math.cos(this.spawn.yaw))) };
       case 'forest.tower': return { position: tower, target: tower };
       default: return null;
@@ -745,8 +740,9 @@ export class ForestScene extends BaseScene {
     const ext = this.models.carExt;
     const wb = ext ? 1.65 : 1.35; // half wheelbase
     const fl = wheel(-0.78, -wb), fr = wheel(0.78, -wb), rl = wheel(-0.78, wb), rr = wheel(0.78, wb);
-    const pitch = Math.atan2((fl + fr - rl - rr) / 2, wb * 2) - 0.035;
-    const roll = Math.atan2((fr + rr - fl - rl) / 2, 1.56);
+    // C1: nosed into the ditch and leaning, not parked
+    const pitch = Math.atan2((fl + fr - rl - rr) / 2, wb * 2) - 0.085;
+    const roll = Math.atan2((fr + rr - fl - rl) / 2, 1.56) + 0.07;
     carPos.y = (fl + fr + rl + rr) / 4 - 0.04;
     const car = new THREE.Group();
     car.position.copy(carPos);
@@ -784,6 +780,8 @@ export class ForestScene extends BaseScene {
     }
     this.root.add(car);
     car.updateMatrixWorld(true);
+    crumple(car, model);
+    this.carLocal = (x, y, z) => car.localToWorld(new THREE.Vector3(x, y, z));
     const q = new THREE.Quaternion().setFromEuler(car.rotation);
     const len = ext ? CAR_SPEC.length : 4.5;
     // Cadillac: yaw-only colliders, the lower body as two halves whose outer faces lean out ~10°.
@@ -873,7 +871,12 @@ export class ForestScene extends BaseScene {
     this.spawn = { position: spawn, yaw: Math.atan2(-dx, -dz), pitch: lookPitch };
     this.hoodAudio = new HoodRadio(this.game.audio, radioWorld);
     // the tree the car hit: right of the nose, clear of the walk from the spawn round the front
-    this.crashTree = car.localToWorld(ext ? new THREE.Vector3(3.1, 0, -4.1) : new THREE.Vector3(2.5, 0, -3.3));
+    this.crashTree = car.localToWorld(new THREE.Vector3(0.62, 0, -2.75)); // the nose is wrapped round it
+    const dash = this.game.viewModel.items.radio.clone(true);
+    dash.visible = true;
+    dash.children.filter((o) => o.name === 'vm-halo').forEach((o) => o.removeFromParent());
+    dash.scale.multiplyScalar(0.9);
+    this.wreck = dressWreck({ car, root: this.root, ground: heightAt, radio: dash, glows: this.glows });
     this.carPos = carPos;
     this.keepOut = [
       { x: carPos.x, z: carPos.z, r: ext ? 3.7 : 3.2 },

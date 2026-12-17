@@ -357,7 +357,7 @@ export class Game {
     // Tests have no pointer lock, so Escape pauses directly there.
     if (this.smoke && input.wasPressed('Escape') && playing) this.#pause();
 
-    if (live) this.playTime += dt;
+    if (live && !this.cutscenes.holdsClock) this.playTime += dt;
     if (live && this.modal) this.modal.update(dt, input);
     this.player.enabled = playing;
     if (playing) {
@@ -382,7 +382,7 @@ export class Game {
     this.player.updateCamera(alpha, this.state === 'paused' ? 0 : dt);
     this.#applyShake(dt);
     this.cameraOverride?.(dt, this.camera);
-    this.cutscenes.update(dt, input, live);
+    this.cutscenes.update(dt, input, live || (this.state === 'cinematic' && !this.transitioning));
 
     this.flashlight.update(dt);
     this.viewModel.update(dt, this.player, input);
@@ -401,6 +401,7 @@ export class Game {
     this.audio.update(dt);
     this.endings.update(dt, input);
     this.scenes.update(dt);
+    this.cutscenes.lateUpdate(dt);
     this.environment.update(this.player.position, this.camera);
 
     this.renderer.render(dt);

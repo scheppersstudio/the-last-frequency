@@ -1,17 +1,18 @@
 import { events } from '../core/EventBus.js';
+import { preloadEndings, stageAnchor } from '../cinematics/stage.js';
 
 const ENDINGS = {
   A: { title: 'THE LAST FREQUENCY', text: 'ENDING A — THE SILENCE ENDS' },
-  B: { title: 'THE LAST FREQUENCY', text: 'ENDING B — THE WORLD REMEMBERS' },
+  B: { title: 'THE LAST FREQUENCY', text: 'ENDING B — THE WORLD REMEMBERS', tag: 'Something is waking.' },
 };
 const SKIP_KEYS = ['Space', 'Escape', 'Enter'];
 
 /**
- * Final choice + the two endings (short in-engine sequences, ~30 s, skippable with Space/Esc/Enter):
- *  A: the core stabilises, light floods out → the forest at dawn, the radio on the car hood,
- *     endA_mara, the radio goes silent.
- *  B: the core shatters into light, the released rise from the pit, a rumble from below,
- *     endB_mara, the screen fades to white noise.
+ * Final choice + the two endings (fixed-shot cutscenes in src/data/cutscenes.js, ~30 s, skippable
+ * with Space/Esc/Enter):
+ *  A: the hum fades, Mara dissolves into light, white → the wreck on the forest road at dawn,
+ *     endA_mara on the dashboard radio, the radio goes silent.
+ *  B: the tubes open, endB_mara, something below opens its eye, black.
  * Both: "THE LAST FREQUENCY" title → credits roll → main menu.
  * `phase` (choice / sequence / epilogue / title / credits) is readable by tests.
  */
@@ -31,6 +32,10 @@ export class EndingSystem {
     this.phase = 'choice';
     g.enterCinematic();
     g.dialogue.clear();
+    // the cards sit over the same steady shot of Mara and the nodes
+    const shot = stageAnchor(g, 'reactor.choice');
+    if (shot) g.cameraOverride = (dt, cam) => (cam.position.copy(shot.position), cam.lookAt(shot.target));
+    preloadEndings(g);
     g.ui.showChoice({ a: () => this.trigger('A'), b: () => this.trigger('B') });
     events.emit('ending:choice');
   }
@@ -56,6 +61,7 @@ export class EndingSystem {
   skip() {
     if (!this.reached) return;
     this.skipped = true;
+    this.game.cutscenes.stop();
     this.waits.splice(0).forEach((w) => w.resolve());
   }
 
@@ -89,47 +95,25 @@ export class EndingSystem {
 
   async #endingA() {
     const g = this.game;
-    const reactor = g.scenes.current;
-    reactor.playEnding?.('A');
-    g.cameraOverride = reactor.cinematicCamera?.('A') ?? null;
-    g.audio.staticBurst(1.2, 0.12, 300);
-    await this.wait(7.2);
-    if (this.skipped) return;
-    await g.ui.fadeOut(1.3, 'white');
-    if (this.skipped) return;
     g.cameraOverride = null;
+    await g.cutscenes.play('END_A');
+    if (this.skipped) return;
+    await g.ui.fadeOut(0.01, 'white'); // the cutscene ends white: no flash of the room
     this.phase = 'epilogue';
     await g.scenes.load('epilogue', { fade: false });
-    const epi = g.scenes.current;
-    g.cameraOverride = epi.cinematicCamera?.() ?? null;
-    g.ui.fadeIn(2.4);
-    await this.wait(2.8);
+    g.ui.fadeIn(0.6);
     if (this.skipped) return;
-    g.dialogue.play('endA_mara');
-    await this.wait(5);
-    epi.radioOff?.();
-    g.mark('radio_silent');
-    await this.wait(5.5);
+    await g.cutscenes.play('END_A_DAWN');
+    await g.ui.fadeOut(0.01); // it ends on black
   }
 
   async #endingB() {
     const g = this.game;
-    const reactor = g.scenes.current;
-    reactor.playEnding?.('B');
-    g.cameraOverride = reactor.cinematicCamera?.('B') ?? null;
-    await this.wait(0.7);
-    g.audio.rumble(15, 0.4);
-    await this.wait(2.3);
-    if (this.skipped) return;
-    g.dialogue.play('endB_mara');
-    await this.wait(5);
-    // the world speaks: white noise rises over everything
-    for (let i = 1; i <= 30 && !this.skipped; i++) {
-      g.ui.setNoise(i / 30);
-      await this.wait(0.22);
-    }
-    g.mark('white_noise');
-    await this.wait(1.6);
+    g.cameraOverride = null;
+    g.audio.rumble(18, 0.4);
+    await g.cutscenes.play('END_B');
+    await g.ui.fadeOut(0.01);
+    g.mark('world_wakes');
   }
 
   /** Title card → credits roll → main menu. Each stop can be skipped on its own. */
@@ -143,6 +127,7 @@ export class EndingSystem {
     this.skipped = false;
     this.phase = 'title';
     await g.ui.showCard(e.title, e.text, 4.5, (s) => this.wait(s));
+    if (e.tag && !this.skipped) await g.ui.showCard(e.tag, '', 3.5, (s) => this.wait(s));
     this.skipped = false;
     this.phase = 'credits';
     g.ui.setSkip(false);

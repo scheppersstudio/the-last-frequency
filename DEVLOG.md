@@ -625,3 +625,10 @@
 - **Tools / models:** Claude Code (Opus 5.5); Tripo Studio MCP: 1 text-to-model (Smart Mesh Nexus v1, PBR) + 1 GLB export. No text-to-motion was used: the clips are procedural.
 - **Problems:** the first arm placement hid the fist below the frame; grips and rolls were tuned from screenshots. The OPENING's high forest shot is blocked by trees until ForestScene exposes `forest.sky`. In the foot-slide A/B the planted-foot drift fell only modestly (Echo 2.7 → 2.2 cm/frame; Brute almost unchanged, it was close already). The metric is noisy.
 - **Screenshots:** `reports/N3-*.png` (cut-*, idle/scan/walk/dark/facility/wall, creature-*).
+
+## 2026-12-17 · C1: cinematic cutscenes redo, crashed car, hologram figure
+- **Goal:** the old cutscenes floated around the map, the "crashed" car was undamaged, the Echo crossing looked cheap and ending A cut to an unexplained car.
+- **Built:** tripod-only cutscene player with a per-frame camera check; new cold open (static, Mara, "2049", driver's seat, climb out; the Echo crossing and crash sound are gone); archive-footage OPENING; fixed-shot HEART, CHOICE and both endings; crumpled front, cracked windshield, smoke, glass and hazards on the car (forest and epilogue, same wreck, nosed into a tree); the Lost is a person instead of the capsule figure.
+- **Tools / models:** Claude Code (Sonnet 5.5); Tripo Studio MCP: text to model (HD v3.1), rig, Idle retarget, GLB export. Credits are not reported by the MCP.
+- **Problems / fixes:** the facility hides rooms the player is not in (stills were black until the capture moved the player); the pit glow read as a second disc behind the eye (hidden for that shot). Mara has no face rig, so she does not smile.
+- **Tests:** smoke, opening, reactor, fullrun, cutscenes: see reports/C1-cutscenes.md.
