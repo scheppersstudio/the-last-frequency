@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { Echo } from './Echo.js';
+import { rayLayers } from '../core/DrawBudget.js';
 import { Listener } from './Listener.js';
 import { Brute, Crawler, Sleeper } from './variants.js';
 
 /** Spawnable kinds (WaveDirector / encounters.js use these names). */
 export const ENEMY_KINDS = { echo: Echo, brute: Brute, crawler: Crawler, sleeper: Sleeper, listener: Listener };
 
-const _rc = new THREE.Raycaster();
+const _rc = rayLayers(new THREE.Raycaster());
 
 /**
  * Owns the live enemies of the current scene: updates them, answers emitter raycasts,

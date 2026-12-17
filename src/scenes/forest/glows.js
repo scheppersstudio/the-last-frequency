@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { glowTexture } from './textures.js';
 
-const MAX = 40;
+const MAX = 64; // N4 trail lamps add 2 per lamp
 
 /**
  * Every soft light glow of the forest (headlight, radio screen + LEDs, cabin window, relay lamp,
@@ -12,7 +12,8 @@ const MAX = 40;
  *  - per-glow fog: lights pierce fog, so they fade with only a fraction of the scene density.
  */
 export class GlowBatch {
-  constructor(max = MAX) {
+  /** opts (draw budget pass): {map, blending, alphaPow, name} — e.g. a batch of normal-blended smoke puffs. */
+  constructor(max = MAX, { map = null, blending = THREE.AdditiveBlending, alphaPow = 2, name = 'glows' } = {}) {
     this.max = max;
     this.n = 0;
     const quad = new THREE.PlaneGeometry(1, 1);
@@ -29,8 +30,8 @@ export class GlowBatch {
     geo.setAttribute('iPar', this.par);
     geo.instanceCount = 0;
     this.material = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      uniforms: { uMap: { value: glowTexture(64) }, uFog: { value: 0.03 } },
+      transparent: true, depthWrite: false, blending,
+      uniforms: { uMap: { value: map ?? glowTexture(64) }, uFog: { value: 0.03 }, uPow: { value: alphaPow } },
       vertexShader: /* glsl */ `
         attribute vec3 iPos; attribute vec4 iCol; attribute vec2 iPar;
         uniform float uFog;
@@ -46,16 +47,16 @@ export class GlowBatch {
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D uMap; varying vec2 vUv; varying vec4 vCol;
+        uniform sampler2D uMap; uniform float uPow; varying vec2 vUv; varying vec4 vCol;
         void main() {
-          float a = texture2D(uMap, vUv).a;
-          gl_FragColor = vec4(vCol.rgb, a * a * vCol.a);
+          float a = pow(texture2D(uMap, vUv).a, uPow);
+          gl_FragColor = vec4(vCol.rgb, a * vCol.a);
         }`,
     });
     this.mesh = new THREE.Mesh(geo, this.material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 5;
-    this.mesh.name = 'glows';
+    this.mesh.name = name;
   }
 
   /**

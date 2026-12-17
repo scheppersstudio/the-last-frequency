@@ -21,6 +21,7 @@ import { commTower, thinFog, bakeColors, buildRoadblock, buildBackpack, buildStu
 import { ForestParticles } from '../world/forest/particles.js';
 import { HatchLock } from './HatchLock.js';
 import { GlowBatch } from './forest/glows.js';
+import { mergeByMaterial } from '../core/DrawBudget.js';
 import { buildMoonShafts, buildHazeWall } from './forest/moonShafts.js';
 import { buildRocks } from './forest/rocks.js';
 import { weatherCar, litWindowTexture } from './forest/weathering.js';
@@ -1150,6 +1151,7 @@ export class ForestScene extends BaseScene {
     const sz = POI.sign.z, sx = pathX(sz) + POI.sign.off;
     const sign = buildRoadSign(rng, sx, sz, 0.35);
     this.root.add(sign);
+    mergeByMaterial(sign); // draw budget
     this.physics.addBox(sign.position.clone().setY(sign.position.y + 1), new THREE.Vector3(0.25, 2, 0.25));
     this.interactable(sign, {
       prompt: 'Read sign',
@@ -1163,6 +1165,7 @@ export class ForestScene extends BaseScene {
     // police roadblock
     const rb = buildRoadblock(rng, POI.roadblock.z);
     this.root.add(rb.group);
+    mergeByMaterial(rb.group); // draw budget
     this.farCull.push(rb.group);
     rb.colliders.forEach((c) => this.physics.addBox(c.position, c.size, c.quaternion));
     this.keepOut.push({ x: pathX(POI.roadblock.z), z: POI.roadblock.z, r: 3.2 });
@@ -1184,6 +1187,10 @@ export class ForestScene extends BaseScene {
     const sr = buildStumpRadio(this.game.viewModel.items.radio, rx, rz);
     this.fixedStumps = [{ x: rx, z: rz, scale: 1.25, rotY: 0.4 }];
     this.root.add(sr.group);
+    // draw budget: the radio's two halo sprites become glow-batch entries (−2 draws)
+    sr.group.updateMatrixWorld(true);
+    sr.group.traverse((o) => o.name === 'vm-halo' && o.isSprite && this.glows.add(o.getWorldPosition(new THREE.Vector3()), o.material.color.clone(), o.getWorldScale(new THREE.Vector3()).x, { opacity: o.material.opacity, fog: 0.4 }));
+    sr.group.traverse((o) => o.name === 'vm-halo' && o.isSprite && (o.visible = false));
     this.farCull.push(sr.group);
     this.stumpLed = sr.led;
     this.stumpRadioPos = sr.group.position.clone();
@@ -1541,16 +1548,19 @@ export class ForestScene extends BaseScene {
     };
     if (this.models.crate) {
       // Military crates (Poly Haven "Old Military Crate", CC0) as the stand: big one, a smaller one turned on it
+      const stack = new THREE.Group();
+      group.add(stack);
       for (const [scale, ry, dx] of [[1.75, 0, 0], [1.45, 0.22, 0.04]]) {
         const crate = mergeGLB(this.models.crate).scene;
         crate.scale.setScalar(scale);
         crate.rotation.y = ry;
         crate.position.set(dx, top, 0);
         crate.traverse(tune);
-        group.add(crate);
+        stack.add(crate);
         crate.updateMatrixWorld(true);
         top = new THREE.Box3().setFromObject(crate).max.y - group.position.y;
       }
+      mergeByMaterial(stack); // draw budget: the two crates are one mesh per material
     } else {
       const stand = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.95, 0.75), new THREE.MeshStandardMaterial({ color: 0x3d4133, roughness: 0.9 }));
       stand.position.y = 0.475;

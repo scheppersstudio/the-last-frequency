@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeByMaterial } from '../../core/DrawBudget.js';
 import { events } from '../../core/EventBus.js';
 import { FrequencyPuzzle } from '../../ui/FrequencyPuzzle.js';
 
@@ -17,23 +19,6 @@ import { FrequencyPuzzle } from '../../ui/FrequencyPuzzle.js';
 export const RELAY_FREQ = 118.5;
 const WARM = new THREE.Color(1.0, 0.66, 0.34);
 const LAMP_GAP = 0.42; // s between lamps
-
-function glowSprite(color, size) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const x = c.getContext('2d');
-  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.3, 'rgba(255,255,255,.45)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = g;
-  x.fillRect(0, 0, 64, 64);
-  const tex = new THREE.CanvasTexture(c);
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-  s.scale.setScalar(size);
-  s.raycast = () => {};
-  return s;
-}
 
 export class TrailRelay {
   /**
@@ -86,6 +71,8 @@ export class TrailRelay {
     }
     g.add(post, box, door, bulb, ant);
     s.root.add(g);
+    bulb.userData.keep = true; // its colour changes when the relay powers up
+    mergeByMaterial(g); // draw budget: post + antenna share a material
     s.physics.addBox(new THREE.Vector3(p.x, p.y + 0.8, p.z), new THREE.Vector3(0.6, 1.6, 0.4));
     this.box = g;
     this.boxTop = p.clone().setY(p.y + 1.3);
@@ -118,40 +105,57 @@ export class TrailRelay {
     this.label = sp;
   }
 
+  /**
+   * Draw budget: every lamp's post + arm is one merged mesh, the hoods another, the bulbs one
+   * InstancedMesh (per-lamp colour) and the glow + ground pool go into the forest GlowBatch:
+   * 4 draws for all lamps (was 6 per lamp).
+   */
   #buildLamps() {
     const s = this.scene;
     const wood = new THREE.MeshStandardMaterial({ color: 0x2b2118, roughness: 0.95 });
     const hood = new THREE.MeshStandardMaterial({ color: 0x1f2220, roughness: 0.6, metalness: 0.6, side: THREE.DoubleSide });
+    const woodGeos = [];
+    const hoodGeos = [];
+    const n = this.o.lamps.length;
+    this.bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), n);
+    this.bulbs.name = 'trail-bulbs';
+    const m4 = new THREE.Matrix4();
+    const at = (g, x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(g.matrixWorld);
     this.lamps = this.o.lamps.map((p, i) => {
-      const g = new THREE.Group();
+      const g = new THREE.Object3D();
       g.position.copy(p);
       // arm (local +x) leans out over the trail
       const dx = Math.sign(this.o.roadX(p.z) - p.x) || 1;
       g.rotation.y = Math.atan2(0, dx);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 2.3, 6), wood);
-      post.position.y = 1.15;
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.04), wood);
-      arm.position.set(0.18, 2.2, 0);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.1, 10, 1, true), hood);
-      cap.position.set(0.36, 2.14, 0);
-      const bulbMat = new THREE.MeshBasicMaterial({ color: 0x2a1a0c });
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), bulbMat);
-      bulb.position.set(0.36, 2.07, 0);
-      const glow = glowSprite(WARM, 0.85);
-      glow.position.set(0.36, 2.05, 0);
-      const pool = glowSprite(WARM, 3.4); // light on the ground under the lamp
-      pool.position.set(0.36, 0.1, 0);
-      for (const m of [post, arm, cap]) m.castShadow = true;
-      g.add(post, arm, cap, bulb, glow, pool);
-      s.root.add(g);
+      g.updateMatrixWorld(true);
+      const local = (geo, x, y, z) => geo.translate(x, y, z).applyMatrix4(g.matrixWorld);
+      woodGeos.push(local(new THREE.CylinderGeometry(0.05, 0.065, 2.3, 6), 0, 1.15, 0));
+      woodGeos.push(local(new THREE.BoxGeometry(0.42, 0.04, 0.04), 0.18, 2.2, 0));
+      hoodGeos.push(local(new THREE.ConeGeometry(0.14, 0.1, 10, 1, true), 0.36, 2.14, 0));
+      const bulbAt = at(g, 0.36, 2.07, 0);
+      this.bulbs.setMatrixAt(i, m4.makeTranslation(bulbAt.x, bulbAt.y, bulbAt.z));
+      this.bulbs.setColorAt(i, new THREE.Color(0x2a1a0c));
+      const glowAt = at(g, 0.36, 2.05, 0);
+      const glow = s.glows.add(glowAt, WARM, 0.85, { opacity: 0, fog: 0.35 });
+      const pool = s.glows.add(at(g, 0.36, 0.1, 0), WARM, 3.4, { opacity: 0, fog: 0.35 }); // light on the ground
       s.physics.addCylinder(new THREE.Vector3(p.x, p.y + 1.15, p.z), 0.08, 2.3);
-      return { g, bulbMat, glow, pool, level: 0, at: Infinity, lit: false, seed: i * 1.7 };
+      return { i, pos: glowAt, glow, pool, level: 0, at: Infinity, lit: false, seed: i * 1.7 };
     });
+    const flat = (list) => mergeGeometries(list.map((x) => (x.index ? x.toNonIndexed() : x)).map((x) => {
+      for (const k of Object.keys(x.attributes)) if (!['position', 'normal', 'uv'].includes(k)) x.deleteAttribute(k);
+      return x;
+    }));
+    const posts = new THREE.Mesh(flat(woodGeos), wood);
+    const hoods = new THREE.Mesh(flat(hoodGeos), hood);
+    posts.name = 'trail-lamps';
+    hoods.name = 'trail-lamp-hoods';
+    posts.castShadow = hoods.castShadow = true;
+    s.root.add(posts, hoods, this.bulbs);
+    this.bulbColor = new THREE.Color();
     // two real lights, mid-trail and at the hatch end; intensity 0 until the relay is on
-    this.lights = [this.lamps[Math.floor(this.lamps.length / 2)], this.lamps[this.lamps.length - 1]].map((l) => {
+    this.lights = [this.lamps[Math.floor(n / 2)], this.lamps[n - 1]].map((l) => {
       const light = new THREE.PointLight(WARM, 0, 14, 1.6);
-      l.g.updateMatrixWorld(true);
-      light.position.copy(l.glow.getWorldPosition(new THREE.Vector3()));
+      light.position.copy(l.pos);
       s.root.add(light);
       return { light, lamp: l };
     });
@@ -214,14 +218,15 @@ export class TrailRelay {
       if (k < 0) continue;
       if (!l.lit) {
         l.lit = true;
-        events.emit('relay:lamp', { position: l.glow.getWorldPosition(new THREE.Vector3()) });
+        events.emit('relay:lamp', { position: l.pos.clone() });
       }
       // sputter for 0.6 s, then steady with a faint old-bulb shimmer
       const want = k < 0.6 ? (Math.sin(k * 61 + l.seed) > 0.1 ? 0.25 + k : 0.05) : 0.92 + 0.08 * Math.sin(this.t * 7 + l.seed);
       l.level += (Math.min(1, want) - l.level) * Math.min(1, dt * 30);
-      l.bulbMat.color.setRGB(0.16 + 1.6 * l.level, 0.1 + 1.0 * l.level, 0.05 + 0.45 * l.level);
-      l.glow.material.opacity = 0.8 * l.level;
-      l.pool.material.opacity = 0.18 * l.level;
+      this.bulbs.setColorAt(l.i, this.bulbColor.setRGB(0.16 + 1.6 * l.level, 0.1 + 1.0 * l.level, 0.05 + 0.45 * l.level));
+      this.bulbs.instanceColor.needsUpdate = true;
+      l.glow.set(0.8 * l.level);
+      l.pool.set(0.18 * l.level);
     }
     for (const { light, lamp } of this.lights) light.intensity = 9 * lamp.level;
   }

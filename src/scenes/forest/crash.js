@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { photoTexture } from '../../cinematics/maraPhoto.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GlowBatch } from './glows.js';
 
 /**
  * C1: makes the car read as crashed, in the forest and in the ending-A epilogue. Everything is in
@@ -167,16 +168,20 @@ export function dressWreck({ car, root, ground, radio, glows, smoke = true }) {
 
   // --- smoke and steam from the bent hood, leaning with the wind --------------------------------
   const puffs = [];
+  let smokeBatch = null;
   if (smoke) {
     const tex = puffTexture();
+    // draw budget: all 26 puffs are one instanced draw (were 26 sprites, each its own material)
+    smokeBatch = new GlowBatch(26, { map: tex, blending: THREE.NormalBlending, alphaPow: 1, name: 'wreck-smoke' });
+    smokeBatch.mesh.renderOrder = 4;
+    root.add(smokeBatch.mesh);
     for (const [n, from, color, rise, op] of [
       [18, world(0.3, 1.0, -1.9), 0xb4bcc4, 1.9, 0.34], // steam through the hood crease
       [8, world(-0.2, 0.55, -2.35), 0x7d8288, 1.1, 0.24], // thinner, darker from the radiator
     ]) {
       for (let i = 0; i < n; i++) {
-        const mat = new THREE.SpriteMaterial({ map: tex, color, transparent: true, opacity: 0, depthWrite: false });
-        const sprite = add(new THREE.Sprite(mat));
-        puffs.push({ sprite, mat, from, rise, op, phase: i / n, dx: Math.random() - 0.5, dz: Math.random() - 0.5 });
+        const puff = smokeBatch.add(from, new THREE.Color(color), 0.22, { opacity: 0, fog: 1 });
+        puffs.push({ puff, from, rise, op, phase: i / n, dx: Math.random() - 0.5, dz: Math.random() - 0.5 });
       }
     }
   }
@@ -285,15 +290,14 @@ export function dressWreck({ car, root, ground, radio, glows, smoke = true }) {
         const k = (t / (p.rise > 1.5 ? 4.5 : 6) + p.phase) % 1;
         const drift = k ** 1.4 * (0.4 + gust * 1.6);
         const swirl = Math.sin(k * 9 + p.phase * 20) * 0.08;
-        p.sprite.position.set(
+        p.puff.position.set(
           p.from.x + p.dx * 0.25 + wind.x * drift + swirl,
           p.from.y + k * p.rise,
           p.from.z + p.dz * 0.25 + wind.z * drift + swirl * 0.5,
         );
-        p.sprite.scale.setScalar(0.22 + k * (p.rise > 1.5 ? 1.15 : 0.8));
-        p.mat.opacity = p.op * Math.min(1, k * 6) * (1 - k);
-        p.mat.rotation = p.phase * 6 + k + gust * 0.3;
+        p.puff.set(p.op * Math.min(1, k * 6) * (1 - k), 0.22 + k * (p.rise > 1.5 ? 1.15 : 0.8));
       }
+      smokeBatch?.update(root.parent?.fog?.density ?? 0.03);
     },
     setSeat(value) {
       seat = value;

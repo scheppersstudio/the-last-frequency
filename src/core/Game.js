@@ -37,6 +37,7 @@ import { DebugOverlay } from '../ui/DebugOverlay.js';
 import { MainMenu } from '../ui/MainMenu.js';
 import { HudExtras } from '../ui/HudExtras.js';
 import { installCapture } from './Capture.js';
+import { DrawBudget } from './DrawBudget.js';
 import '../systems/SignalMemories.js'; // N4: optional collectibles, attaches itself on scene:loaded
 
 const FIXED_DT = PhysicsWorld.FIXED_DT;
@@ -103,6 +104,7 @@ export class Game {
     this.qte = new QTE(this); // N2: grabs, jammed door, rockfall, boss slam
     this.freq = new FreqPowers(this); // N2: lure beacon, tuned stun, boss jam
     this.tutorial = new Tutorial(this); // N2b: first-time teaching tips
+    this.budget = new DrawBudget(this); // draw calls: faded + fogged-out props skipped
     // test-only damage multiplier (?smoke&dmg=4): lets the scripted boss fight finish quickly
     const dmg = Number(new URLSearchParams(location.search).get('dmg'));
     if (this.smoke && dmg > 0) this.weapon.damageScale = dmg;
@@ -424,6 +426,7 @@ export class Game {
     this.cutscenes.lateUpdate(dt);
     this.environment.update(this.player.position, this.camera);
 
+    this.budget.update(dt);
     this.renderer.render(dt);
     this.renderer.quality.sample(rawDt, !this.transitioning && this.state !== 'paused');
     this.debug.update(rawDt);

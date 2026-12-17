@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { events } from '../core/EventBus.js';
+import { rayLayers } from '../core/DrawBudget.js';
 
 const _origin = new THREE.Vector3();
 const _dir = new THREE.Vector3();
@@ -13,7 +14,7 @@ export class InteractionSystem {
     this.camera = camera;
     this.input = input;
     this.ui = ui;
-    this.raycaster = new THREE.Raycaster();
+    this.raycaster = rayLayers(new THREE.Raycaster());
     this.targets = [];
     this.focused = null;
   }

@@ -695,3 +695,14 @@
 - **Result (bot fullrun, cutscenes skipped):** Mara 26 → 13 lines, Elias 17 → 13 (self-talk/flavour 6 → 2), 17 lines held back. Non-STORY Mara lines within 45 s of another: 15 → 0. Bot play time 4:49 → 3:34 (less waiting on dialogue).
 - **Problem:** the 45 s gap first counted from when a line was queued, so a hint played 40 s after a queued STORY line had started. **Fix:** the gap now counts from `dialogue:line`.
 - **Tests:** new `npm run test:gate` (8 rules). test:opening, test:reactor, test:audio, test:facility (no longer waits for the cut fa_mara_04), `npm run n4 relay` (lamps now in silence) and test:fullrun pass. test:fullrun now logs every line to `reports/MARA-fullrun-*.json`.
+## 2026-12-18 · Forest draw calls back under budget (Dilshan PC)
+- **Goal:** the forest grew from ~99 to 182 draw calls tonight (wreck, trail lamps, relay, memories, hide spots, decals, cold open). Target hardware is Intel Iris Xe: forest ≤ 100, other areas ≤ 90.
+- **Measured with** `scripts/draws.mjs`: one frame per spot, every draw call attributed to its object (main + shadow pass). Before → after (headless): forest start 188 → 100, wreck 103 → 71, tower 128 → 99, cabin 106 → 89, facility 97 → 54, tunnel 70 → 51, reactor 73 → 69. Headed fps.mjs (max over a ±50° sweep): start 102, tower 99, deep 100; 59.9 fps everywhere on Medium (1 % low ≥ 58).
+- **Built:** `src/core/DrawBudget.js` handles every mesh/sprite/points under the scene root:
+  - Faded-out objects (opacity 0, or no colour + depth writes) are skipped. three.js still drew the invisible memory ghosts, hit spheres, unlit lamp glows and cold-open headlight cones.
+  - Anything whose nearest point is lost in the fog is skipped (< 5 % colour left, small props < 12 %, glowing ones 2–4 %).
+  - Small props stop casting moon shadows past 15–22 m.
+  - Culled objects go to a spare layer rather than `visible = false`, so game code keeps control of visibility; interaction / weapon / footstep raycasters still see that layer.
+  - `mergeByMaterial(group)` merges static props per material (matching GLB-clone materials by signature).
+- **Batched:** trail lamps (6 × 6 draws → 3 + glow batch), the wreck's 26 smoke sprites (→ 1 instanced draw, GlowBatch now takes a texture / blending), stump-radio halos → glow batch; roadblock, road sign, relay box, crate stack merged; Echo eyes (2 spheres + 2 halos → 1 + 1, every enemy); pickups only drawn within 40 m.
+- **Tests:** smoke, opening, stealth, tips, cutscenes, fullrun all pass (fullrun estimate 15:13 mid).

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { Enemy } from './Enemy.js';
 import { RAPIER } from '../core/Physics.js';
@@ -310,20 +311,22 @@ export class Echo extends Enemy {
     const H = this.cfg.height;
     const r = 0.017 * (H / 1.9) * (this.constructor.EYE_SCALE ?? 1);
     const spread = (this.constructor.EYE_SPREAD ?? 0.032) * (H / 1.9);
-    this.eyes = [];
     const mount = alignedMount(head, this.rig, fp.point.clone().addScaledVector(fwd, -r * 0.5));
-    for (const k of [-1, 1]) {
-      const eye = new THREE.Mesh(EYE_GEO, eyeMaterial(this.constructor.LOOK));
-      eye.position.copy(side).multiplyScalar(k * spread).applyQuaternion(mount.getWorldQuaternion(new THREE.Quaternion()).invert());
-      eye.position.divide(mount.getWorldScale(new THREE.Vector3()));
-      eye.scale.set(r, r * 0.6, r).divide(mount.getWorldScale(new THREE.Vector3()));
-      const glow = new THREE.Sprite(eyeHaloMaterial(this.constructor.LOOK));
-      glow.scale.set(5, 8, 5); // eye space (the eye is r × 0.6r × r)
-      glow.raycast = () => {};
-      eye.add(glow);
-      mount.add(eye);
-      this.eyes.push(eye);
-    }
+    // draw budget: both eyes are ONE mesh (merged spheres) with ONE halo between them (was 4 draws)
+    const qInv = mount.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const ms = mount.getWorldScale(new THREE.Vector3());
+    const geos = [-1, 1].map((k) => {
+      const at = side.clone().multiplyScalar(k * spread).applyQuaternion(qInv).divide(ms);
+      return EYE_GEO.clone().scale(r / ms.x, (r * 0.6) / ms.y, r / ms.z).translate(at.x, at.y, at.z);
+    });
+    const eyes = new THREE.Mesh(mergeGeometries(geos), eyeMaterial(this.constructor.LOOK));
+    geos.forEach((g) => g.dispose());
+    const glow = new THREE.Sprite(eyeHaloMaterial(this.constructor.LOOK));
+    glow.scale.set((spread * 2 + r * 5) / ms.x, (r * 4.8) / ms.y, 1);
+    glow.raycast = () => {};
+    eyes.add(glow);
+    mount.add(eyes);
+    this.eyes = [eyes];
   }
 
   /** Glowing chest core (Brute red-orange, Listener blue): HDR bead + soft additive halo on the spine. */

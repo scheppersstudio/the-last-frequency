@@ -70,7 +70,9 @@ export class Pickups {
           im.setMatrixAt(i, _m.compose(_v, _q, _s));
         });
         im.count = items.length;
-        im.visible = items.some((p) => p.obj.visible);
+        // draw budget: only when one is out AND within 40 m (they are small; fog hides them beyond)
+        const cam = this.game.camera.position;
+        im.visible = items.some((p) => p.obj.visible && p.obj.position.distanceToSquared(cam) < 1600);
         im.instanceMatrix.needsUpdate = true;
       }
     }

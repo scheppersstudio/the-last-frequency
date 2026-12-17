@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rayLayers } from '../core/DrawBudget.js';
 import { Howl } from 'howler';
 import { assets } from '../core/assets.js';
 import { events } from '../core/EventBus.js';
@@ -10,7 +11,7 @@ const RATE = { walk: 1, sprint: 1.04, crouch: 0.95 };
 const PAN = 0.16; // left / right foot
 const _down = new THREE.Vector3(0, -1, 0);
 const _o = new THREE.Vector3();
-const ray = new THREE.Raycaster();
+const ray = rayLayers(new THREE.Raycaster());
 ray.far = 2.4;
 
 /**
