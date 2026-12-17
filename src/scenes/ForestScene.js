@@ -27,6 +27,7 @@ import { weatherCar, litWindowTexture } from './forest/weathering.js';
 import { addSpill } from '../player/Flashlight.js';
 import { ColdOpen } from './forest/coldOpen.js';
 import { crumple, dressWreck } from './forest/crash.js';
+import { playEyesOpen } from './forest/eyesOpen.js';
 
 // N1: the cutscene player (Dilshan laptop) may not exist yet: feature-detect it, never import it directly
 const CUTSCENE_MODULE = import.meta.glob('../systems/Cutscene.js');
@@ -601,6 +602,14 @@ export class ForestScene extends BaseScene {
     if (g.state === 'cinematic') g.state = 'playing';
     g.ui.setHudVisible(true);
     await this.#playCutscene('OPENING');
+    // N4: control comes back through Elias opening his eyes (skipped in quick test runs)
+    if (!g.smoke || new URLSearchParams(location.search).has('cuts')) {
+      g.ui.setHudVisible(false);
+      this.waking = true;
+      await playEyesOpen(g);
+      this.waking = false;
+      if (g.state === 'playing') g.ui.setHudVisible(true);
+    }
     this.revealPending = true;
   }
 

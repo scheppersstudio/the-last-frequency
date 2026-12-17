@@ -40,6 +40,12 @@ export const AUDIO_EVENTS = {
   'cutscene:crash': { sound: 'car_crash', volume: 1 },
   'cutscene:sting': { sound: 'title_sting_2049', volume: 0.9 },
   'cutscene:echo_pass': { sound: 'echo_pass_whoosh', volume: 0.8 },
+  // N4 signal memories (src/systems/SignalMemories.js)
+  'memory:near': { sound: 'memory_detect', volume: 0.8, spatial: true, ref: 4, max: 30 },
+  'memory:found': { sound: 'memory_chime', volume: 0.75 },
+  // N4 forest relay (src/scenes/forest/relay.js)
+  'relay:power': { sound: 'relay_power_on', volume: 0.85, spatial: true, ref: 6, max: 70 },
+  'relay:lamp': { sound: ['lamp_flicker_on_1', 'lamp_flicker_on_2'], volume: 0.6, spatial: true, ref: 3, max: 40 },
 };
 
 /** Every sfx file the table (and the specials) can ask for. */
@@ -48,5 +54,6 @@ export const AUDIO_EVENT_SOUNDS = [
     ...Object.values(AUDIO_EVENTS).flatMap((e) => [].concat(e.sound)),
     'heartbeat_near_loop',
     'gun_reveal_pulse',
+    'memory_ghost_loop',
   ]),
 ];

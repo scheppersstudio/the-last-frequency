@@ -17,6 +17,10 @@ const SOFT = /^(hide_|echo_click|echo_lost|amb_|noise_ping)/;
 for (const s of SOUNDS.filter((x) => x.prio === 'N1' && x.folder === 'sfx')) {
   FIX[`sfx/${s.id}`] = { target: s.id === 'radio_static_violent' ? -19 : s.loop ? -24 : SOFT.test(s.id) ? -26 : -18, tp: -1.5 };
 }
+// N4 sounds: stingers -18 (the music bus sets their level), relay -20, chime and lamps -22,
+// the faint scanner detect and the ghost radio loop -28 (they sit under the memory voice).
+const N4 = { memory_chime: -22, memory_detect: -28, memory_ghost_loop: -28, relay_power_on: -20, lamp_flicker_on_1: -22, lamp_flicker_on_2: -22 };
+for (const s of SOUNDS.filter((x) => x.prio === 'N4' && x.folder === 'sfx')) FIX[`sfx/${s.id}`] = { target: N4[s.id] ?? -18, tp: -1.5 };
 
 function measure(file) {
   const s = spawnSync('ffmpeg', ['-hide_banner', '-nostdin', '-i', file, '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' }).stderr ?? '';

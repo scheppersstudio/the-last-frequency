@@ -1397,5 +1397,122 @@ export const SOUNDS = [
   "loop": false,
   "prio": "N1",
   "planned": false
+ },
+ {
+  "id": "memory_chime",
+  "folder": "sfx",
+  "prompt": "A soft glassy music-box chime, two gentle rising notes with a long shimmering reverb tail, ethereal and nostalgic, quiet, no other sounds",
+  "dur": 3,
+  "loop": false,
+  "prio": "N4",
+  "planned": false
+ },
+ {
+  "id": "memory_detect",
+  "folder": "sfx",
+  "prompt": "A faint distant radio voice warbling under static, a ghostly unknown frequency drifting in and out, very quiet and eerie",
+  "dur": 2.5,
+  "loop": false,
+  "prio": "N4",
+  "planned": false
+ },
+ {
+  "id": "memory_ghost_loop",
+  "folder": "sfx",
+  "prompt": "A quiet ghostly old valve radio hum with faint crackle and a soft breathy shimmer, an echo of a memory, seamless loop, no music",
+  "dur": 6,
+  "loop": true,
+  "prio": "N4",
+  "planned": false
+ },
+ {
+  "id": "relay_power_on",
+  "folder": "sfx",
+  "prompt": "An old electrical relay box clunks on, a transformer hum swells up and a few buzzing electrical ticks follow, outdoors at night",
+  "dur": 3,
+  "loop": false,
+  "prio": "N4",
+  "planned": false
+ },
+ {
+  "id": "lamp_flicker_on_1",
+  "folder": "sfx",
+  "prompt": "A single old outdoor lamp flickering on, quick buzzing electrical ticks then a steady faint hum",
+  "dur": 1.6,
+  "loop": false,
+  "prio": "N4",
+  "planned": false
+ },
+ {
+  "id": "lamp_flicker_on_2",
+  "folder": "sfx",
+  "prompt": "An old sodium trail lamp sputtering on with two crackling flickers and a soft electrical buzz",
+  "dur": 1.6,
+  "loop": false,
+  "prio": "N4",
+  "planned": false
+ },
+ {
+  "id": "music_sting_alert_1",
+  "folder": "sfx",
+  "prompt": "A sudden horror orchestra stinger: a violent screeching violin cluster and a deep brass blast, dissonant and terrifying, short with a reverb tail",
+  "dur": 3,
+  "loop": false,
+  "prio": "N4",
+  "planned": false
+ },
+ {
+  "id": "music_sting_alert_2",
+  "folder": "sfx",
+  "prompt": "A sharp horror stab: high shrieking strings slashing over a booming low drum hit and metallic scrape, dissonant, short with a reverb tail",
+  "dur": 3,
+  "loop": false,
+  "prio": "N4",
+  "planned": false
+ },
+ {
+  "id": "music_sting_qte",
+  "folder": "sfx",
+  "prompt": "A violent horror music hit: low brass and a heavy drum slam with a scraping string shriek, very short and punchy",
+  "dur": 2,
+  "loop": false,
+  "prio": "N4",
+  "planned": false
+ },
+ {
+  "id": "music_layer_tension",
+  "folder": "music",
+  "prompt": "Slow survival horror underscore in D minor at 70 BPM: a low muted cello ostinato pulsing, ticking metallic percussion, distant dissonant string harmonics and a breathy dark synth pad, the feeling of being watched, no melody, constant intensity from start to end, no intro and no ending, instrumental",
+  "dur": 32,
+  "loop": true,
+  "prio": "N4",
+  "planned": false
+ },
+ {
+  "id": "music_layer_hunt",
+  "folder": "music",
+  "prompt": "Intense survival horror chase music in D minor at 140 BPM: pounding low taiko and industrial metal hits, frantic tremolo strings, shrieking dissonant violin clusters and a pulsing synth bass, relentless, constant intensity from start to end, no intro and no ending, instrumental",
+  "dur": 32,
+  "loop": true,
+  "prio": "N4",
+  "planned": false
+ },
+ {
+  "id": "music_bed_tunnel",
+  "folder": "music",
+  "prompt": "Dark ambient drone for a deep abandoned mine tunnel in D minor: low sub rumble, distant metallic resonances, slow dripping water textures and a faint dissonant choir pad, very sparse, no percussion, uneasy and calm, constant from start to end, instrumental",
+  "dur": 32,
+  "loop": true,
+  "prio": "N4",
+  "planned": false
+ },
+ {
+  "id": "music_boss_phase2",
+  "folder": "music",
+  "prompt": "Climactic horror boss battle, phase two, D minor at 150 BPM: a massive distorted choir, pounding war drums, screeching strings and heavy industrial synth bass, frantic and overwhelming, constant intensity from start to end, no intro and no ending, instrumental",
+  "dur": 40,
+  "loop": true,
+  "prio": "N4",
+  "planned": false
  }
 ];

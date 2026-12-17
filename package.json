@@ -25,7 +25,8 @@
     "fps": "npm run build && node scripts/fps.mjs",
     "record": "npm run build && node scripts/record-60s.mjs",
     "n1": "npm run build && node scripts/n1-shots.mjs",
-    "test:cutscenes": "npm run build && node scripts/cutscenes.mjs"
+    "test:cutscenes": "npm run build && node scripts/cutscenes.mjs",
+    "n4": "npm run build && node scripts/n4-shots.mjs"
   },
   "dependencies": {
     "@dgreenheck/ez-tree": "^1.1.0",

@@ -31,6 +31,7 @@ import { UI } from '../ui/UI.js';
 import { DebugOverlay } from '../ui/DebugOverlay.js';
 import { MainMenu } from '../ui/MainMenu.js';
 import { installCapture } from './Capture.js';
+import '../systems/SignalMemories.js'; // N4: optional collectibles, attaches itself on scene:loaded
 
 const FIXED_DT = PhysicsWorld.FIXED_DT;
 const MAX_STEPS = 5;

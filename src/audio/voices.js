@@ -10,6 +10,10 @@ export const VOICES = {
   UNKNOWN: { name: 'Tony Smyles – The Art of the Whisper', id: 'kIGjGXPDMVeeNzyvQ4hG', backup: null },
   'THE LOST': { name: 'Blondie – Whispery', id: 'NNlPuk2Pv2RnraA6G8yp', backup: '3YXAuwCx7wB8kSkKCqsu' }, // backup: Lyan
   KESSLER: { name: 'AK – British Posh Well-Spoken Old Man', id: 'y0SYydk17lMbUIUvSf3N', backup: 'xJRVu5rCGFsjBiSE5TWn' }, // backup: Henry – Serious Professor
+  // N4 signal memories
+  RANGER: { name: 'Hank Harvey - Gruff, Rugged and Wise', id: 'KvaCHcJoMXfOzwtsULOZ', backup: 'iPYqcpY8j8Ap4jUf28I3' }, // backup: Michael – Gruff and Serious
+  TECHNICIAN: { name: 'Caitlyn - Warm, Expressive, Inquisitive', id: 'tYOSDesXB4w6VqxZauUM', backup: 'roYauZ4bOLAKvVZTPLre' }, // backup: Lena
+  MINER: { name: 'Matthew Schmitz - Warm Mountain Man', id: 'Q4oILuo4P8VeXtE6FMLI', backup: 'Tw2LVqLUUWkxqrCfFOpw' }, // backup: Cole
 };
 
 export const VO_MODELS = { hero: 'eleven_v4', normal: 'eleven_v4_turbo' };
@@ -117,4 +121,25 @@ export const VO = {
   n_cs_choice_mara_2: { tag: '[quiet, steady, heartbroken]', hero: true },
   n_kessler_log_02: { tag: '[weary, haunted, recording a log]', hero: true },
   n_kessler_log_03: { tag: '[urgent, quiet, final warning]', hero: true },
+  // N4 signal memories
+  m_radio_mara_1: { tag: '[young, excited, childlike, curious]', hero: true },
+  m_radio_elias_1: { tag: '[warm, smiling, patient, a younger father]' },
+  m_radio_mara_2: { tag: '[delighted gasp, childlike wonder]', hero: true },
+  m_ranger_1: { tag: '[tired, grim, low, reporting over a radio]' },
+  m_ranger_2: { tag: '[uneasy, quiet, resigned]' },
+  m_leave_mara_1: { tag: '[soft, determined, apologetic]' },
+  m_leave_mara_2: { tag: '[serious, gentle, holding back tears]', hero: true },
+  m_contact_kessler_1: { tag: '[measured, dictating a log, quiet excitement]' },
+  m_contact_kessler_2: { tag: '[awed, unsettled, slower]', hero: true },
+  m_vol_tech_1: { tag: '[nervous, hushed, tired]' },
+  m_vol_tech_2: { tag: '[whispering, frightened, guilty]', hero: true },
+  m_miner_1: { tag: '[gravelly, quiet, uneasy]' },
+  m_miner_2: { tag: '[low, haunted, slow]' },
+  m_lock_kessler_1: { tag: '[grave, regretful]' },
+  m_lock_kessler_2: { tag: '[quiet dread, slow]', hero: true },
+  m_core_mara_1: { tag: '[soft, calm, sad, intimate]', hero: true },
+  m_core_mara_2: { tag: '[gentle, tearful smile]', hero: true },
+  n4_stone_elias: { tag: '[low, reading aloud, uneasy]' },
+  n4_relay_elias: { tag: '[quiet, surprised, hopeful]' },
+  n4_relay_mara: { tag: '[relieved, guiding, warm]' },
 };

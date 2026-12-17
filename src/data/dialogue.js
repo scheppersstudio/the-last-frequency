@@ -128,6 +128,28 @@ export const DIALOGUE = {
   // Kessler logs (KESSLER: older male scientist, heard on tapes / the radio)
   n_kessler_log_02: { speaker: 'KESSLER', radio: true, text: 'Log fifty. The volunteers stopped talking. The signal speaks with their voices now.' },
   n_kessler_log_03: { speaker: 'KESSLER', radio: true, text: 'If anyone finds this: it cannot see. It only hears. Be quiet, and you live.' },
+  // N4 signal memories (src/data/memories.js): found by scanning + tuning, heard through the radio
+  m_radio_mara_1: { speaker: 'MARA', radio: true, text: 'Dad, can we hear other countries? Like, really far away?' },
+  m_radio_elias_1: { speaker: 'ELIAS', radio: true, text: 'Once this valve warms up, kiddo, we can hear the whole world. Hold the light still.' },
+  m_radio_mara_2: { speaker: 'MARA', radio: true, text: "It's singing! Dad, listen — it's singing!" },
+  m_ranger_1: { speaker: 'RANGER', radio: true, text: 'Ranger post nine, last report. The ground is singing again. Low, under the road. Like a choir with its mouth shut.' },
+  m_ranger_2: { speaker: 'RANGER', radio: true, text: "Deer won't cross the clearing. Neither will I. If nobody answers this, don't come looking." },
+  m_leave_mara_1: { speaker: 'MARA', radio: true, text: "I have to go, Dad. Kessler's network is the only thing holding all of this together." },
+  m_leave_mara_2: { speaker: 'MARA', radio: true, text: "If the network fails, Dad, everyone goes quiet. Everyone. I'll call you. I promise." },
+  m_contact_kessler_1: { speaker: 'KESSLER', radio: true, text: 'Day one. We broadcast a single tone into the deep array. Four seconds later, the same tone came back.' },
+  m_contact_kessler_2: { speaker: 'KESSLER', radio: true, text: 'Not an echo. Something had changed it. It listened back. Write that down. It listened back.' },
+  m_vol_tech_1: { speaker: 'TECHNICIAN', radio: true, text: 'Intake log, shift three. Volunteers: none. Again.' },
+  m_vol_tech_2: { speaker: 'TECHNICIAN', radio: true, text: "They're bringing people in from the towns now. Buses, at night. Nobody signs anything. I'm logging it anyway." },
+  m_miner_1: { speaker: 'MINER', radio: true, text: "Hear that? Put your ear to the rock. It's humming. Same note, all shift." },
+  m_miner_2: { speaker: 'MINER', radio: true, text: "Foreman says it's the pumps. Pumps don't hum my mother's lullaby." },
+  m_lock_kessler_1: { speaker: 'KESSLER', radio: true, text: 'We were wrong about the Listener. It is not the thing below.' },
+  m_lock_kessler_2: { speaker: 'KESSLER', radio: true, text: 'It is the lock on the door. And we have been feeding the lock, so the door stays shut.' },
+  m_core_mara_1: { speaker: 'MARA', radio: true, clear: true, text: 'I connected myself, Dad. Someone had to hold the door.' },
+  m_core_mara_2: { speaker: 'MARA', radio: true, clear: true, text: "Don't be angry. You taught me how to fix things. This is me, fixing it." },
+  // N4 forest frequency moment (src/scenes/forest/relay.js)
+  n4_stone_elias: { speaker: 'ELIAS', radio: false, text: 'Eighty-eight point six. Painted fresh. Somebody wanted this found.' },
+  n4_relay_elias: { speaker: 'ELIAS', radio: false, text: "The ranger's relay. There's still a signal in it." },
+  n4_relay_mara: { speaker: 'MARA', radio: true, text: 'There, Dad. Follow the lights to the cabin.' },
 };
 
 /** Returns the line with its id, or throws for typos (caught early in dev). */
