@@ -54,6 +54,5 @@ export const AUDIO_EVENT_SOUNDS = [
     ...Object.values(AUDIO_EVENTS).flatMap((e) => [].concat(e.sound)),
     'heartbeat_near_loop',
     'gun_reveal_pulse',
-    'memory_ghost_loop',
   ]),
 ];

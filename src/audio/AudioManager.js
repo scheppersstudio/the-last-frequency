@@ -9,6 +9,7 @@ import { AudioLog } from './AudioLog.js';
 import { Footsteps } from './Footsteps.js';
 import { AmbientLife } from './AmbientLife.js';
 import { AUDIO_EVENTS } from './events.js';
+import { MusicDirector } from './MusicDirector.js';
 
 const _p = new THREE.Vector3();
 const _f = new THREE.Vector3();
@@ -122,6 +123,7 @@ export class AudioManager extends AudioSystem {
     Howler.autoSuspend = false; // procedural loops (hood radio, scanner hum) run outside Howler
     this.steps = new Footsteps(this);
     this.life = new AmbientLife(this);
+    this.director = new MusicDirector(this); // N4: layered gameplay music (calm / tension / hunt / boss)
     this.#wire();
     this.#wireFocus();
     this.#wireUi();
@@ -155,6 +157,11 @@ export class AudioManager extends AudioSystem {
   #ensureLimiter() {
     if (this.limiter || !this.ctx || !this.lowpass) return;
     const c = this.ctx;
+    // N4: a second low-pass for hiding (MusicDirector → setMuffle), after the pause/damage one
+    const muffle = c.createBiquadFilter();
+    muffle.type = 'lowpass';
+    muffle.frequency.value = 20000;
+    muffle.Q.value = 0.9;
     const lim = c.createDynamicsCompressor();
     lim.threshold.value = -3;
     lim.knee.value = 0;
@@ -163,12 +170,24 @@ export class AudioManager extends AudioSystem {
     lim.release.value = 0.12;
     try {
       this.lowpass.disconnect();
-      this.lowpass.connect(lim);
+      this.lowpass.connect(muffle);
+      muffle.connect(lim);
       lim.connect(c.destination);
       this.limiter = lim;
+      this.hideFilter = muffle;
     } catch {
       this.lowpass.connect(c.destination);
     }
+  }
+
+  /** N4: muffles everything (hz, e.g. 700 while hidden) or clears it (null). */
+  setMuffle(hz) {
+    const f = this.hideFilter?.frequency;
+    if (!f) return;
+    const t = this.ctx.currentTime;
+    f.cancelScheduledValues(t);
+    f.setValueAtTime(f.value, t);
+    f.setTargetAtTime(hz ?? 20000, t, hz ? 0.12 : 0.35);
   }
 
   // --- volumes ---------------------------------------------------------------------------------
@@ -354,6 +373,7 @@ export class AudioManager extends AudioSystem {
     if (this.endingTrack) return [this.endingTrack, BASE[this.endingTrack] ?? 0.7, 3];
     if (g.state === 'loading') return [null, 0, 1]; // CLICK TO START: silent until the gesture
     if (g.state === 'title') return ['music_menu', BASE.music_menu, 2.5];
+    if (this.director?.active) return [null, 0, 2]; // N4: the MusicDirector's layers play instead
     if (this.boss) return ['music_boss', BASE.music_boss, 1.2];
     const key = g.scenes?.currentKey;
     const sc = g.scenes?.current;
@@ -396,6 +416,11 @@ export class AudioManager extends AudioSystem {
     this.#updateNearHeart(dt);
     this.life.update(dt);
     this.#updateTuning();
+    try {
+      this.director.update(dt);
+    } catch (e) {
+      console.warn('[music] director:', e?.message);
+    }
   }
 
   /** Dial ticks while a frequency puzzle is open (FrequencyPuzzle.freq, 0.1 MHz steps). */

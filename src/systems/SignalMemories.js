@@ -175,6 +175,8 @@ class SignalMemories {
       frag.visible = false;
       // hit volume for the [E] prompt: drawn into nothing (no colour, no depth)
       const hit = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true, opacity: 0 }));
+      // visuals are not hit by weapon / interaction rays (sprites need Raycaster.camera); only `hit` is
+      for (const o of [wisp, tag, flecks, frag]) o.traverse((c) => (c.raycast = () => {}));
       root.add(wisp, tag, flecks, frag, hit);
       scene.root.add(root);
       const spot = { def, root, wisp, tag, flecks, frag, hit, found: this.found.has(def.id), seen: false, t: Math.random() * 10, play: null };

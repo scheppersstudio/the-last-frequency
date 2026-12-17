@@ -70,6 +70,29 @@ Lines: `n_freq_lure`, `n_freq_stun`, `n_freq_jam`, `n_freq_elias`.
 | `cutscene:sting` | — | low title sting ("2049") |
 | `cutscene:echo_pass` | — | an Echo rushing past (static whoosh) |
 
+## Signal memories + forest relay (N4, Sun)
+| Event | Payload | Sound |
+|---|---|---|
+| `memory:near` | `{ id, position }` | faint radio warble at the hidden memory (3D), first time the scanner shows it |
+| `memory:found` | `{ id, title, count, total, scene, position }` | soft glassy chime (the ghost radio hum loop + the voice are played by SignalMemories) |
+| `memory:end` | `{ id }` | — |
+| `relay:power` | `{ position }` | relay clunk + transformer hum (3D) |
+| `relay:lamp` | `{ position }` | one trail lamp flickering on (2 variants, 3D) |
+
+## Music director (N4, `src/audio/MusicDirector.js`)
+Listens, never needs to be called. Layers per area (bed → tension → hunt), loops in `public/assets/audio/music/loop/*.ogg` (`node scripts/audio/loopify.mjs`).
+
+| Event | Music |
+|---|---|
+| `echo:search`, `heartbeat:near` (level > 0.3) | tension layer for 10 s after the last one |
+| `echo:alert` | hunt layer + alert stinger (when rising, max one per 8 s) |
+| `qte:prompt` / `qte:success` | hunt + QTE stinger / hunt held |
+| `echo:lost` | hunt drops to tension at once, then calm after 10 s quiet |
+| `hide:enter` / `hide:exit` | everything low-passed (~700 Hz) + slow breathing / clear |
+| `boss:start`, `boss:phase` `{ phase ≥ 2 }`, `boss:end` | boss track → phase-2 track → back to the bed |
+
+Without any of these events it still reacts to the enemies themselves (detect/chase/attack = hunt; an Echo searching or within 14 m = tension). Emits `music:state` `{ state }` and `music:sting` `{ id }`.
+
 ## Anything else
 `events.emit('sfx', { name: 'file_id', position?, volume? })` plays any file in `public/assets/audio/sfx`; an unknown name is ignored.
 

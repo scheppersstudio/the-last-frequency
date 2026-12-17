@@ -56,6 +56,7 @@ const sweep = async (n) => {
 
 // --- CLICK TO START gate: a real browser blocks audio until a gesture --------------------------
 const gate = {};
+let n4;
 let n1 = {};
 if (run) {
   const b2 = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=user-gesture-required'] });
@@ -91,7 +92,10 @@ if (run) try {
       if (g.state !== 'playing' || g.transitioning) { since = null; return; }
       const key = g.scenes.currentKey;
       const m = a.music?.howl, amb = a.ambience;
-      const audible = (m && m.playing() && m.volume() > 0.01) || (amb && amb.playing() && amb.volume() > 0.01);
+      // N4: gameplay music plays through the MusicDirector's Web Audio bus instead of a Howl
+      const d = a.director;
+      const dir = d?.active && d.bus && d.bus.gain.value > 0.005 && [...d.layers.values()].some((l) => l.gain && l.gain.gain.value > 0.01);
+      const audible = dir || (m && m.playing() && m.volume() > 0.01) || (amb && amb.playing() && amb.volume() > 0.01);
       const now = performance.now();
       since = audible ? null : since ?? now;
       if (since !== null) out.gaps[key] = Math.max(out.gaps[key] ?? 0, (now - since) / 1000);
@@ -99,6 +103,7 @@ if (run) try {
       if (g.dialogue?.current !== out.line) { out.line = g.dialogue?.current; out.lineAt = now; }
       if (g.dialogue?.current && now - out.lineAt > 700) { // after the duck fade
         if (m && a.music.base) out.duckMusic.push(m.volume() / (a.music.base * a.mixMusic));
+        else if (dir && d.busV) out.duckMusic.push(d.bus.gain.value / (d.busV / (a.musicDuck || 1)));
         if (amb && a.ambienceVolume) out.duckAmb.push(amb.volume() / (a.ambienceVolume * (a.scanDuck ?? 1)));
       }
     }, 250);
@@ -206,6 +211,46 @@ if (run) try {
   await until(() => window.__game.scenes.currentKey === 'tunnel' && !window.__game.transitioning, 'tunnel', 30_000);
   step('tunnel');
   await wait(4000);
+  // N4: MusicDirector (src/audio/MusicDirector.js): calm → tension → hunt (+ stinger) → down, hide muffle, boss → phase 2
+  step('N4 music director');
+  n4 = await page.evaluate(async () => {
+    const ev = window.__events, g = window.__game, d = g.audio.director;
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const states = [], stings = [];
+    const off1 = ev.on('music:state', (p) => states.push(p.state));
+    const off2 = ev.on('music:sting', (p) => stings.push(p.id));
+    g.enemies.clear?.();
+    d.huntAt = d.tenseAt = -1e9; // whatever the tunnel start left behind
+    await sleep(1200);
+    const calm = d.state;
+    const layers = [...d.layers.keys()];
+    states.length = 0;
+    ev.emit('echo:search', { position: g.player.position });
+    await sleep(500);
+    ev.emit('echo:alert', {});
+    await sleep(500);
+    ev.emit('qte:prompt', {});
+    await sleep(400);
+    ev.emit('echo:lost', { position: g.player.position });
+    await sleep(400);
+    d.now += 21; // fast-forward the 10 s holds
+    await sleep(400);
+    ev.emit('hide:enter', {});
+    await sleep(900);
+    const muffle = g.audio.hideFilter?.frequency.value ?? null;
+    ev.emit('hide:exit', {});
+    ev.emit('boss:start');
+    await sleep(500);
+    ev.emit('boss:phase', { phase: 2 });
+    await sleep(500);
+    ev.emit('boss:end');
+    await sleep(500);
+    off1?.(); off2?.();
+    return { calm, layers, states, stings, muffle, active: d.active, end: d.state };
+  });
+  step(`N4 music: ${n4.calm} → ${n4.states.join(' → ')}; stingers ${n4.stings.join(', ') || 'none'}; muffle ${Math.round(n4.muffle)} Hz while hidden; layers ${n4.layers.join(', ')}`);
+  const n4want = ['tension', 'hunt', 'tension', 'calm', 'boss', 'boss2', 'calm'];
+  if (!n4.active || n4.calm !== 'calm' || n4.states.join() !== n4want.join() || n4.stings.length < 2 || !(n4.muffle < 1500)) errors.push(`[N4] music director: ${JSON.stringify(n4)}`);
   await page.evaluate(() => window.__game.scenes.load('reactor'));
   await until(() => window.__game.scenes.currentKey === 'reactor' && !window.__game.transitioning, 'reactor', 30_000);
 
@@ -238,7 +283,7 @@ if (run) try {
       threw = e.message;
     }
     for (const [n, k] of names) {
-      for (let i = 0; i < (k > 1 ? 8 : 1); i++) ev.emit(n, { position: at, level: 1 }); // variants are random picks
+      for (let i = 0; i < (k > 1 ? 16 : 1); i++) ev.emit(n, { position: at, level: 1 }); // variants are random picks
       await sleep(120);
     }
     ev.emit('heartbeat:near', { level: 0.9 });
