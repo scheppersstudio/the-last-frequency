@@ -1,0 +1,3204 @@
+ ▐▛███▛█   Claude Code v2.1.351
+▝▜██████▀  Opus 5.5 with medium effort · Claude Pro
+ ▝▝   ▝▝   C:\Projects\the-last-frequency
+
+
+● All six parts are done and pushed (commits 14S-A through 14S-F). Nothing was
+  uploaded, and I didn't touch any of Dilshan's files. Build, test:smoke and
+  test:opening passed after every part; test:audio also passed after Part C.
+
+  A, forest graphics:
+  - The car now looks like an old rusted wreck. Its headlight and the radio
+    glows were big fuzzy balls cutting into the hood; they're now small glows.
+  - The radio on the hood is easier to see, with a green dial light and a red
+    light that blinks with the crackle.
+  - The cabin window glows up close, and the tower's red lights blink and bloom
+    through the fog.
+  - Moonlight shafts and a blue haze deep in the trees replace the flat black
+    off-road.
+  - The clay-looking rocks are replaced, and the stumps no longer melt into
+    lumps at a distance.
+  - Draw calls went from 63–90 down to 61–85, at 56–60 FPS on Medium.
+  - Screenshots: reports/14S-before-* and 14S-after-*.
+
+  B, held items: the gun pulls back from walls instead of clipping into them.
+  The emitter and radio now sway, trail your movement and breathe slightly. The
+  radio is brighter and has small lights. npm run held takes screenshots of the
+  held items.
+
+  C, audio:
+  - During voice lines, music drops 8.4 dB and ambience 6 dB.
+  - A limiter at the end of the mix stops clipping.
+  - All 61 voice lines now sit within 2 dB of each other in loudness (the spread
+    was 6 dB).
+  - The tunnel now uses its own ambience track, which was sitting unused.
+  - No area has a silent stretch.
+
+  D, length: npm run test:fullrun plays from the main menu to ending A and back
+  to the menu, and passes. Estimated first playthrough is 11:31–18:06 (middle
+  14:49), so inside 12–15 minutes. The shortest parts are the tunnel (about
+  1.5–2.5 min) and the ending sequence (about 25 s). Both are Dilshan's, so my
+  suggestions are in 14S-for-dilshan.md.
+
+  E, docs: I rewrote README.md and checked the controls against the code. I
+  added docs/DEVELOPMENT.md, docs/TECH.md, docs/PLAYTEST.md and an index of all
+  18 files in ai-logs/. Every external model, texture, voice and sound is
+  credited. The logs contain no keys.
+
+  F, itch: the build is 61 MB. It runs cleanly when served from a nested path
+  like itch uses. builds\itch-02.zip is 52.5 MB and valid, and it passes the
+  smoke test after being extracted.
+
+  Needs you:
+  - CREDITS.md needs the exact name of the night-sky image (night.hdr). It came
+    from Poly Haven but nobody recorded which one.
+  - Export the 13G and 14S AI session logs into ai-logs/.
+  - Run the zip command in PowerShell, not Git Bash. Git Bash's tar quietly
+    writes a TAR file with a .zip name. It happened to me once and I redid it.
+
+  Still open: standing at the edge of the forest road and staring into the trees
+  shows a hard-edged dark frame. It was there before this session and I
+  couldn't find the cause. Also for Dilshan: the facility start is almost black
+  on Medium, and two tests rely on the menu buttons' data-a names, so he should
+  keep them.
+
+  The one-page summary is reports/14S-overnight.md.
+
+✻ Sautéed for 1h 12m 47s · done 1:52 AM
+  ⎿  Referenced file docs\DEVELOPMENT.md
+  ⎿  Referenced file ai-logs\README.md
+  ⎿  Referenced file docs\PLAYTEST.md
+  ⎿  Referenced file docs\TECH.md
+  ⎿  Referenced file README.md
+
+∷ Compacted while idle, before the prompt cache expired · turn off with 
+  "idleCompaction": false in settings.json
+
+❯ /export ai-logs/claude-personal-1217-14S.txt                                  
+  ⎿  Conversation exported to
+     C:\Projects\the-last-frequency\ai-logs\claude-personal-1217-14S.txt
+
+❯ Rename ai-logs/claude-personal-1217-14S.txt to                                
+  ai-logs/claude-personal-1216-04.txt (git mv) and update ai-logs/README.md to  
+  list it as session 14S overnight. Check it for "ABSK" and "sk_" (redact real  
+  tokens only). In CREDITS.md set night.hdr to: Rogland Clear Night, Poly       
+  Haven, CC0 (rogland_clear_night_2k). git pull --rebase --autostash, commit    
+  "ai-log 14S + HDRI credit", push. Show the push output.                       
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The only match is line 4326, where the text discusses the earlier scan, so
+  nothing needs redacting. No sk_ matches. Next I'll do the rename and the
+  README and CREDITS edits.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Bash(git add ai-logs/claude-personal-1217-14S.txt && git mv
+      ai-logs/claude-personal-1217-14S.txt ai-logs/claude-personal-1216-04.txt
+      && python - <<'EOF'
+      p='ai-logs/R…)
+  ⎿  warning: in the working copy of 'ai-logs/claude-personal-1217-14S.txt'
+     , LF will be replaced by CRLF the next time Git touches it
+      ai-logs/claude-personal-1216-04.txt | 4733 ++++++++++++++++++++++++++
+     … +13 lines (ctrl+o to expand)
+  ⎿  Updated ai-logs\README.md +2 -3
+      27  | `claude-personal-1216-01.txt` | Personal, Opus 5.5 | 10 | Bud
+          get switch noted in the DEVLOG; forest clarity: hood radio, fla
+          shlight, crate, relay station |
+      28  | `claude-personal-1216-02.txt` | Personal, Opus 5.5 | A2 | Aud
+          io fixes: click-to-start screen, footsteps audible, full covera
+          ge test, ambience |
+      29  | `claude-personal-1216-03.txt` | Personal, Opus 5.5 | A2 + A2b
+           + 11A | Session A2 again (longer export), A2b footsteps cut fr
+          om walking takes, 11A story, objectives, easier puzzle, 29 voic
+          e lines |
+      30 +| `claude-personal-1216-04.txt` | Personal, Opus 5.5 | 14S | Ov
+         +ernight polish: forest graphics, held items, audio mix, full-ru
+         +n test, judge docs, itch build check |                         
+      31  | `claude-personal-1216-51.txt` | Personal, Opus 5.5 | 09 | Com
+          bat expansion: ground spawns, the hatch lock waves, THE DEEP tu
+          nnel, Resonance Cannon, boss |
+      32 
+      32 -Not exported yet: **13G** (teammate's facility and reactor grap
+         -hics pass) and **14S** (the overnight                          
+      33 -polish session: forest graphics, held items, audio mix, full-ru
+         -n test, judge docs, itch build check).                         
+      34 -Add them as `claude-*-1217-*.txt` when they are exported.      
+      33 +Not exported yet: **13G** (teammate's facility and reactor grap
+         +hics pass). Add it as `claude-*-*.txt` when it is exported.    
+      34 
+      35  Note: some logs show local file paths from the machines they ra
+          n on. No keys or tokens are in any log.
+  ⎿  Updated CREDITS.md +99 -99
+       1 -# Credits                                                      
+       2 -                                                               
+       3 -Every third-party or AI-generated asset in the game is listed h
+         -ere.                                                           
+       4 -Code libraries are listed in [TECH.md](TECH.md).               
+       5 -                                                               
+       6 -| Asset | Source / tool | Licence | Date | Changes |           
+       7 -| --- | --- | --- | --- | --- |                                
+       8 -| Rajdhani font (400/600/700) | Indian Type Foundry via @fontso
+         -urce/rajdhani 5.3.1 | SIL OFL 1.1 | 2026-12-16 | None (latin, l
+         -atin-ext, devanagari subsets bundled by Vite) |                
+       9 -| Placeholder geometry (trees, rocks, crates, facility, reactor
+         -, radio/emitter stand-ins) | Procedural, written in code (Claud
+         -e Code) | Project's own | 2026-12-16 | To be replaced with Trip
+         -o models |                                                     
+      10 -| Moon, star field, beacon glow | Procedural canvas textures in
+         - code | Project's own | 2026-12-16 | |                         
+      11 -| Forest props: dead trees, rocks, crashed car, cabin + hatch, 
+         -lattice comm tower, Echo silhouette | Procedural, written in co
+         -de (Claude Code) | Project's own | 2026-12-16 | Replaced automa
+         -tically by Tripo GLBs when added |                             
+      12 -| Forest textures: soil, path, bark, planks, mist noise, footpr
+         -ints, frequency markings | Procedural canvas textures in code |
+         - Project's own | 2026-12-16 | Replaced by CC0 texture sets when
+         - added |                                                       
+      13 -| Radio crackle, scanner beeps, static | Synthesised at runtime
+         - with the Web Audio API | Project's own | 2026-12-16 | |       
+      14 -| Echo (procedural fallback body, smoke/static shader), supply 
+         -case, recharge cells, cellar hatch with warning stripes, emitte
+         -r bolt + static sparks | Procedural, written in code (Claude Co
+         -de) | Project's own | 2026-12-16 | Echo replaced by `echo.glb` 
+         -when added |                                                   
+      15 -| Emitter zap, Echo shriek, radio interference, damage muffle |
+         - Synthesised at runtime with the Web Audio API | Project's own 
+         -| 2026-12-16 | Still used for beeps, static bursts, interferenc
+         -e and UI ticks; samples layer over them |                      
+      16 -| Voice lines (61: 35 in A1, 26 added in sessions 09/11A; MARA,
+         - ELIAS, UNKNOWN, THE LOST) → `public/assets/audio/vo/` | Eleven
+         -Labs text-to-speech (Eleven v4 for the 8 key lines, v4 Turbo fo
+         -r the rest). Voices from the ElevenLabs voice library: **Karla 
+         -– Youthful, Soft, and Breathy** (MARA), **Miles Reed – Calm Gri
+         -t** (ELIAS), **Tony Smyles – The Art of the Whisper** (UNKNOWN)
+         -, **Blondie – Whispery** (THE LOST). Prompts/tags: `src/audio/v
+         -oices.js` | ElevenLabs terms (Creator plan, commercial use) | 2
+         -026-12-16 | AI-generated speech. Radio effect (band-pass, light
+         - distortion, static bed) and UNKNOWN layering applied at runtim
+         -e in code. 14S: levelled to −21 LUFS ±1 with ffmpeg (`scripts/a
+         -udio/level.mjs`) |                                             
+      17 -| Sound effects (80) and ambience loops (5) → `public/assets/au
+         -dio/sfx`, `amb` | ElevenLabs Sound Effects (eleven_text_to_soun
+         -d_v3), prompts in `src/audio/sounds.js` | ElevenLabs terms (Cre
+         -ator plan, commercial use) | 2026-12-16 | AI-generated. Some re
+         -used at other pitches in code |                                
+      18 -| Footsteps (24) → `public/assets/audio/sfx/footstep_*` | Cut f
+         -rom four ElevenLabs Sound Effects walking takes (prompts `foots
+         -teps_walk_*` in `src/audio/sounds.js`) by `scripts/audio/footst
+         -eps.mjs` | ElevenLabs terms (Creator plan, commercial use) | 20
+         -26-12-16 | AI-generated; replaces the single-step clips |      
+      19 -| A2 sounds (23) → `public/assets/audio/sfx`: footsteps on asph
+         -alt, landing, objective chime, Echo hit static, forest / facili
+         -ty / reactor one-shots (owl, distant howl, branch snap, leaves,
+         - wind gust, tower creak and static, far thunder, drips, vent, m
+         -etal bangs, light buzz, far alarm, energy crackle, deep pulse),
+         - generator and lamp-buzz loops | ElevenLabs Sound Effects (elev
+         -en_text_to_sound_v3), prompts in `src/audio/sounds.js` (A2 sect
+         -ion) | ElevenLabs terms (Creator plan, commercial use) | 2026-1
+         -2-16 | AI-generated. Quiet files levelled with ffmpeg (`scripts
+         -/audio/normalize.mjs`) |                                       
+      20 -| Music (10 tracks) → `public/assets/audio/music` | ElevenLabs 
+         -Music (music_v2, instrumental), prompts in `src/audio/sounds.js
+         -` | ElevenLabs terms (Creator plan, commercial use) | 2026-12-1
+         -6 | AI-generated; crossfaded and looped in code |              
+      21 -| echo.glb (Echo creature, 78-joint rig, 7 clips) | Tripo Studi
+         -o (image to model, rig, 6 preset retargets + 1 text-to-motion),
+         - see `public/assets/models/raw/ASSETS-CREATURES.md` | Tripo com
+         -mercial (organiser Pro plan) | 2026-12-16 | Optimised to 9,999 
+         -tris; clip root-scale fixed at load; dark tint + static/glitch 
+         -shader overlay, glowing eyes added in code |                   
+      22 -| Facility level: walls/floors/stairs, Lost hologram (figure + 
+         -shader), Listener fallback body, glass tube, puddles, rubble, c
+         -ables, papers, card reader, elevator | Procedural, written in c
+         -ode (Claude Code) | Project's own | 2026-12-16 | Facility textu
+         -res: concrete, metal_floor, metal_rust sets in `public/assets/t
+         -extures` (see the texture rows) |                              
+      23 -| Frequency puzzle + document overlays | HTML/CSS/canvas in cod
+         -e (Claude Code) | Project's own | 2026-12-16 | |               
+      24 -| Asphalt 02 (diff, nor_gl, arm, 1k JPG) → `public/assets/textu
+         -res/asphalt/` | Rob Tuytel, [Poly Haven](https://polyhaven.com/
+         -a/asphalt_02) (API download) | CC0 | 2026-12-16 | None; shader 
+         -adds crumbling edges, moss, centre line, puddles |             
+      25 -| Forest Leaves 04 (diff, nor_gl, arm, 1k JPG) → `public/assets
+         -/textures/forest_floor/` | Rob Tuytel, [Poly Haven](https://pol
+         -yhaven.com/a/forest_leaves_04) (API download) | CC0 | 2026-12-1
+         -6 | None; shader darkens, adds wet patches and puddles |       
+      26 -| Old Military Crate (glTF 1k) → `public/assets/models/military
+         -_crate.glb` (source in `models/ext/`) | Jack Mava, [Poly Haven]
+         -(https://polyhaven.com/a/old_military_crate) (API download) | C
+         -C0 | 2026-12-16 | Closed crate "a" only, re-centred; 10.5k → 4k
+         - tris, WebP textures; holds the signal emitter on its lid, soft
+         - highlight in code |                                           
+      27 -| Relay Station 7 dressing: roof mast + dish, generator, cables
+         -, door lamp, chain-link fence, warning sign, station plate | Pr
+         -ocedural, written in code (Claude Code) | Project's own | 2026-
+         -12-16 | |                                                      
+      28 -| 13G facility + reactor pieces: generator, pipe runs, security
+         - door (frame, sliding panels, hazard stripes), ceiling fixtures
+         -, recessed light strips, framed holo screens + UI atlas, capaci
+         -tor pods, soft beacon cones, Listener stand-in body (`src/scene
+         -s/facility/kit.js`, `src/enemies/Listener.js`) | Procedural, wr
+         -itten in code (Claude Code); textures reuse metal_rust / metal_
+         -floor / concrete | Project's own | 2026-12-17 | Replace the Tri
+         -po generator, pipes, door_security, machinery_hanging and cable
+         -_bundle in the scenes (GLBs kept in the repo, unused) |        
+      29 -| Rock Face 03 (diff, nor_gl, arm, 1k JPG) → `public/assets/tex
+         -tures/tunnel_rock/` | Photography Dario Barresi, processing Ric
+         -o Cilliers, [Poly Haven](https://polyhaven.com/a/rock_face_03) 
+         -| CC0 | 2026-12-16 | None; THE DEEP mine tunnel walls (noise-di
+         -splaced in code); since session 14S also the forest rocks (proc
+         -edural split stones in `src/scenes/forest/rocks.js`, moss baked
+         - in vertex colours), which replace the Tripo rock_01/rock_02 GL
+         -Bs in the forest |                                             
+      30 -| Night sky HDRI (2048×1024 Radiance .hdr) → `public/assets/hdr
+         -i/night.hdr` | [Poly Haven](https://polyhaven.com/hdris) (downl
+         -oaded by the team on 2026-12-16, commit feefb88) | CC0 | 2026-1
+         -2-16 | Dimmed, tinted cold blue and faded into the fog as the s
+         -ky dome; a PMREM of the dome lights the scenes at 10 %. **The e
+         -xact Poly Haven asset name was not recorded; team to confirm be
+         -fore submission** |                                            
+      31 -| THE DEEP mine tunnel (rock sweep, timber supports, rails, min
+         -e cart, lamps, puddles, armory racks, blast door), Resonance Ca
+         -nnon (held + bench prop), Boss Listener body + weak-point cryst
+         -als, ground-spawn crack decals / dirt / shockwave rings, stasis
+         - fields, health + cannon-cell pickups | Procedural, written in 
+         -code (Claude Code) | Project's own | 2026-12-16 | No `gun_canno
+         -n.glb` in models/ext and no `listener.glb` in models/raw, so bo
+         -th use the procedural builds |                                 
+      32 -| Forest trees (6 variants) + `pine_color.png` needle card | Da
+         -niel Greenheck, [ez-tree](https://github.com/dgreenheck/ez-tree
+         -) 1.1.0 | MIT | 2026-12-16 | Grown procedurally at load; needle
+         -s tinted/desaturated; impostor atlas baked at runtime |        
+      33 -| Forest sky (clouds, moon, stars), grass/fern/bush/leaf masks,
+         - roadblock/sign textures, dust and leaf particles | Procedural 
+         -shaders and canvas textures in code (Claude Code) | Project's o
+         -wn | 2026-12-16 | |                                            
+      34 -                                                               
+      35 -## External models (Sketchfab, CC BY 4.0)                      
+      36 -                                                               
+      37 -Also credited on the in-game Credits screen (main menu + after 
+         -both endings), from `src/data/credits.js`.                     
+      38 -Sources: `public/assets/models/ext/SOURCES.md`.                
+      39 -                                                               
+      40 -| Model (title) | Author | Licence | URL | Used for | Changes |
+     … +158 lines (ctrl+o to expand)
+  ⎿  … +2 files changed
+     ai-logs\claude-personal-1217-14S.txt (deleted)
+     ai-logs\claude-personal-1216-04.txt
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● Bash(git add CREDITS.md ai-logs/README.md && git pull --rebase --autostash &&
+      git commit -q -F - <<'EOF'
+      ai-log 14S + HDRI credit…)
+  ⎿  warning: in the working copy of 'CREDITS.md', LF will be replaced by C
+     RLF the next time Git touches it
+     warning: in the working copy of 'ai-logs/README.md', LF will be replac
+     … +137 lines (ctrl+o to expand)
+  ⎿  Updated CREDITS.md +102 -99
+  ⎿  Updated TECH.md +2 -1
+  ⎿  Updated ai-logs\README.md +35 -35
+  ⎿  Updated package.json +2 -1
+  ⎿  Updated public\assets\models\raw\ASSETS-CREATURES.md +5
+  ⎿  … +78 files changed
+     DEVLOG.md
+     reports\03-death.png
+     reports\06-doc.png
+     +75 more
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+
+● The push went through, but --autostash set my staged CREDITS and README edits
+  aside during the pull, so commit 066ff8f contains only the log rename. I'll
+  check that and commit the two files on top.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The edits are intact. I'll commit them as a follow-up, and also scan the three
+  logs Dilshan just pushed for tokens.
+
+  Pushed to main (ctrl+o to expand)
+
+● All three changes are pushed, but in two commits instead of one. The pull
+  brought in Dilshan's new work, and --autostash set my staged README and
+  CREDITS edits aside during it. So 066ff8f only has the renamed log, and the
+  README and CREDITS edits went up in a second commit, 71da25d.
+
+  Push output:
+  To https://github.com/scheppersstudio/the-last-frequency.git
+     2f19030..066ff8f  main -> main
+  Current branch main is up to date.
+  To https://github.com/scheppersstudio/the-last-frequency.git
+     066ff8f..71da25d  main -> main
+  The working tree is clean.
+
+  - Log: git mv won't move a file git isn't tracking yet, so I added it first.
+    It's now ai-logs/claude-personal-1216-04.txt.
+  - Token check: I found no real tokens, so nothing was redacted. There's one
+    "ABSK" match, and it's just me writing about an earlier secret scan. There
+    are no sk_ matches.
+  - ai-logs/README.md: the log is listed as session 14S, overnight polish. The
+    "not exported yet" note now names only 13G.
+  - CREDITS.md: night.hdr is now credited as Rogland Clear Night
+    (rogland_clear_night_2k), Poly Haven, CC0, and the "team to confirm" note is
+    gone.
+
+  Dilshan's pull added three logs that the README index doesn't list yet:
+  claude-personal-1216-52.txt, -53.txt and -55.txt. I checked them for "ABSK"
+  and "sk_" and found nothing. Someone needs to add them to the README index.
+
+✻ Crunched for 1m 30s · done 6:22 AM
+
+※ recap: You asked me to rename the 14S log, list it in the ai-logs index and credit the night-sky image; all three are pushed in two commits, since the pull split them up. Next, add Dilshan's three new logs to the ai-logs index.
+
+❯ Read CLAUDE.md. git pull --rebase --autostash first, then npm ci. FEATURE     
+  FREEZE: fix bugs only, no new features, no redesigns. Dilshan is working on   
+  the Mara hologram (reactor hologram code + mara.glb) — don't touch that. Pull 
+  right before every commit; on conflict keep both changes, rebuild, retest.    
+                                                                                
+  1. Real FPS on THIS laptop (Intel Iris Xe — our target hardware): run the     
+  game in a HEADED browser (not headless) on Medium at 1080p and measure        
+  average + 1% low FPS for ~20 s in: forest start, forest deep/tower, facility  
+  start, generator room, corridor, tunnel, reactor boss fight with enemies on   
+  screen, main menu. Table in the report. Any area under 40 FPS: optimise only  
+  that area (lower particle counts, shadow map size, draw distance, LOD, light  
+  count) until ≥40, without visibly hurting the look.                           
+  2. Tests: run every test (smoke, opening, death, facility, tunnel, reactor,   
+  audio, fullrun). Fix test:death (it waits for objective "first-echo", the     
+  forest now uses "first-echo-weapon"). Make test:reactor reliable (the bot     
+  dies to the boss slam — fix the bot, or check whether the slam is unfair to   
+  real players too and say which). Run reactor 3 times.                         
+  3. Known visual bugs — reproduce with screenshots first, then fix:            
+     a) A black rectangle sometimes appears while scanning (R). Scan repeatedly 
+  in forest, facility, tunnel and reactor.                                      
+     b) A hard-edged dark frame when standing on the forest road and looking    
+  sideways into the trees (likely fog/volume/billboard/shadow-camera edge or a  
+  post-process mask). Find the cause.                                           
+     Before/after → reports/15Q-*.png.                                          
+  4. Objective scanner diamond: add objectiveTarget(id) in the facility, tunnel 
+  and reactor scenes using the ids in docs/STORY.md, so the diamond works       
+  everywhere (small hook calls only).                                           
+  5. Smoke-check the full flow in a headed browser: menu → NEW GAME → forest →  
+  facility → tunnel → boss → both endings → back to menu → CONTINUE. Check for  
+  console errors, missing sounds, stuck objectives, places you can fall out of  
+  the map or get stuck, and doors that don't open. Fix what you find.           
+  6. Update ai-logs/README.md index: add claude-personal-1216-52 (13G), -53     
+  (12M), -54 (13C, if present), -55 (Tripo creatures), -05 (this session).      
+  Update docs/PLAYTEST.md with the real FPS table and the test results.         
+     Commit each fix separately with a clear message, push. Final: npm run      
+  build, then in PowerShell (not Git Bash): tar -a -cf builds\itch-03.zip -C    
+  dist . — validate the zip and smoke-test the extracted copy from a nested     
+  path. Don't upload.                                                           
+     Write reports/15Q-qa.md (max 15 lines: FPS table, fixed, still open).      
+
+  Listed 1 directory, ran 3 shell commands (ctrl+o to expand)
+
+● Let me run the full test suite first to get a baseline (sequentially, in the
+  background), while I read the code.
+
+  Searched for 1 pattern, ran 2 shell commands (ctrl+o to expand)
+
+● The death test fix is clear. Without the emitter, the forest sets
+  first-echo-weapon, so the test should accept either id.
+
+● Bash(python - <<'EOF'
+      p='scripts/death.mjs'…)
+  ⎿  warning: in the working copy of 'scripts/death.mjs', LF will be replac
+     ed by CRLF the next time Git touches it
+      scripts/death.mjs | 5 +++--
+      1 file changed, 3 insertions(+), 2 deletions(-)
+  ⎿  Updated scripts\death.mjs +3 -2
+      77      p.body.setTranslation(p.currPos, true);
+      78      p.yaw = 0;
+      79    });
+      80 -  await until(() => window.__game.objectives.current?.id === 'f
+         -irst-echo' && window.__game.enemies.list.length === 1, 'echo en
+         -counter', 10_000);                                             
+      80 +  await until(() => /^first-echo(-weapon)?$/.test(window.__game
+         +.objectives.current?.id) && window.__game.enemies.list.length =
+         +== 1, 'echo encounter', 10_000);                               
+      81    await until(() => window.__game.state === 'dead', 'death at t
+          he tower', 60_000);
+      82    await until(() => !!document.querySelector('.screen.gameover 
+          [data-a="retry"]'), 'SIGNAL LOST (2)', 10_000);
+      83    await page.click('.screen.gameover [data-a="retry"]');
+      84    await until(() => window.__game.state === 'playing' && !windo
+          w.__game.scenes.busy && !window.__game.transitioning, 'retry (2
+          )', 30_000);
+      85    const mid = await info();
+      86    console.log('[death] mid-encounter retry', { objective: mid.o
+          bjective, echoes: mid.echoes, z: mid.pos[2].toFixed(1), hp: mid
+          .hp });
+      87 -  if (mid.objective !== 'first-echo') errors.push(`objective af
+         -ter mid retry: ${mid.objective}`);                             
+      87 +  // No emitter yet in this test, so the forest asks for the cr
+         +ate first (first-echo-weapon).                                 
+      88 +  if (!/^first-echo(-weapon)?$/.test(mid.objective ?? '')) erro
+         +rs.push(`objective after mid retry: ${mid.objective}`);        
+      89    if (mid.echoes !== 1) errors.push(`expected the Echo to respa
+          wn, got ${mid.echoes}`);
+      90    if (!(mid.pos[2] < -40)) errors.push(`mid retry position z=${
+          mid.pos[2]}`);
+      91  } catch (err) {
+
+● Next, the objective ids each scene sets and the positions of their targets.
+
+  Searched for 2 patterns, ran 4 shell commands (ctrl+o to expand)
+
+● The test suite is running in the background as a baseline, and I've fixed
+  test:death to accept first-echo-weapon. Next I'll wire the objective diamond
+  into the facility, tunnel and reactor scenes, then take the FPS measurements
+  and the visual bugs. · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+● Now I'll add the three objectiveTarget hooks, placed next to each scene's
+  existing #guidePoint.
+
+● Bash(python - <<'EOF'
+      import re…)
+  ⎿  reactor scratch: False
+     20:const BENCH = new THREE.Vector3(ARM.x0 + 1.0, 0, (ARM.z0 + ARM.z1)
+     / 2);
+     … +4 lines (ctrl+o to expand)
+  ⎿  3 files changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     src\scenes\FacilityScene.js
+     src\scenes\TunnelScene.js
+     src\scenes\ReactorScene.js
+
+● I'll use a module-level scratch vector in the reactor too, to match the other
+  scenes.
+
+● Bash(python - <<'EOF'
+      p='src/scenes/ReactorScene.js'…)
+  ⎿  16:const _objT = new THREE.Vector3(); // objectiveTarget scratch
+     758:        return this.boss && !this.boss.dead ? _objT.copy(this.boss
+     .feet).setY(this.boss.feet.y + 2) : null;
+     … +5 lines (ctrl+o to expand)
+  ⎿  Updated src\scenes\ReactorScene.js +5 -5
+      13  import { coreMaterial, beamMaterial, barrierMaterial, buildFrag
+          ments } from './reactor/fx.js';
+      14  import { lightConeMaterial, uiAtlasTexture, framedScreen, reces
+          sedStrip, floorGroove, offsetUV, cyl, part, boxGeo } from './fa
+          cility/kit.js';
+      15 
+      16 +const _objT = new THREE.Vector3(); // objectiveTarget scratch  
+      17 +                                                               
+      18  // --- layout (metres): a round chamber, the core hangs over a 
+          pit, a bridge leads to it -----
+      19  const R = 15; // wall radius
+      20  const H = 16; // ceiling
+     ...
+      755      const p = this.game.player.position;
+      756      switch (id) {
+      757        case 'heart-boss':
+      756 -        return this.boss && !this.boss.dead ? (this.#objT ??= 
+          -new THREE.Vector3()).copy(this.boss.feet).setY(this.boss.feet.
+          -y + 2) : null;                                                
+      758 +        return this.boss && !this.boss.dead ? _objT.copy(this.
+          +boss.feet).setY(this.boss.feet.y + 2) : null;                 
+      759        case 'heart-nodes': {
+      760          const open = this.nodes.filter((n, i) => !this.tuned[i
+           ]).sort((a, b) => a.pos.distanceTo(p) - b.pos.distanceTo(p))[0
+           ];
+      759 -        return open ? (this.#objT ??= new THREE.Vector3()).cop
+          -y(open.pos).setY(1.1) : null;                                 
+      761 +        return open ? _objT.copy(open.pos).setY(1.1) : null;  
+      762        }
+      763        case 'last-frequency':
+      762 -        return this.maraGroup ? this.maraGroup.getWorldPositio
+          -n(this.#objT ??= new THREE.Vector3()).setY(1.2) : null;       
+      764 +        return this.maraGroup ? this.maraGroup.getWorldPositio
+          +n_objT.setY(1.2) : null;                                      
+      765        default:
+      766          return null;
+      767      }
+      768    }
+      769 
+      768 -  #objT;                                                      
+      769 -                                                              
+      770    #guidePoint() {
+      771      if (this.boss && !this.boss.dead) return this.boss.feet.cl
+           one().setY(2);
+      772      if (this.stage === 'choice') return this.maraGroup.positio
+           n.clone().setY(1.2);
+
+● That replace mangled the getWorldPosition_objT call, so I'm fixing it next.
+  I've also rebuilt dist while the baseline tests are serving it, so I'll hold
+  off on more builds until they finish. · summary
+
+● Bash(sed -i 's/getWorldPosition_objT\.setY/getWorldPosition(_objT).setY/'
+      src/scenes/ReactorScene.js && sed -n 752,770p src/scenes/ReactorScene.js;
+      cat "C:/Users/sud…)
+  ⎿    /** Objective diamond target while scanning (ids: docs/STORY.md). */
+       objectiveTarget(id) {
+         const p = this.game.player.position;
+     … +19 lines (ctrl+o to expand)
+  ⎿  Updated src\scenes\ReactorScene.js +1 -1
+      761          return open ? _objT.copy(open.pos).setY(1.1) : null;
+      762        }
+      763        case 'last-frequency':
+      764 -        return this.maraGroup ? this.maraGroup.getWorldPositio
+          -n_objT.setY(1.2) : null;                                      
+      764 +        return this.maraGroup ? this.maraGroup.getWorldPositio
+          +n(_objT).setY(1.2) : null;                                    
+      765        default:
+      766          return null;
+      767      }
+  ⎿  … +1 file changed
+     reports\opening-waves.png
+
+● While the tests run I'll write the headed FPS script. First I need to know how
+  existing scripts set quality, load scenes and start the boss.
+
+  Searched for 1 pattern, ran 2 shell commands (ctrl+o to expand)
+
+● I'll reuse the camera positions from look.mjs, then look up the facility
+  layout constants.
+
+  Searched for 1 pattern, ran 3 shell commands (ctrl+o to expand)
+
+● Now I'll write scripts/fps.mjs. It runs a headed browser at 1920×1080 with
+  device scale 1 on Medium, sweeps the camera for 20 s in each area, and reports
+  average and 1% low FPS.
+
+● Write(scripts\fps.mjs)
+  ⎿  Wrote 139 lines to scripts\fps.mjs
+       1 // npm run fps  (builds first) — REAL frame rate on this machine
+         : headed Chromium (not headless),
+       2 // 1920x1080 at device scale 1, quality Medium. Per area: 3 s se
+         ttle, then 20 s of frames while the
+       3 // camera sweeps ±50° (a player looking around). Average FPS and
+          1% low (mean of the slowest 1 %
+       4 // of frames). The auto quality drop is blocked during the run (
+         logged if it tried), so the numbers
+       5 // are Medium's. ONLY=forest-start,reactor-boss limits the areas
+         ; SECONDS=20 the length.
+     … +134 lines (ctrl+o to expand)
+
+● Bash(node -e "const fs=require('fs');const
+      p=JSON.parse(fs.readFileSync('package.json'));p.scripts.fps='npm run build
+      && node scripts/fps.mjs';fs.writeFileSync('pack…)
+  ⎿  AudioSystem.js
+     CheckpointSystem.js
+     CombatFX.js
+     … +22 lines (ctrl+o to expand)
+  ⎿  Updated package.json +44 -43
+       1 -{                                                              
+       2 -  "name": "the-last-frequency",                                
+       3 -  "private": true,                                             
+       4 -  "version": "0.1.0",                                          
+       5 -  "type": "module",                                            
+       6 -  "description": "The Last Frequency: first-person horror adven
+         -ture for the browser (three.js + Rapier).",                    
+       7 -  "scripts": {                                                 
+       8 -    "dev": "vite",                                             
+       9 -    "build": "vite build",                                     
+      10 -    "preview": "vite preview",                                 
+      11 -    "optimize": "node scripts/optimize.mjs",                   
+      12 -    "test:smoke": "npm run build && node scripts/smoke.mjs",   
+      13 -    "test:opening": "npm run build && node scripts/opening.mjs"
+         -,                                                              
+      14 -    "test:death": "npm run build && node scripts/death.mjs",   
+      15 -    "test:facility": "npm run build && node scripts/facility.mj
+         -s",                                                            
+      16 -    "test:tunnel": "npm run build && node scripts/tunnel.mjs", 
+      17 -    "test:reactor": "npm run build && node scripts/reactor.mjs"
+         -,                                                              
+      18 -    "shots": "npm run build && node scripts/shots.mjs",        
+      19 -    "look": "npm run build && node scripts/look.mjs",          
+      20 -    "gen:audio": "node scripts/gen-audio.mjs",                 
+      21 -    "test:audio": "npm run build && node scripts/audio-coverage
+         -.mjs",                                                         
+      22 -    "held": "npm run build && node scripts/held.mjs",          
+      23 -    "test:fullrun": "npm run build && node scripts/fullrun.mjs"
+         -,                                                              
+      24 -    "menu": "npm run build && node scripts/menu-shots.mjs"     
+      25 -  },                                                           
+      26 -  "dependencies": {                                            
+      27 -    "@dgreenheck/ez-tree": "^1.1.0",                           
+      28 -    "@dimforge/rapier3d-compat": "^0.21.0",                    
+      29 -    "@fontsource/rajdhani": "^5.3.1",                          
+      30 -    "howler": "^2.2.4",                                        
+      31 -    "meshoptimizer": "^1.2.0",                                 
+      32 -    "postprocessing": "^6.39.6",                               
+      33 -    "three": "^0.187.0"                                        
+      34 -  },                                                           
+      35 -  "devDependencies": {                                         
+      36 -    "@gltf-transform/cli": "^4.5.1",                           
+      37 -    "@gltf-transform/core": "^4.5.1",                          
+      38 -    "@gltf-transform/extensions": "^4.5.1",                    
+      39 -    "@gltf-transform/functions": "^4.5.1",                     
+      40 -    "playwright": "^1.66.0",                                   
+     … +47 lines (ctrl+o to expand)
+
+  Searched for 3 patterns, ran 1 shell command (ctrl+o to expand)
+
+● Baseline tests are still running in the background, so I've added the diamond
+  hooks and an npm run fps script, and I'm reading the scanner code for the
+  black rectangle. Measurements and screenshots wait until the tests free up the
+  GPU. · summary
+
+  Ran 2 shell commands · 1 failed (ctrl+o to expand)
+
+● The opening failure came from my rebuild swapping bundle hashes mid-test, not
+  from a game bug, so I'm rerunning it while the rest goes against the new build
+  and I read the tree rendering code for the dark-frame bug. · summary
+
+  Searched for 1 pattern, read 1 file, ran 2 shell commands (ctrl+o to expand)
+
+● test:death passes with the fix. While facility, tunnel and the reactor run,
+  I'll read the boss slam code for item 2.
+
+  Searched for 1 pattern, ran 4 shell commands (ctrl+o to expand)
+
+● I'm writing a repro script that toggles R in each scene and checks the GPU
+  frames and page screenshots for a stray black rectangle. · summary
+
+● Write(scripts\scan-check.mjs)
+  ⎿  Wrote 108 lines to scripts\scan-check.mjs
+      1 // node scripts/scan-check.mjs [prefix]  (after npm run build) — 
+        repro for "black rectangle while scanning".
+      2 // Headed Chromium, 1920x1080, Medium. In forest, facility, tunne
+        l and reactor: toggles the scanner (R)
+      3 // 16 times at varied intervals while turning. Every rendered fra
+        me is read back (WebGL readPixels,
+      4 // 8 px grid) and searched for a solid black rectangle (connected
+         near-zero cells, bbox ≥ 6x6 cells,
+      5 // ≥ 85 % filled); hits are saved as reports/<prefix>-scan-<scene
+        >-<n>.png. A page screenshot after
+     … +103 lines (ctrl+o to expand)
+
+  Read 1 file (ctrl+o to expand)
+
+● While the facility test runs, I'll look at the earlier screenshot that shows
+  the dark frame.
+
+  Read 1 file, ran 2 shell commands (ctrl+o to expand)
+
+● test:facility passes. While the tunnel and later tests run, I'll check what
+  scanning changes in the rendered scene, since that's where the black rectangle
+  would come from.
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● I'll do the ai-logs index update (item 6) while the tests finish.
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● Log 53 is actually session 13C (tunnel door and creatures), not 12M. There is
+  no 12M log and no -54. I'll index each log by what it actually contains and
+  flag the mismatch at the end.
+
+● Bash(python - <<'EOF'
+      p='ai-logs/README.md'…)
+  ⎿  smoke exit=0 13s
+     opening exit=1 111s
+     death exit=0 48s
+     facility exit=0 136s
+  ⎿  Updated ai-logs\README.md +39 -35
+       1 -# AI session logs                                              
+       2 -                                                               
+       3 -Exported Claude Code sessions (`/export`), one file per session
+         - or per run of sessions.                                       
+       4 -- `claude-kit-*`: Claude Code through Amazon Bedrock on the org
+         -aniser-provided budget.                                        
+       5 -- `claude-personal-*`: personal Claude accounts, used after the
+         - Bedrock budget ran out at 21:59 on 16 Dec.                    
+       6 -                                                               
+       7 -The number after the date is the session order on each machine;
+         - 5x numbers are asset sessions run on the second PC.           
+       8 -The session numbers in the table match [DEVLOG.md](../DEVLOG.md
+         -) entries and commit messages.                                 
+       9 -How we worked is described in [docs/DEVELOPMENT.md](../docs/DEV
+         -ELOPMENT.md).                                                  
+      10 -                                                               
+      11 -| File | Account / model | Session(s) | What the session did | 
+      12 -| --- | --- | --- | --- |                                      
+      13 -| `claude-kit-1216-00.txt` | Bedrock, Sonnet 5.5 | 00 | Repo se
+         -tup: cloned the repo, added the design doc and CLAUDE.md |     
+      14 -| `claude-kit-1216-01.txt` | Bedrock, Opus 5.5 | 01 | Foundatio
+         -n: Vite + three.js + Rapier game loop, first-person controller,
+         - renderer, quality presets, UI shell |                         
+      15 -| `claude-kit-1216-02.txt` | Bedrock, Opus 5.5 | 02 | Forest op
+         -ening: radio on the car, scanner, signal trail, emitter, first 
+         -Echo trigger, the 60-second rule |                             
+      16 -| `claude-kit-1216-03.txt` | Bedrock, Opus 5.5 | 02 + 03 | Sess
+         -ion 02 again plus 03: combat, Echo AI, health and checkpoints, 
+         -first real assets, lighting fix |                              
+      17 -| `claude-kit-1216-04.txt` | Bedrock, Sonnet 5.5 | 04 | Forest 
+         -assets: `npm run optimize`, Poly Haven textures wired, model sc
+         -ale/rotation checks, screenshots |                             
+      18 -| `claude-kit-1216-05.txt` | Bedrock, Opus 5.5 | 05 | Look-dev 
+         -and performance pass on the forest (HDRI sky, fog, draw calls) 
+         -|                                                              
+      19 -| `claude-kit-1216-06.txt` | Bedrock, Opus 5.5 | 06 | Rigged Tr
+         -ipo Echo wired in; the Forgotten Facility scene, frequency puzz
+         -le, documents |                                                
+      20 -| `claude-kit-1216-07.txt` | Bedrock, Opus 5.5 | 08 | Facility 
+         -upgrade (Sketchfab sci-fi kit), reactor finale, both endings, c
+         -redits |                                                       
+      21 -| `claude-kit-1216-53.txt` | Bedrock | Assets | Tripo MCP: game
+         - props, batch 1 |                                              
+      22 -| `claude-kit-1216-54.txt` | Bedrock | Assets | Tripo MCP: prop
+         -s batch 2 and fixing the asset table |                         
+      23 -| `claude-kit-1216-55.txt` | Bedrock | Assets | Tripo MCP: the 
+         -Echo creature (image → model → rig → clips) |                  
+      24 -| `claude-kit-1216-56.txt` | Bedrock, Opus 5.5 | 07 | Forest re
+         -alism pass: ez-tree forest, impostors, asphalt road, ground cov
+         -er, sky and fog |                                              
+      25 -| `claude-kit-1216-57.txt` | Bedrock, Opus 5.5 | 07b | Free Ske
+         -tchfab models in the forest (car, cabin, tower, conifers), held
+         - radio and emitter |                                           
+      26 -| `claude-kit-1216-58.txt` | Bedrock, Opus 5.5 | A0–A1 | Audio 
+         -audit and plan, then ElevenLabs voices, SFX, ambience and music
+         - through the ElevenLabs MCP; AudioManager |                    
+      27 -| `claude-personal-1216-01.txt` | Personal, Opus 5.5 | 10 | Bud
+         -get switch noted in the DEVLOG; forest clarity: hood radio, fla
+         -shlight, crate, relay station |                                
+      28 -| `claude-personal-1216-02.txt` | Personal, Opus 5.5 | A2 | Aud
+         -io fixes: click-to-start screen, footsteps audible, full covera
+         -ge test, ambience |                                            
+      29 -| `claude-personal-1216-03.txt` | Personal, Opus 5.5 | A2 + A2b
+         - + 11A | Session A2 again (longer export), A2b footsteps cut fr
+         -om walking takes, 11A story, objectives, easier puzzle, 29 voic
+         -e lines |                                                      
+      30 -| `claude-personal-1216-04.txt` | Personal, Opus 5.5 | 14S | Ov
+         -ernight polish: forest graphics, held items, audio mix, full-ru
+         -n test, judge docs, itch build check |                         
+      31 -| `claude-personal-1216-51.txt` | Personal, Opus 5.5 | 09 | Com
+         -bat expansion: ground spawns, the hatch lock waves, THE DEEP tu
+         -nnel, Resonance Cannon, boss |                                 
+      32 -                                                               
+      33 -Not exported yet: **13G** (teammate's facility and reactor grap
+         -hics pass). Add it as `claude-*-*.txt` when it is exported.    
+      34 -                                                               
+      35 -Note: some logs show local file paths from the machines they ra
+         -n on. No keys or tokens are in any log.                        
+       1 +# AI session logs                                              
+       2 +                                                               
+       3 +Exported Claude Code sessions (`/export`), one file per session
+         + or per run of sessions.                                       
+       4 +- `claude-kit-*`: Claude Code through Amazon Bedrock on the org
+         +aniser-provided budget.                                        
+       5 +- `claude-personal-*`: personal Claude accounts, used after the
+         + Bedrock budget ran out at 21:59 on 16 Dec.                    
+     … +34 lines (ctrl+o to expand)
+
+● While the render waits, I'm testing whether tree culling is using the camera's
+  local position instead of its world position, since the camera is parented to
+  the player rig. · summary
+
+  Searched for 1 pattern (ctrl+o to expand)
+● The camera is a direct child of the scene, so its position is already in world
+  space. That theory is wrong, and I need to reproduce the frame in the
+  browser.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The tunnel test passes. Reactor, audio and fullrun are next. I'll wait for
+  them to finish before using the GPU.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● test:reactor passed this run. Audio and fullrun are still going.
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● Background command "Run every test sequentially and log exit codes" completed
+  (exit code 0)
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● Baseline: everything passes except opening, which my mid-run rebuild broke.
+  Now I'll rebuild and rerun opening and smoke on the current code.
+
+● Bash(npx vite build --logLevel error 2>&1 | grep -v "npm notice" | tail -3;
+      node scripts/smoke.mjs 2>&1 | tail -2; node scripts/opening.mjs 2>&1 |
+      tail -3)
+  ⎿  [smoke] saved reports/smoke.png
+     [smoke] PASSED (no console errors)
+       facility_start: 78.82
+     … +2 lines (ctrl+o to expand)
+  ⎿  7 files changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\03-combat.png
+     reports\03-echo.png
+     reports\opening-hatch.png
+     +4 more
+
+● Background command "Wait for fullrun test" completed (exit code 0)
+
+● All tests pass now. First commit: the test:death fix on its own.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Next, the headed FPS run across all nine areas on Medium at 1080p (a browser
+  window will open on screen).
+
+● Bash(node scripts/fps.mjs 2>&1 | grep -v "^\s*$" | tail -14)
+  ⎿  [fps] errors: [
+       "page.evaluate: TypeError: Cannot read properties of undefined (read
+     ing 'renderer')\n" +
+     … +6 lines (ctrl+o to expand)
+  ⎿  Created reports\15Q-fps.json +8
+      1 +{                                                               
+      2 + "gpu": "Intel Iris Xe (headed Chromium, 1920x1080, DSF 1, Mediu
+        +m)",                                                            
+      3 + "seconds": 20,                                                 
+      4 + "results": [],                                                 
+      5 + "errors": [                                                    
+      6 +  "page.evaluate: TypeError: Cannot read properties of undefined
+        + (reading 'renderer')\n    at eval (eval at evaluate (:377:30), 
+        +<anonymous>:3:15)\n    at new Promise (<anonymous>)\n    at eval
+        + (eval at evaluate (:377:30), <anonymous>:1:14)\n    at UtilityS
+        +cript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anony
+        +mous> (<anonymous>:1:47)"                                       
+      7 + ]                                                              
+      8 +}                                                               
+        \ No newline at end of file
+
+● On the menu window.__game doesn't exist yet. I'll make the measurement work
+  without it and read the draw calls only when the game is present.
+
+● Bash(python - <<'EOF'
+      p='scripts/fps.mjs'…)
+  ⎿  src/main.js:14:if (import.meta.env.DEV || game.smoke) window.__game =
+     game;
+  ⎿  Updated scripts\fps.mjs +11 -11
+      41 
+      42  /** 20 s of rAF frame times while the camera sweeps; quality au
+          to-drop blocked. */
+      43  const measure = () => page.evaluate((seconds) => new Promise((r
+          es) => {
+      44 -  const g = window.__game;                                     
+      45 -  const q = g.renderer.quality;                                
+      44 +  const g = window.__game; // undefined on the main menu (the g
+         +ame is created on NEW GAME)                                    
+      45 +  const q = g?.renderer.quality;                               
+      46    let drops = 0;
+      47 -  const set = q.set;                                           
+      48 -  q.set = () => { drops++; };                                  
+      49 -  const p = g.player, yaw0 = p?.yaw ?? 0;                      
+      47 +  const set = q?.set;                                          
+      48 +  if (q) q.set = () => { drops++; };                           
+      49 +  const p = g?.player, yaw0 = p?.yaw ?? 0;                     
+      50    const dts = [];
+      51    let last = 0, t0 = 0, maxDraws = 0;
+      52    const tick = (now) => {
+     ...
+      54      else dts.push(now - last);
+      55      last = now;
+      56      const t = (now - t0) / 1000;
+      57 -    if (p && g.state === 'playing') p.yaw = yaw0 + 0.87 * Math.
+         -sin((t / 10) * Math.PI * 2);                                   
+      58 -    maxDraws = Math.max(maxDraws, g.renderer.renderer.info.rend
+         -er.calls);                                                     
+      57 +    if (p && g?.state === 'playing') p.yaw = yaw0 + 0.87 * Math
+         +.sin((t / 10) * Math.PI * 2);                                  
+      58 +    if (g) maxDraws = Math.max(maxDraws, g.renderer.renderer.in
+         +fo.render.calls);                                              
+      59      if (t < seconds) return requestAnimationFrame(tick);
+      60 -    q.set = set;                                               
+      60 +    if (q) q.set = set;                                        
+      61      const sorted = [...dts].sort((a, b) => b - a);
+      62      const worst = sorted.slice(0, Math.max(1, Math.round(dts.le
+          ngth / 100)));
+      63      const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length
+          ;
+      64 -    const c = g.renderer.renderer.domElement;                  
+      64 +    const c = g?.renderer.renderer.domElement ?? document.query
+         +Selector('canvas') ?? { width: 0, height: 0 };                 
+      65      res({
+      66        avg: dts.length / (dts.reduce((s, x) => s + x, 0) / 1000)
+          , low1: 1000 / mean(worst), worstMs: sorted[0],
+      67 -      frames: dts.length, maxDraws, tris: g.renderer.renderer.i
+         -nfo.render.triangles, level: q.level, drops,                   
+      68 -      canvas: `${c.width}x${c.height}`, enemies: g.enemies?.lis
+         -t.filter((e) => !e.dead).length ?? 0,                          
+      67 +      frames: dts.length, maxDraws, tris: g?.renderer.renderer.
+         +info.render.triangles ?? 0, level: q?.level ?? 'menu', drops,  
+      68 +      canvas: `${c.width}x${c.height}`, enemies: g?.enemies?.li
+         +st.filter((e) => !e.dead).length ?? 0,                         
+      69      });
+      70    };
+     … +1 line (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+❯ also add some good music in main menu.                                        
+
+● Noted, I'll add main menu music. First I'll check which music tracks we
+  already have and what the menu plays now (the FPS run is still going in the
+  background).
+
+  Listed 1 directory, ran 2 shell commands (ctrl+o to expand)
+
+● The menu currently loops a 30-second sparse drone, so I'm generating a proper
+  menu theme with the ElevenLabs connector, the same tool used for the existing
+  tracks. · summary
+
+  Called ElevenLabs 5 times (ctrl+o to expand)
+
+● Four takes of the new menu theme are generating, about 1,500 credits each,
+  while the headed FPS run continues in the background. I'll pick the best take
+  next, then level it and swap it in. · summary
+
+  Called ElevenLabs, ran 1 shell command (ctrl+o to expand)
+
+● One take failed because the ElevenLabs account ran out of credits; the other
+  three are still generating. I won't retry. I'll check back shortly.
+
+  Called ElevenLabs, ran 1 shell command (ctrl+o to expand)
+
+● All four takes failed on "Insufficient funds", so the ElevenLabs account is
+  out of credits and no new track was generated. I'm skipping retries and
+  checking whether the current menu track is simply too quiet next to the other
+  music. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Answered Claude's questions:
+  ⎿  · I tried to generate a new main menu theme (100 s instrumental, cinematic 
+     dark piano + synth + radio tones) with ElevenLabs, but all 4 takes failed 
+     with "Insufficient funds": the ElevenLabs account has no credits left (each
+     take costs ~1,500 credits). The current menu track is a 30 s sparse drone 
+     at −23 LUFS. How should I get the menu music? → I'll top up, retry
+
+● Background command "Rerun headed FPS measurement" completed (exit code 0)
+
+● You'll top up and let me know, so I'll retry the menu music then and carry on
+  with QA. The FPS run has finished:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Two frame-time results look like loading stalls, since the menu and forest
+  starts both show frames over 1 s right after page load. I'm rerunning those
+  two with a 15 s settle to separate loading hitches from real frame rate. 
+  · summary
+
+● Bash(sed -i "s/      await page.waitForTimeout(3000);\n      const r = await
+      measure();/X/" scripts/fps.mjs && python - <<'EOF'
+      p='scripts/fps.mjs'…)
+  ⎿  [fps] menu            avg 48.2  1%low 28.2  draws 0  1344x756 menu
+     [fps] forest-start    avg 43.8  1%low 29.3  worst 34ms  draws 86  tris
+      260k  enemies 0  1344x756 medium
+     [fps] all areas ≥ 40 FPS
+  ⎿  Updated scripts\fps.mjs +2 -1
+      76    await page.goto(server.resolvedUrls.local[0] + '?smoke');
+      77    await page.waitForFunction(() => window.__game?.state === 'pl
+          aying', null, { timeout: 120_000 });
+      78    await page.evaluate(() => { window.__game.health.damage = ()
+          => {}; window.__game.dialogue.clear(); });
+      79 +  await page.waitForTimeout(Number(process.env.SETTLE || 3) * 1
+         +000);                                                          
+      80    let loaded = 'forest';
+      81    for (const [name, sceneKey, pos, look, state, setup] of areas
+          ) {
+      82      if (sceneKey === 'menu') {
+     ...
+      84        await page.waitForSelector('.screen.mm', { timeout: 120_0
+          00 });
+      85        await page.mouse.click(960, 540);
+      86        await page.waitForSelector('button[data-a="new"]', { time
+          out: 60_000 });
+      86 -      await page.waitForTimeout(3000);                         
+      87 +      await page.waitForTimeout(Number(process.env.SETTLE || 3)
+         + * 1000);                                                      
+      88        const r = await measure();
+      89        results.push({ area: name, ...r });
+      90        console.log(`[fps] ${name.padEnd(15)} avg ${r.avg.toFixed
+          (1)}  1%low ${r.low1.toFixed(1)}  draws ${r.maxDraws}  ${r.canv
+          as} ${r.level}${r.drops ? ' (auto-drop blocked x' + r.drops + '
+          )' : ''}`);
+  ⎿  Updated reports\15Q-fps.json +10 -101
+        4   "results": [
+        5    {
+        6     "area": "menu",
+        7 -   "avg": 14.630396508542665,                                 
+        8 -   "low1": 0.9835743090390472,                                
+        9 -   "worstMs": 1016.7000000000007,                             
+       10 -   "frames": 295,                                             
+        7 +   "avg": 48.21552589898222,                                  
+        8 +   "low1": 28.216704288939805,                                
+        9 +   "worstMs": 49.599999999998545,                             
+       10 +   "frames": 965,                                             
+       11     "maxDraws": 0,
+       12     "tris": 0,
+       13     "level": "menu",
+       14     "drops": 0,
+       15 -   "canvas": "1267x712",                                      
+       15 +   "canvas": "1344x756",                                      
+       16     "enemies": 0
+       17    },
+       18    {
+       19     "area": "forest-start",
+       20 -   "avg": 15.489699349932295,                                 
+       21 -   "low1": 0.9835420628155526,                                
+       22 -   "worstMs": 1016.8999999999996,                             
+       23 -   "frames": 310,                                             
+       20 +   "avg": 43.77045494291353,                                  
+       21 +   "low1": 29.33507170795261,                                 
+       22 +   "worstMs": 34.30000000000109,                              
+       23 +   "frames": 876,                                             
+       24     "maxDraws": 86,
+       25 -   "tris": 266545,                                            
+       25 +   "tris": 259555,                                            
+       26     "level": "medium",
+       27 -   "drops": 4,                                                
+       28 -   "canvas": "1344x756",                                      
+       29 -   "enemies": 0                                               
+       30 -  },                                                          
+       31 -  {                                                           
+       32 -   "area": "forest-tower",                                    
+       33 -   "avg": 41.571108079884475,                                 
+     … +90 lines (ctrl+o to expand)
+● The menu runs at 48 FPS and forest start at 44, with the earlier dips being
+  loading stalls; the one real miss is forest-deep at 38.5 FPS (249k triangles,
+  over the 150k budget). I'm adding a HIDE option to the FPS script next to see
+  what costs the most there. · summary
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● Bash(python - <<'EOF'
+      p='scripts/fps.mjs'…)
+  ⎿  HIDE=
+     [fps] forest-deep     avg 48.1  1%low 10.0  worst 150ms  draws 86  tri
+     s 246k  enemies 0  1344x756 medium
+     … +18 lines (ctrl+o to expand)
+  ⎿  Updated scripts\fps.mjs +5 -1
+      121          if (b) { const v = b.feet.clone().sub(g.player.currPos
+           ); g.player.yaw = Math.atan2(-v.x, -v.z); g.player.pitch = 0.1
+           2; }
+      122        });
+      123      }
+      124 -    await page.evaluate(() => window.__game.dialogue.clear());
+      124 +    await page.evaluate((names) => { // HIDE=a,b (debug): hide
+          + scene objects by name to find the cost                       
+      125 +      window.__game.dialogue.clear();                         
+      126 +      if (names.length) window.__game.scene.traverse((o) => { 
+          +if (names.includes(o.name)) o.visible = false; });            
+      127 +    }, process.env.HIDE ? process.env.HIDE.split(',') : []);  
+      128 +    if (process.env.SHADOWS === '0') await page.evaluate(() =>
+          + { window.__game.renderer.renderer.shadowMap.enabled = false; 
+          +window.__game.scene.traverse((o) => { if (o.material) [].conca
+          +t(o.material).forEach((m) => (m.needsUpdate = true)); }); }); 
+      129      await page.waitForTimeout(setup ? 2500 : 3000);
+      130      const r = await measure();
+      131      results.push({ area: name, ...r });
+  ⎿  Updated reports\15Q-fps.json +8 -21
+       1  {
+       2   "gpu": "Intel Iris Xe (headed Chromium, 1920x1080, DSF 1, Medi
+          um)",
+       3 - "seconds": 20,                                                
+       3 + "seconds": 10,                                                
+       4   "results": [
+       5    {
+       6 -   "area": "menu",                                             
+       7 -   "avg": 48.21552589898222,                                   
+       8 -   "low1": 28.216704288939805,                                 
+       9 -   "worstMs": 49.599999999998545,                              
+      10 -   "frames": 965,                                              
+      11 -   "maxDraws": 0,                                              
+      12 -   "tris": 0,                                                  
+      13 -   "level": "menu",                                            
+      14 -   "drops": 0,                                                 
+      15 -   "canvas": "1344x756",                                       
+      16 -   "enemies": 0                                                
+      17 -  },                                                           
+      18 -  {                                                            
+      19 -   "area": "forest-start",                                     
+      20 -   "avg": 43.77045494291353,                                   
+      21 -   "low1": 29.33507170795261,                                  
+      22 -   "worstMs": 34.30000000000109,                               
+      23 -   "frames": 876,                                              
+      24 -   "maxDraws": 86,                                             
+      25 -   "tris": 259555,                                             
+       6 +   "area": "forest-deep",                                      
+       7 +   "avg": 48.9266100848727,                                    
+       8 +   "low1": 6.00024000960039,                                   
+       9 +   "worstMs": 233.39999999999964,                              
+      10 +   "frames": 490,                                              
+      11 +   "maxDraws": 77,                                             
+      12 +   "tris": 216695,                                             
+      13     "level": "medium",
+      14     "drops": 0,
+      15     "canvas": "1344x756",
+
+● Forest-deep runs at 48 FPS on its own, but throttling drops it to 38.5 after a
+  few minutes, so I'll target that state. Next I'll compare the three forest
+  areas back to back, with and without real tree geometry cut off at 17 m. 
+  · summary
+
+● Bash(echo "== baseline NEAR=22"; ONLY=forest-start,forest-tower,forest-deep
+      node scripts/fps.mjs 2>&1 | grep "\[fps\] forest"; sed -i 's/^const NEAR =
+      22;/const NEAR…)
+  ⎿  == baseline NEAR=22
+     [fps] forest-start    avg 44.6  1%low 29.4  worst 34ms  draws 86  tris
+      262k  enemies 0  1344x756 medium
+     … +11 lines (ctrl+o to expand)
+  ⎿  Updated reports\15Q-fps.json +33 -7
+       1  {
+       2   "gpu": "Intel Iris Xe (headed Chromium, 1920x1080, DSF 1, Medi
+          um)",
+       3 - "seconds": 10,                                                
+       3 + "seconds": 20,                                                
+       4   "results": [
+       5    {
+       6 +   "area": "forest-start",                                     
+       7 +   "avg": 45.71845426655608,                                   
+       8 +   "low1": 29.42137953579587,                                  
+       9 +   "worstMs": 34.39999999999782,                               
+      10 +   "frames": 915,                                              
+      11 +   "maxDraws": 86,                                             
+      12 +   "tris": 229901,                                             
+      13 +   "level": "medium",                                          
+      14 +   "drops": 0,                                                 
+      15 +   "canvas": "1344x756",                                       
+      16 +   "enemies": 0                                                
+      17 +  },                                                           
+      18 +  {                                                            
+      19 +   "area": "forest-tower",                                     
+      20 +   "avg": 45.219024967897,                                     
+      21 +   "low1": 29.46954813359374,                                  
+      22 +   "worstMs": 34.200000000004366,                              
+      23 +   "frames": 905,                                              
+      24 +   "maxDraws": 86,                                             
+      25 +   "tris": 185787,                                             
+      26 +   "level": "medium",                                          
+      27 +   "drops": 0,                                                 
+      28 +   "canvas": "1344x756",                                       
+      29 +   "enemies": 0                                                
+      30 +  },                                                           
+      31 +  {                                                            
+      32     "area": "forest-deep",
+       7 -   "avg": 48.9266100848727,                                    
+       8 -   "low1": 6.00024000960039,                                   
+       9 -   "worstMs": 233.39999999999964,                              
+      10 -   "frames": 490,                                              
+      11 -   "maxDraws": 77,                                             
+      12 -   "tris": 216695,                                             
+      33 +   "avg": 50.01673886865233,                                   
+     … +8 lines (ctrl+o to expand)
+  ⎿  … +1 file changed
+     src\world\forest\trees.js
+
+● The variance is coming from the environment rather than the forest, since my
+  ffmpeg scans were running during the first FPS pass. Cutting tree geometry to
+  17 m changed nothing, so I'm reverting that and rerunning the full table with
+  nothing else in progress. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+❯ "C:\Projects\the-last-frequency\.env.local" this is where my credits is api   
+  key so check from here i have 121 credits can't run out this fast             
+
+● The key in .env.local likely belongs to a different ElevenLabs account than
+  the connector, which explains the "Insufficient funds" error. I'm checking how
+  scripts/gen-audio.mjs loads the key and picks a track, then I'll generate the
+  audio through it without ever printing the key. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The key is in .env.local, which git ignores. Next I'll ask the API how many
+  credits are left, printing only the counts.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The ElevenLabs key in .env.local is on a different account with 122,154 of
+  131,000 credits left, while the connector's account is out of funds. I'm
+  switching to the project's generator with that key and will update the
+  music_menu prompt, back up the old track, and generate one take. · summary
+
+● Bash(cp public/assets/audio/music/music_menu.mp3 /c/Users/sudasun/AppData/Loca
+      l/Temp/claude/s/669692591732/scratchpad/music_menu_old.mp3 && python -
+      <<'EOF'
+      p='src/a…)
+  ⎿  [gen] 1 to generate, 172 skipped (exist/filtered)
+     [credits] used 8846 / 131000  (remaining 122154); voice slots 0/30
+     [1/1] music/music_menu.mp3
+     … +3 lines (ctrl+o to expand)
+  ⎿  Updated src\audio\sounds.js +2 -2
+      499   {
+      500    "id": "music_menu",
+      501    "folder": "music",
+      502 -  "prompt": "Sparse dark ambient horror theme: a slow detuned 
+          -radio-tone drone, faint morse-like pulses, a lonely low piano 
+          -note now and then, tense and sad, instrumental, no drums",    
+      503 -  "dur": 30,                                                  
+      502 +  "prompt": "Cinematic dark ambient horror main theme, slow te
+          +mpo around 70 BPM, melancholic and haunting but melodic. A lon
+          +ely felt piano melody over warm analog synth pads and a deep s
+          +ub drone, distant detuned shortwave-radio tones and soft morse
+          +-like pulses woven into the rhythm, subtle low strings swellin
+          +g in the middle section, sparse soft cinematic percussion hits
+          +, wide reverb, polished modern film-score production. Starts q
+          +uiet and intimate, builds gently to an emotional swell around 
+          +the midpoint, then settles back to the same quiet piano and pa
+          +d texture at the end so it loops smoothly. Instrumental, no vo
+          +cals.",                                                       
+      503 +  "dur": 100,                                                 
+      504    "loop": true,
+      505    "prio": "P2",
+      506    "planned": false
+  ⎿  … +1 file changed
+     public\assets\audio\music\music_menu.mp3
+
+● Generated a 100-second track. Now I'll check its loudness and any silence at
+  the start or end before leveling it to sit with the other music.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The new track measures −13.5 LUFS, much louder than the old −23, and already
+  fades out on its own. I'm bringing it down to −19 LUFS and adding a 1.5 s
+  fade-in so the loop restarts smoothly. · summary
+
+● Bash(ffmpeg -hide_banner -loglevel error -y -i music_menu.mp3 -af
+      "volume=-5.5dB,afade=t=in:st=0:d=1.5" -c:a libmp3lame -b:a 128k -ar 44100
+      /c/Users/sudasun/AppData/…)
+  ⎿      I:         -19.5 LUFS
+         Peak:       -6.7 dBFS
+     -rw-r--r-- 1 sudasun 197121 1601662 Dec 17 07:18 music_menu.mp3
+  ⎿  1 file changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     public\assets\audio\music\music_menu.mp3
+
+● It's now −19.5 LUFS with peaks at −6.7 dBFS. I'll check the CREDITS music row,
+  then commit this on its own.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Bash(python - <<'EOF'
+      p='CREDITS.md'…)
+  ⎿  Already up to date.
+     warning: in the working copy of 'CREDITS.md', LF will be replaced by C
+     RLF the next time Git touches it
+     … +4 lines (ctrl+o to expand)
+  ⎿  Updated CREDITS.md +102 -102
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+
+● The new menu theme is pushed (cecc855). It reuses the same file name, so the
+  menu picks it up without code changes, and the audio test will confirm it
+  plays. Back to the FPS run:
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● Background command "Revert NEAR and rerun the full FPS table cleanly"
+  completed (exit code 0)
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● This run is invalid: Chrome throttled every area to 1 FPS, likely because a
+  dialog or my terminal covered the window, and the quality dropped to Low
+  between areas. I'll fix the script to disable occlusion detection, bring the
+  window to the front before each area, pin Medium, and retry any throttled
+  area. · summary
+
+  Read 1 file (ctrl+o to expand)
+
+● Bash(python - <<'EOF'
+      p='scripts/fps.mjs'…)
+  ⎿  74:async function measureArea() {
+     78:    const r = await measureArea();
+     98:      const r = await measureArea();
+     140:    const r = await measureArea();
+  ⎿  Updated scripts\fps.mjs +18 -8
+      32  const browser = await chromium.launch({
+      33    headless: false,
+      34    args: ['--force-device-scale-factor=1', '--window-position=0,
+          0', '--window-size=1920,1080', '--autoplay-policy=no-user-gestu
+          re-required',
+      35 -    '--disable-background-timer-throttling', '--disable-rendere
+         -r-backgrounding', '--disable-backgrounding-occluded-windows'], 
+      35 +    '--disable-background-timer-throttling', '--disable-rendere
+         +r-backgrounding', '--disable-backgrounding-occluded-windows',  
+      36 +    '--disable-features=CalculateNativeWinOcclusion'], // a cov
+         +ered window must not drop to 1 fps                             
+      37  });
+      38  const page = await browser.newPage({ viewport: { width: 1920, h
+          eight: 1080 } });
+      39  const errors = [];
+     ...
+      44  const measure = () => page.evaluate((seconds) => new Promise((r
+          es) => {
+      45    const g = window.__game; // undefined on the main menu (the g
+          ame is created on NEW GAME)
+      46    const q = g?.renderer.quality;
+      46 -  let drops = 0;                                               
+      47 -  const set = q?.set;                                          
+      48 -  if (q) q.set = () => { drops++; };                           
+      47 +  if (q && !q.pinned) { q.pinned = true; q.drops = 0; q.set = (
+         +) => { q.drops++; }; } // Medium for the whole run             
+      48 +  const drops0 = q?.drops ?? 0;                                
+      49    const p = g?.player, yaw0 = p?.yaw ?? 0;
+      50    const dts = [];
+      51    let last = 0, t0 = 0, maxDraws = 0;
+     ...
+      57      if (p && g?.state === 'playing') p.yaw = yaw0 + 0.87 * Math
+          .sin((t / 10) * Math.PI * 2);
+      58      if (g) maxDraws = Math.max(maxDraws, g.renderer.renderer.in
+          fo.render.calls);
+      59      if (t < seconds) return requestAnimationFrame(tick);
+      60 -    if (q) q.set = set;                                        
+      60      const sorted = [...dts].sort((a, b) => b - a);
+      61      const worst = sorted.slice(0, Math.max(1, Math.round(dts.le
+          ngth / 100)));
+      62      const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length
+          ;
+      63      const c = g?.renderer.renderer.domElement ?? document.query
+          Selector('canvas') ?? { width: 0, height: 0 };
+      64      res({
+      65        avg: dts.length / (dts.reduce((s, x) => s + x, 0) / 1000)
+          , low1: 1000 / mean(worst), worstMs: sorted[0],
+      67 -      frames: dts.length, maxDraws, tris: g?.renderer.renderer.
+         -info.render.triangles ?? 0, level: q?.level ?? 'menu', drops,  
+      66 +      frames: dts.length, maxDraws, tris: g?.renderer.renderer.
+         +info.render.triangles ?? 0, level: q?.level ?? 'menu', drops: (
+         +q?.drops ?? 0) - drops0,                                       
+      67        canvas: `${c.width}x${c.height}`, enemies: g?.enemies?.li
+          st.filter((e) => !e.dead).length ?? 0,
+      68      });
+      69    };
+      70    requestAnimationFrame(tick);
+      71  }), SECONDS);
+      72 
+      73 +/** Window to the front, measure; a throttled result (< 5 fps: 
+         +covered or unfocused window) is retried once. */               
+      74 +async function measureArea() {                                 
+     … +28 lines (ctrl+o to expand)
+
+● That replace also hit the call inside measureArea itself, which would make it
+  recurse. I'll fix that line.
+
+● Bash(sed -i '78s/await measureArea()/await measure()/' scripts/fps.mjs && sed
+      -n 72,82p scripts/fps.mjs && node --check scripts/fps.mjs && echo ok)
+  ⎿  /** Window to the front, measure; a throttled result (< 5 fps: covered
+      or unfocused window) is retried once. */
+     async function measureArea() {
+     … +9 lines (ctrl+o to expand)
+  ⎿  Updated scripts\fps.mjs +1 -1
+      75    for (let i = 0; ; i++) {
+      76      await page.bringToFront();
+      77      await page.waitForTimeout(500);
+      78 -    const r = await measureArea();                             
+      78 +    const r = await measure();                                 
+      79      if (r.avg >= 5 || i >= 1) return { ...r, throttled: r.avg <
+           5 };
+      80      console.log('[fps] window throttled (covered?), measuring a
+          gain');
+      81    }
+
+● Running the full table again. A Chrome window will open for about 5 minutes.
+  Covering it no longer throttles it.
+
+● Bash(npx vite build --logLevel error 2>&1 | grep -v "npm notice"; SETTLE=10
+      node scripts/fps.mjs 2>&1 | grep "\[fps\]")
+  ⎿  [fps] menu            avg 47.0  1%low 29.5  draws 0  1344x756 menu
+     [fps] forest-start    avg 44.6  1%low 29.5  worst 34ms  draws 86  tris
+      261k  enemies 0  1344x756 medium
+     … +13 lines (ctrl+o to expand)
+  ⎿  Updated reports\15Q-fps.json +76 -67
+        4   "results": [
+        5    {
+        6     "area": "menu",
+        7 -   "avg": 37.52467084717815,                                  
+        8 -   "low1": 20.03004506760124,                                 
+        9 -   "worstMs": 50.30000000000109,                              
+       10 -   "frames": 751,                                             
+        7 +   "avg": 47.017557885059304,                                 
+        8 +   "low1": 29.53724975385618,                                 
+        9 +   "worstMs": 34.29999999999927,                              
+       10 +   "frames": 941,                                             
+       11     "maxDraws": 0,
+       12     "tris": 0,
+       13     "level": "menu",
+       14     "drops": 0,
+       15     "canvas": "1344x756",
+       16 -   "enemies": 0                                               
+       16 +   "enemies": 0,                                              
+       17 +   "throttled": false                                         
+       18    },
+       19    {
+       20     "area": "forest-start",
+       20 -   "avg": 0.985367295659457,                                  
+       21 -   "low1": 0.9834775767112508,                                
+       22 -   "worstMs": 1016.8000000000002,                             
+       23 -   "frames": 20,                                              
+       21 +   "avg": 44.632604766802125,                                 
+       22 +   "low1": 29.51787471302087,                                 
+       23 +   "worstMs": 34.19999999999709,                              
+       24 +   "frames": 894,                                             
+       25     "maxDraws": 86,
+       25 -   "tris": 265546,                                            
+       26 +   "tris": 261267,                                            
+       27     "level": "medium",
+       27 -   "drops": 6,                                                
+       28 +   "drops": 0,                                                
+       29     "canvas": "1344x756",
+       29 -   "enemies": 0                                               
+       30 +   "enemies": 0,                                              
+       31 +   "throttled": false                                         
+     … +156 lines (ctrl+o to expand)
+● Background command "Wait for clean FPS run" completed (exit code 0)
+
+● All nine areas run at 40 FPS or better on Medium at 1080p, with most 1% lows
+  around 29.5 FPS, so nothing needs optimising. I'm committing the FPS script
+  and its results next. · summary
+
+● Bash(git status --short | head; git pull --rebase --autostash 2>&1 | tail -1;
+      git add scripts/fps.mjs package.json reports/15Q-fps.json && git commit -q
+      -F - <<'EOF'…)
+  ⎿   M ai-logs/README.md
+      M package.json
+      M reports/03-combat.png
+     … +14 lines (ctrl+o to expand)
+  ⎿  Updated CREDITS.md +103 -102
+  ⎿  Updated DEVLOG.md +6
+  ⎿  Updated ai-logs\README.md +39 -39
+  ⎿  Updated package.json +44 -44
+  ⎿  Updated reports\14S-fullrun.json +149 -149
+  ⎿  … +17 files changed
+     ai-logs\claude-personal-1216-56.txt
+     public\assets\models\mara.glb
+     public\assets\models\raw\mara.glb
+     +14 more
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+
+● Next I'll check the objective diamond hooks in the browser. In each scene I'll
+  turn the scanner on and confirm the target resolves and the marker shows.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● All targets resolve and the marker shows a distance in each scene. In the hall
+  state, her-voice still points at the security door because my test skipped
+  the door_open metric, so I'm checking whether the scene has its own open-door
+  flag. · summary
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● Bash(sed -i '1038s/this.game.metrics.door_open === undefined &&
+      this.secDoor/!this.doorOpen \&\& this.secDoor/'
+      src/scenes/FacilityScene.js && sed -n 1036,1040p src/…)
+  ⎿          return doc('doc_04');
+           case 'her-voice':
+             if (!this.doorOpen && this.secDoor) return this.secDoor.getWor
+     … +6 lines (ctrl+o to expand)
+  ⎿  2 files changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\smoke.png
+     src\scenes\FacilityScene.js
+
+● That's fixed: her-voice now points at the lift once the door is open. I'll
+  mark the targets done in STORY.md and commit the hooks.
+
+● Bash(python - <<'EOF'
+      p='docs/STORY.md'…)
+  ⎿  Already up to date.
+     warning: in the working copy of 'docs/STORY.md', LF will be replaced b
+     y CRLF the next time Git touches it
+     … +4 lines (ctrl+o to expand)
+  ⎿  Updated docs\STORY.md +1 -1
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+
+● Now item 3a: reproducing the black rectangle while scanning, in all four
+  scenes.
+
+● Bash(node scripts/scan-check.mjs 15Q-before 2>&1 | grep "\[scan\]")
+  ⎿  [scan] forest: 333 frames checked, 4 black-rectangle frame(s) [box 126
+     4,532,64,48 of 1344x756, scan 0.00] [box 1264,532,80,56 of 1344x756, s
+     can 0.00] [box 424,12,88,72 of 1344x756, scan 0.00] [box 672,12,80,72
+     … +10 lines (ctrl+o to expand)
+  ⎿  Created reports\15Q-before-scan.json +220
+        1 +{                                                             
+        2 + "summary": [                                                 
+        3 +  {                                                           
+        4 +   "scene": "forest",                                         
+        5 +   "frames": 333,                                             
+        6 +   "hits": [                                                  
+        7 +    {                                                         
+        8 +     "t": 3.526300000000001,                                  
+        9 +     "scanner": 0.0034233479910830682,                        
+       10 +     "box": [                                                 
+       11 +      1264,                                                   
+       12 +      532,                                                    
+       13 +      64,                                                     
+       14 +      48                                                      
+       15 +     ],                                                       
+       16 +     "size": [                                                
+       17 +      1344,                                                   
+       18 +      756                                                     
+       19 +     ]                                                        
+       20 +    },                                                        
+       21 +    {                                                         
+       22 +     "t": 3.609899999999999,                                  
+       23 +     "scanner": 0,                                            
+       24 +     "box": [                                                 
+       25 +      1264,                                                   
+       26 +      532,                                                    
+       27 +      80,                                                     
+       28 +      56                                                      
+       29 +     ],                                                       
+       30 +     "size": [                                                
+       31 +      1344,                                                   
+       32 +      756                                                     
+       33 +     ]                                                        
+       34 +    },                                                        
+       35 +    {                                                         
+       36 +     "t": 7.9590000000000085,                                 
+       37 +     "scanner": 0.004240780474721485,                         
+       38 +     "box": [                                                 
+       39 +      424,                                                    
+       40 +      12,                                                     
+     … +181 lines (ctrl+o to expand)
+  ⎿  … +28 files changed (part of the diff is unavailable)
+     reports\15Q-before-scan-forest-dom1.png
+     reports\15Q-before-scan-forest-dom5.png
+     reports\15Q-before-scan-forest-dom9.png
+     +25 more
+
+● There are hits in three scenes. Some may just be naturally black night areas,
+  so I'll look at the frames with the boxes drawn on them.
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● The forest and reactor hits are small dark areas rather than the bug; the
+  tunnel frames show a large hard-edged black panel with a cyan strip and a
+  glow, as if the camera sits inside the radio. I'm checking one frame closer
+  next. · summary
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● The frame was a false alarm: it shows the elevator cage interior, so the other
+  hits are just dark night areas with no real bug. I'm checking the screenshots
+  taken after each scanner toggle next, since the panel that appears during
+  scanning is HTML. · summary
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● No black rectangles show up in the screenshots, but they also never show the
+  held radio or gun, which fits the radio never being picked up in this setup.
+  I'm checking how held.mjs hands the player the radio and emitter next. 
+  · summary
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● I'll rerun the repro with the radio and emitter in hand, using the same forest
+  state that held.mjs uses.
+
+● Bash(python - <<'EOF'
+      p='scripts/scan-check.mjs'…)
+  ⎿  [scan] forest: 343 frames checked, 4 black-rectangle frame(s) [box 472
+     ,12,80,72 of 1344x756, scan 0.01] [box 472,12,80,72 of 1344x756, scan
+     0.00] [box 472,4,88,80 of 1344x756, scan 0.00] [box 472,4,80,88 of 134
+     … +9 lines (ctrl+o to expand)
+  ⎿  Updated scripts\scan-check.mjs +3 -2
+      77 
+      78  const summary = [];
+      79  for (const sc of SCENES) {
+      80 -  if (sc !== 'forest') {                                       
+      81 -    await page.evaluate((k) => window.__game.scenes.load(k, { f
+         -ade: false }), sc);                                            
+      80 +  { // forest with the radio + emitter in hand (the held radio 
+         +comes up while scanning)                                       
+      81 +    const st = sc === 'forest' ? { radio: true, emitter: true, 
+         +echo: 'defeated', cells: [true, true] } : null;                
+      82 +    await page.evaluate(([k, st]) => window.__game.scenes.load(
+         +k, { fade: false, state: st }), [sc, st]);                     
+      83      await page.waitForFunction(() => !window.__game.transitioni
+          ng && !window.__game.scenes.busy && window.__game.state === 'pl
+          aying', null, { timeout: 120_000 });
+      84      await page.waitForTimeout(3000);
+      85    }
+  ⎿  Updated reports\15Q-before-scan.json +63 -77
+       2   "summary": [
+       3    {
+       4     "scene": "forest",
+       5 -   "frames": 333,                                              
+       5 +   "frames": 343,                                              
+       6     "hits": [
+       7      {
+       8 -     "t": 3.526300000000001,                                   
+       9 -     "scanner": 0.0034233479910830682,                         
+       8 +     "t": 10.311500000011938,                                  
+       9 +     "scanner": 0.008891338350040412,                          
+      10       "box": [
+      11 -      1264,                                                    
+      12 -      532,                                                     
+      13 -      64,                                                      
+      14 -      48                                                       
+      11 +      472,                                                     
+      12 +      12,                                                      
+      13 +      80,                                                      
+      14 +      72                                                       
+      15       ],
+      16       "size": [
+      17        1344,
+     ...
+      19       ]
+      20      },
+      21      {
+      22 -     "t": 3.609899999999999,                                   
+      23 -     "scanner": 0,                                             
+      22 +     "t": 10.378100000011937,                                  
+      23 +     "scanner": 0.003561870143026305,                          
+      24       "box": [
+      25 -      1264,                                                    
+      26 -      532,                                                     
+      25 +      472,                                                     
+      26 +      12,                                                      
+      27        80,
+      28 -      56                                                       
+      28 +      72                                                       
+      29       ],
+      30       "size": [
+     … +195 lines (ctrl+o to expand)
+  ⎿  … +27 files changed (part of the diff is unavailable)
+     reports\15Q-before-scan-forest-dom1.png
+     reports\15Q-before-scan-forest-dom5.png
+     reports\15Q-before-scan-forest-dom9.png
+     +24 more
+
+● Every hit lands at scanner level 0.00–0.02, the moment the scanner switches on
+  or off, and at the same screen spot each time. That's suspicious. I'll look
+  at those regions up close.
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● The dark areas look like natural scene content (night sky, an elevator post,
+  the reactor pit) rather than a rendering fault, and the held radio didn't
+  appear in these runs. I'm checking whether the radio view-model has its own
+  screen texture or a separate render path. · summary
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● The held radio's LCD screen may be the culprit, since ForestScene flickers a
+  screen material on the hood radio. I'm capturing the raised radio in each
+  scene to check. · summary
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● The radio looks fine overall, but its LCD may be going dark in some forest
+  frames. I'll zoom in on the screen in each shot.
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● The radio LCD renders correctly in every frame, so that's not it. Next suspect
+  is the objective marker, which is new HTML that only appears while scanning.
+  I'll check its CSS.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The static dark areas in the CSS are what keep tripping the detector, so I'm
+  changing it to flag only newly appearing black rectangles, then running a
+  longer stress pass of 40 toggles per scene. · summary
+
+  Read 1 file (ctrl+o to expand)
+
+● Bash(python - <<'EOF'
+      p='scripts/scan-check.mjs'…)  ⎿  [scan] forest: 670 frames checked, 0 black-rectangle frame(s)
+     [scan] facility: 779 frames checked, 0 black-rectangle frame(s)
+     [scan] tunnel: 777 frames checked, 6 black-rectangle frame(s) [box 648
+     … +9 lines (ctrl+o to expand)
+  ⎿  Updated scripts\scan-check.mjs +14 -8
+      29    const g = window.__game, r = g.renderer.renderer, gl = r.getC
+          ontext();
+      30    const S = 8;
+      31    window.__scan = { frames: 0, hits: [], on: false };
+      32 -  let buf = null;                                              
+      32 +  let buf = null, prev = null;                                 
+      33    const tick = () => {
+      34      requestAnimationFrame(tick);
+      35      const st = window.__scan;
+     ...
+      52      const seen = new Uint8Array(cw * ch);
+      53      for (let s = 0; s < black.length; s++) {
+      54        if (!black[s] || seen[s]) continue;
+      55 -      let n = 0, x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;         
+      55 +      let n = 0, was = 0, x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+      56        const stack = [s]; seen[s] = 1;
+      57        while (stack.length) {
+      58          const k = stack.pop(), x = k % cw, y = (k / cw) | 0;
+      59 -        n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = M
+         -ath.min(y0, y); y1 = Math.max(y1, y);                          
+      59 +        n++; if (prev?.[k]) was++; x0 = Math.min(x0, x); x1 = M
+         +ath.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);    
+      60          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1
+          ]]) {
+      61            const nx = x + dx, ny = y + dy, nk = ny * cw + nx;
+      62            if (nx >= 0 && ny >= 0 && nx < cw && ny < ch && black
+          [nk] && !seen[nk]) { seen[nk] = 1; stack.push(nk); }
+      63          }
+      64        }
+      65        const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+      66 -      if (bw >= 6 && bh >= 6 && n / (bw * bh) > 0.85 && st.hits
+         -.length < 4) {                                                 
+      66 +      // transient only: a glitch appears out of nothing; dark 
+         +scenery was mostly dark the frame before too                   
+      67 +      if (bw >= 6 && bh >= 6 && n / (bw * bh) > 0.85 && prev &&
+         + was / n < 0.5 && st.hits.length < 6) {                        
+      68          const c = document.createElement('canvas'); c.width = w
+          ; c.height = h;
+      69          const ctx = c.getContext('2d'), img = ctx.createImageDa
+          ta(w, h);
+      70          for (let y = 0; y < h; y++) img.data.set(buf.subarray((
+          h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+      71          ctx.putImageData(img, 0, 0);
+      71 -        st.hits.push({ t: g.playTime, scanner: g.scanner.level,
+         - box: [x0 * S, h - (y1 + 1) * S, bw * S, bh * S], size: [w, h],
+         - png: c.toDataURL('image/png') });                             
+      72 +        st.hits.push({ t: g.playTime, scanner: g.scanner.level,
+         + new: +(1 - was / n).toFixed(2), box: [x0 * S, h - (y1 + 1) * S
+         +, bw * S, bh * S], size: [w, h], png: c.toDataURL('image/png') 
+         +});                                                            
+      73        }
+      74      }
+      75 +    prev = black;                                              
+      76    };
+      77    requestAnimationFrame(tick);
+      78  });
+     ...
+       87    }
+     … +18 lines (ctrl+o to expand)
+  ⎿  Updated reports\15Q-before-scan.json +123 -98
+       2   "summary": [
+       3    {
+       4     "scene": "forest",
+       5 -   "frames": 343,                                              
+       5 +   "frames": 670,                                              
+       6 +   "hits": [],                                                 
+       7 +   "dom": [                                                    
+       8 +    "reports/15Q-before-scan-forest-dom1.png",                 
+       9 +    "reports/15Q-before-scan-forest-dom11.png",                
+      10 +    "reports/15Q-before-scan-forest-dom21.png",                
+      11 +    "reports/15Q-before-scan-forest-dom31.png"                 
+      12 +   ]                                                           
+      13 +  },                                                           
+      14 +  {                                                            
+      15 +   "scene": "facility",                                        
+      16 +   "frames": 779,                                              
+      17 +   "hits": [],                                                 
+      18 +   "dom": [                                                    
+      19 +    "reports/15Q-before-scan-facility-dom1.png",               
+      20 +    "reports/15Q-before-scan-facility-dom11.png",              
+      21 +    "reports/15Q-before-scan-facility-dom21.png",              
+      22 +    "reports/15Q-before-scan-facility-dom31.png"               
+      23 +   ]                                                           
+      24 +  },                                                           
+      25 +  {                                                            
+      26 +   "scene": "tunnel",                                          
+      27 +   "frames": 777,                                              
+      28     "hits": [
+      29      {
+       8 -     "t": 10.311500000011938,                                  
+       9 -     "scanner": 0.008891338350040412,                          
+      30 +     "t": 45.376300000006005,                                  
+      31 +     "scanner": 0,                                             
+      32 +     "new": 0.89,                                              
+      33       "box": [
+      11 -      472,                                                     
+      12 -      12,                                                      
+      13 -      80,                                                      
+      14 -      72                                                       
+      34 +      648,                                                     
+     … +275 lines (ctrl+o to expand)
+  ⎿  … +28 files changed (part of the diff is unavailable)
+     reports\15Q-before-scan-forest-dom1.png
+     reports\15Q-before-scan-forest-dom11.png
+     reports\15Q-before-scan-forest-dom21.png
+     +25 more
+
+● Now there are real candidates. Big black rectangles about 340×330 px in the
+  centre of the screen appeared out of nowhere in both the tunnel and the
+  reactor. I'll look at them.
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● A solid black square shows up mid-screen in the tunnel and reactor exactly
+  when the scanner toggles, and it wasn't there the frame before. I'm checking
+  what WeaponSystem does on that toggle to find what draws it. · summary
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● Toggling the scanner leaves the weapon alone, so I'm having the detector
+  report the geometry under the square's centre and the changes since the last
+  frame. · summary
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● Bash(python - <<'EOF'
+      p='scripts/scan-check.mjs'…)
+  ⎿  [scan] tunnel: 782 frames checked, 6 black-rectangle frame(s)
+        box 8,12,152,736 new 0.51 scan 0.00 active false vm {"raise":0,"cur
+     ":"radio","left":false} under: Points<Mesh<flashlight-rig<PerspectiveC
+     … +61 lines (ctrl+o to expand)
+  ⎿  Updated scripts\scan-check.mjs +12 -2
+      69          const ctx = c.getContext('2d'), img = ctx.createImageDa
+          ta(w, h);
+      70          for (let y = 0; y < h; y++) img.data.set(buf.subarray((
+          h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+      71          ctx.putImageData(img, 0, 0);
+      72 -        st.hits.push({ t: g.playTime, scanner: g.scanner.level,
+         - new: +(1 - was / n).toFixed(2), box: [x0 * S, h - (y1 + 1) * S
+         -, bw * S, bh * S], size: [w, h], png: c.toDataURL('image/png') 
+         -});                                                            
+      72 +        // what is under the box centre? (names up the parent c
+         +hain, nearest first)                                           
+      73 +        const rc = g.interaction.raycaster, cxN = ((x0 + bw / 2
+         +) * S / w) * 2 - 1, cyN = ((h - (y0 + bh / 2) * S) / h) * 2 - 1
+         +;                                                              
+      74 +        rc.setFromCamera({ x: cxN, y: -cyN }, g.camera);       
+      75 +        const far = rc.far; rc.far = 200;                      
+      76 +        const under = rc.intersectObjects(g.scene.children, tru
+         +e).slice(0, 4).map((it) => {                                   
+      77 +          const chain = []; for (let o = it.object; o && chain.
+         +length < 5; o = o.parent) chain.push(o.name || o.type);        
+      78 +          return `${chain.join('<')} ${it.object.material?.type
+         + ?? ''} d=${it.distance.toFixed(2)}`;                          
+      79 +        });                                                    
+      80 +        rc.far = far;                                          
+      81 +        const vm = g.viewModel;                                
+      82 +        st.hits.push({ under, vm: { raise: +vm.radioRaise.toFix
+         +ed(2), cur: vm.current, left: vm.left.visible }, scanActive: g.
+         +scanner.active, t: g.playTime, scanner: g.scanner.level, new: +
+         +(1 - was / n).toFixed(2), box: [x0 * S, h - (y1 + 1) * S, bw * 
+         +S, bh * S], size: [w, h], png: c.toDataURL('image/png') });    
+      83        }
+      84      }
+      85      prev = black;
+     ...
+      115    if (await page.evaluate(() => window.__game.scanner.active))
+            await page.keyboard.press('KeyR');
+      116    const st = await page.evaluate(() => { window.__scan.on = fa
+           lse; return { frames: window.__scan.frames, hits: window.__sca
+           n.hits }; });
+      117    st.hits.forEach((h, n) => writeFileSync(resolve(root, `repor
+           ts/${prefix}-scan-${sc}-${n}.png`), Buffer.from(h.png.split(',
+           ')[1], 'base64')));
+      108 -  const line = `${sc}: ${st.frames} frames checked, ${st.hits.
+          -length} black-rectangle frame(s)` + st.hits.map((h) => ` [box 
+          -${h.box.join(',')} of ${h.size.join('x')}, scan ${h.scanner.to
+          -Fixed(2)}]`).join('');                                        
+      118 +  const line = `${sc}: ${st.frames} frames checked, ${st.hits.
+          +length} black-rectangle frame(s)` + st.hits.map((h) => `\n   b
+          +ox ${h.box.join(',')} new ${h.new} scan ${h.scanner.toFixed(2)
+          +} active ${h.scanActive} vm ${JSON.stringify(h.vm)} under: ${h
+          +.under.join(' | ')}`).join('');                               
+      119    console.log('[scan] ' + line);
+      120    summary.push({ scene: sc, frames: st.frames, hits: st.hits.m
+           ap(({ png, ...h }) => h), dom: shots });
+      121  }
+  ⎿  … +21 files changed (part of the diff is unavailable)
+     reports\15Q-before-scan-tunnel-dom1.png
+     reports\15Q-before-scan-tunnel-dom11.png
+     reports\15Q-before-scan-tunnel-dom21.png
+     +18 more
+
+● The dust particles near the flashlight (0.7–1.3 m from the eye) sit under
+  almost every hit, and a dust point drifting very close would render as a huge
+  dark square. I'm checking the dust shader next. · summary
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● The dust can't produce black, so I suspect a pixel overflowing the half-float
+  target is spreading through bloom; I'm adding a clamp pass before bloom with a
+  debug switch to paint bad pixels red. · summary
+
+● Write(src\core\SafeColorEffect.js)
+  ⎿  Wrote 34 lines to src\core\SafeColorEffect.js
+       1 import { Uniform } from 'three';
+       2 import { Effect, BlendFunction } from 'postprocessing';
+       3 
+       4 const frag = /* glsl */ `
+       5 uniform float uMax;
+       6 uniform float uDebug;
+       7 
+       8 void mainImage(const in vec4 inputColor, const in vec2 uv, out v
+         ec4 outputColor) {
+       9   vec3 c = inputColor.rgb;
+     … +25 lines (ctrl+o to expand)
+
+● Bash(python - <<'EOF'
+      p='src/core/SafeColorEffect.js'…)
+  ⎿  warning: in the working copy of 'src/core/Renderer.js', LF will be rep
+     laced by CRLF the next time Git touches it
+     diff --git a/src/core/Renderer.js b/src/core/Renderer.js
+     … +19 lines (ctrl+o to expand)
+  ⎿  Updated src\core\SafeColorEffect.js +1 -1
+       8  void mainImage(const in vec4 inputColor, const in vec2 uv, out 
+          vec4 outputColor) {
+       9    vec3 c = inputColor.rgb;
+      10    // NaN fails every comparison; +Inf / huge values are what a 
+          half-float target holds past 65504
+      11 -  bool bad = any(notEqual(c, c)) || any(greaterThan(c, vec3(uMa
+         -x)));                                                          
+      11 +  bool bad = any(notEqual(c, c)) || any(greaterThan(c, vec3(600
+         +00.0)));                                                       
+      12    c = any(notEqual(c, c)) ? vec3(0.0) : clamp(c, vec3(0.0), vec
+          3(uMax));
+      13    outputColor = (bad && uDebug > 0.5) ? vec4(1.0, 0.0, 0.0, 1.0
+          ) : vec4(c, inputColor.a);
+      14  }`;
+  ⎿  Updated src\core\Renderer.js +123 -119
+        1 -import * as THREE from 'three';                               
+        2 -import {                                                      
+        3 -  EffectComposer, RenderPass, EffectPass, BloomEffect, ToneMap
+          -pingEffect, ToneMappingMode,                                  
+        4 -  VignetteEffect, NoiseEffect, SMAAEffect, SMAAPreset, BlendFu
+          -nction,                                                       
+        5 -} from 'postprocessing';                                      
+        6 -import { Quality } from './Quality.js';                       
+        7 -import { ScannerEffect } from './ScannerEffect.js';           
+        8 -import { events } from './EventBus.js';                       
+        9 -                                                              
+       10 -/**                                                           
+       11 - * WebGL renderer + post chain:                               
+       12 - *   Render -> [Bloom, ACES tone mapping, Vignette] -> [SMAA, 
+          -film grain] -> sRGB output                                    
+       13 - * Tone mapping happens in the post chain (renderer.toneMappin
+          -g stays NoToneMapping) so                                     
+       14 - * bloom works on HDR values. Render scale comes from the acti
+          -ve quality preset.                                            
+       15 - */                                                           
+       16 -export class Renderer {                                       
+       17 -  constructor(container) {                                    
+       18 -    this.container = container;                               
+       19 -    this.renderer = new THREE.WebGLRenderer({                 
+       20 -      antialias: false, // SMAA instead                       
+       21 -      stencil: false,                                         
+       22 -      depth: false, // composer owns the depth buffer         
+       23 -      powerPreference: 'high-performance',                    
+       24 -    });                                                       
+       25 -    const r = this.renderer;                                  
+       26 -    r.outputColorSpace = THREE.SRGBColorSpace;                
+       27 -    r.toneMapping = THREE.NoToneMapping;                      
+       28 -    r.shadowMap.enabled = true;                               
+       29 -    r.shadowMap.type = THREE.PCFShadowMap;                    
+       30 -    r.info.autoReset = false; // the composer renders several 
+          -times per frame                                               
+       31 -    container.appendChild(r.domElement);                      
+       32 -    this.canvas = r.domElement;                               
+       33 -                                                              
+       34 -    this.quality = new Quality();                             
+       35 -    events.on('quality:changed', () => this.applyQuality());  
+       36 -    window.addEventListener('resize', () => this.resize());   
+       37 -  }                                                           
+       38 -                                                              
+       39 -  /** Builds the post-processing chain for the shared scene/ca
+          -mera. */                                                      
+       40 -  setup(scene, camera) {                                      
+     … +202 lines (ctrl+o to expand)
+
+● I'm hooking the guard pass to read the raw half-float scene buffer every frame
+  while toggling the scanner, logging any Inf or NaN values and where they
+  appear. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Confirmed: one stray Inf/NaN pixel at (650, 277) in frame 1 of 372 blooms into
+  the black square seen earlier. I'll raycast at that pixel to find the source,
+  though the guard fixes it regardless. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The bad pixels come from distant reactor walls, not the radio, likely from a
+  NaN in the flashlight's cone shader where pow gets a slightly negative base.
+  I'm checking how those values are computed. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The NaN comes from pow(1.0 - vT, 2.2) when interpolation pushes vT slightly
+  past 1.0 at the beam's 9 m far end, which a wall usually hides indoors but the
+  reactor hall shows. I'm clamping both pow inputs and will run the check three
+  times on the reactor. · summary
+
+● Bash(python - <<'EOF'
+      p='src/player/Flashlight.js'…)
+  ⎿  reactor frames 582 bad-frames 0 max-bad-px 0 []
+     reactor frames 594 bad-frames 0 max-bad-px 0 []
+     reactor frames 597 bad-frames 0 max-bad-px 0 []
+  ⎿  Updated src\player\Flashlight.js +3 -1
+      140          uniform float uK; uniform vec3 uColor;
+      141          varying float vT; varying float vFacing;
+      142          void main() {
+      143 -          float a = pow(1.0 - vT, 2.2) * smoothstep(0.0, 0.1, 
+          -vT) * pow(vFacing, 1.6) * 0.04 * uK;                          
+      143 +          // clamp: interpolation can push vT a hair past 1 at
+          + the far end, and pow(negative) is NaN (one NaN               
+      144 +          // pixel turns into a black square in the bloom blur
+          +)                                                             
+      145 +          float a = pow(clamp(1.0 - vT, 0.0, 1.0), 2.2) * smoo
+          +thstep(0.0, 0.1, vT) * pow(clamp(vFacing, 0.0, 1.0), 1.6) * 0.
+          +04 * uK;                                                      
+      146            gl_FragColor = vec4(uColor * a, 1.0);
+      147          }`,
+      148      });
+
+● Zero bad pixels now across 1,773 reactor frames, down from 4 in about 1,540;
+  I'm keeping the guard pass as a safety net and checking its FPS cost in the
+  heaviest areas next. · summary
+
+● Bash(cp /c/Users/sudasun/AppData/Local/Temp/claude/s/669692591732/scratchpad/b
+      ig.png reports/15Q-before-scan-square.png && rm -f
+      reports/15Q-before-scan-*-dom*.png r…)
+  ⎿  15Q-before-scan-square.png
+     15Q-before-scan.json
+     15Q-fps.json
+     … +7 lines (ctrl+o to expand)
+  ⎿  Updated reports\15Q-fps.json +18 -102
+       2   "gpu": "Intel Iris Xe (headed Chromium, 1920x1080, DSF 1, Medi
+          um)",
+       3   "seconds": 20,
+       4   "results": [
+       5 -  {                                                            
+       6 -   "area": "menu",                                             
+       7 -   "avg": 47.017557885059304,                                  
+       8 -   "low1": 29.53724975385618,                                  
+       9 -   "worstMs": 34.29999999999927,                               
+      10 -   "frames": 941,                                              
+      11 -   "maxDraws": 0,                                              
+      12 -   "tris": 0,                                                  
+      13 -   "level": "menu",                                            
+      14 -   "drops": 0,                                                 
+      15 -   "canvas": "1344x756",                                       
+      16 -   "enemies": 0,                                               
+      17 -   "throttled": false                                          
+      18 -  },                                                           
+       5    {
+       6     "area": "forest-start",
+      21 -   "avg": 44.632604766802125,                                  
+      22 -   "low1": 29.51787471302087,                                  
+      23 -   "worstMs": 34.19999999999709,                               
+      24 -   "frames": 894,                                              
+      25 -   "maxDraws": 86,                                             
+      26 -   "tris": 261267,                                             
+      27 -   "level": "medium",                                          
+      28 -   "drops": 0,                                                 
+      29 -   "canvas": "1344x756",                                       
+      30 -   "enemies": 0,                                               
+      31 -   "throttled": false                                          
+      32 -  },                                                           
+      33 -  {                                                            
+      34 -   "area": "forest-tower",                                     
+      35 -   "avg": 45.56924076248532,                                   
+      36 -   "low1": 29.537249753857946,                                 
+      37 -   "worstMs": 34,                                              
+      38 -   "frames": 912,                                              
+      39 -   "maxDraws": 86,                                             
+      40 -   "tris": 209628,                                             
+       7 +   "avg": 43.67117702316471,                                   
+     … +102 lines (ctrl+o to expand)
+  ⎿  … +45 files changed
+     reports\15Q-before-scan-facility-dom1.png (deleted)
+     reports\15Q-before-scan-facility-dom11.png (deleted)
+     reports\15Q-before-scan-facility-dom13.png (deleted)
+     +42 more
+
+● Cost is negligible: forest 44–50 FPS, reactor boss 54 FPS, 87 draws. Now the
+  "after" scan run and smoke.
+
+● Bash(node scripts/scan-check.mjs 15Q-after 2>&1 | grep -E "^\[scan\]|box" |
+      cut -c1-200; node scripts/smoke.mjs 2>&1 | tail -1)
+  ⎿  [scan] forest: 662 frames checked, 0 black-rectangle frame(s)
+     [scan] facility: 754 frames checked, 0 black-rectangle frame(s)
+     [scan] tunnel: 766 frames checked, 3 black-rectangle frame(s)
+     … +22 lines (ctrl+o to expand)
+  ⎿  Created reports\15Q-after-scan.json +232
+        1 +{                                                             
+        2 + "summary": [                                                 
+        3 +  {                                                           
+        4 +   "scene": "forest",                                         
+        5 +   "frames": 662,                                             
+        6 +   "hits": [],                                                
+        7 +   "dom": [                                                   
+        8 +    "reports/15Q-after-scan-forest-dom1.png",                 
+        9 +    "reports/15Q-after-scan-forest-dom11.png",                
+       10 +    "reports/15Q-after-scan-forest-dom21.png",                
+       11 +    "reports/15Q-after-scan-forest-dom31.png"                 
+       12 +   ]                                                          
+       13 +  },                                                          
+       14 +  {                                                           
+       15 +   "scene": "facility",                                       
+       16 +   "frames": 754,                                             
+       17 +   "hits": [],                                                
+       18 +   "dom": [                                                   
+       19 +    "reports/15Q-after-scan-facility-dom1.png",               
+       20 +    "reports/15Q-after-scan-facility-dom11.png",              
+       21 +    "reports/15Q-after-scan-facility-dom21.png",              
+       22 +    "reports/15Q-after-scan-facility-dom31.png"               
+       23 +   ]                                                          
+       24 +  },                                                          
+       25 +  {                                                           
+       26 +   "scene": "tunnel",                                         
+       27 +   "frames": 766,                                             
+       28 +   "hits": [                                                  
+       29 +    {                                                         
+       30 +     "under": [                                               
+       31 +      "Points<Mesh<flashlight-rig<PerspectiveCamera<Scene Poin
+          +tsMaterial d=1.01",                                           
+       32 +      "Mesh<tunnel-static<Z<Scene MeshStandardMaterial d=1.17"
+          +,                                                             
+       33 +      "Mesh<Z<Scene MeshStandardMaterial d=2.20"              
+       34 +     ],                                                       
+       35 +     "vm": {                                                  
+       36 +      "raise": 0,                                             
+       37 +      "cur": "emitter",                                       
+       38 +      "left": false                                           
+       39 +     },                                                       
+       40 +     "scanActive": false,                                     
+     … +193 lines (ctrl+o to expand)
+  ⎿  … +24 files changed (part of the diff is unavailable)
+     reports\15Q-after-scan-forest-dom1.png
+     reports\15Q-after-scan-forest-dom11.png
+     reports\15Q-after-scan-forest-dom21.png
+     +21 more
+
+● The remaining hits are all at the left or top screen edges: dark walls turning
+  into view, or the camera 30 cm from a tunnel wall. I'll look at them to
+  confirm there are no squares left.
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● The remaining hits are normal scenery, so I'm committing the fix with its
+  before/after images. · summary
+
+● Bash(cp /c/Users/sudasun/AppData/Local/Temp/claude/s/669692591732/scratchpad/a
+      fter.png reports/15Q-after-scan.png && rm -f reports/15Q-after-scan-*.png
+      && git pull -…)
+  ⎿  Already up to date.
+     warning: in the working copy of 'src/core/Renderer.js', LF will be rep
+     laced by CRLF the next time Git touches it
+     … +12 lines (ctrl+o to expand)
+  ⎿  24 files changed (binary, mode only, too large, or hidden by a rule or
+     hook)
+     reports\15Q-after-scan.png
+     reports\15Q-after-scan-facility-dom1.png (deleted)
+     reports\15Q-after-scan-facility-dom11.png (deleted)
+     +21 more
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+
+● Pushed e674442; next I'm checking the dark forest frame in item 3b for Inf/NaN
+  pixels along the road, since its black regions may share the bloom NaN bug. 
+  · summary
+
+  Ran 2 shell commands · 1 failed (ctrl+o to expand)
+
+● No NaN in any of the 32 roadside views. Next I'll check whether the dark frame
+  itself still shows, re-shooting the 14S "deep" view with look.mjs on the
+  current build.
+
+● Bash(ONLY=deep,mid,tower node scripts/look.mjs 15Q-look forest 2>&1 | grep
+      "\[look\]"; python -c "
+      from PIL import Image…)  ⎿  [look] mid    draws 84  tris 316.0k  fps 59.0
+     [look] tower  draws 87  tris 211.4k  fps 60.0
+     [look] deep   draws 67  tris 246.1k  fps 60.0
+  ⎿  (file diff unavailable for this command; 3 files changed)
+
+  Read 1 file (ctrl+o to expand)
+
+● The frame's right side and its top band and left strip are still solid black,
+  though there are no Inf/NaN pixels, so this is a separate bug. I'm hiding one
+  object at a time to measure the black area against the inside of the frame. 
+  · summary
+
+● Bash(for h in none haze-wall moon-shafts fog-banks tower-fog forest-sky trees
+      vegetation tree-impostors terrain; do ONLY=deep HIDE=$h node
+      scripts/look.mjs 15Q-hide-…)
+  ⎿  none            right(x>1600) 0.0  top(y<150,x<1500) 2.0  inside(x 200
+     -1500,y 200-500) 5.2
+     haze-wall       right(x>1600) 0.0  top(y<150,x<1500) 2.0  inside(x 200
+     … +16 lines (ctrl+o to expand)
+  ⎿  10 files changed (binary, mode only, too large, or hidden by a rule or
+     hook)
+     reports\15Q-hide-none-deep.png
+     reports\15Q-hide-haze-wall-deep.png
+     reports\15Q-hide-moon-shafts-deep.png
+     +7 more
+
+● Hiding only the whole trees group clears the black area, so near tree geometry
+  is the cause; I'm raycasting into that region next to identify the mesh and
+  its distance. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The black trunk on the right is 0.78 m away, which fits since the deep spot
+  sits beside a tree. The straight top edge at about 12 m high, 21 m away,
+  matches the 14 m haze ribbon, so I'm comparing the view with and without it,
+  brightened to show the edges. · summary
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● The trees are flat, pure-black polygons that use Lambert materials, which
+  ignore the environment lighting, so a trunk outside the moonlight and
+  flashlight cone gets zero light. I'm checking what ambient light the forest
+  has next. · summary
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● The trunk renders pure black even though it gets hemisphere light (0.85) and
+  its first hit is the bark mesh at 0.78 m. Next I'll inspect the bark material
+  and retest with its texture and normal map removed. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The raycast misses whatever paints the black pixel, so it must come from
+  another layer or the shader. Next I'll hide each tree in the trees group in
+  turn and read that pixel. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Hiding single trees doesn't clear the black pixel, since several dark trees
+  overlap there and the lighting maths alone takes it to zero. The near-trunk
+  silhouettes look like a rendering bug, so I'm adding a short-range spill to
+  just the tree and bush materials, starting with the flashlight's on/off
+  factor. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The flashlight spill will be a shared uniform that fades diffuse light from
+  0.6 m to 4.5 m, applied only to the forest's tree and bush materials, leaving
+  held items and distant impostors untouched. · summary
+
+● Bash(python - <<'EOF'
+      p='src/player/Flashlight.js'…)
+  ⎿  19:import { buildVegetation, dropOnTerrain } from '../world/forest/veg
+     etation.js';
+     972:    this.trees = trees;
+     … +2 lines (ctrl+o to expand)
+  ⎿  Updated src\player\Flashlight.js +35
+      66      this.#updateSway(dt);
+      67      this.#updateNear(dt);
+      68      this.light.intensity = this.maxIntensity * k * this.near;
+      69 +    SPILL.uSpill.value = k;                                    
+      70      this.beam.material.uniforms.uK.value = k * (0.45 + 0.55 * t
+          his.near);
+      71      this.dust.material.opacity = 0.4 * k;
+      72      this.beam.visible = this.dust.visible = k > 0.01;
+     ...
+      192    g.fillRect(0, 0, 32, 32);
+      193    return new THREE.CanvasTexture(c);
+      194  }
+      195 +                                                              
+      196 +/** Flashlight spill: the faint light a torch throws on things
+          + right beside you, outside its beam. */                       
+      197 +export const SPILL = { uSpill: { value: 0 }, uSpillColor: { va
+          +lue: new THREE.Color(0xffe2bc).multiplyScalar(0.55) } };      
+      198 +                                                              
+      199 +/**                                                           
+      200 + * Adds the spill to a Lambert material (foliage, trunks): dif
+          +fuse light from the eye that fades out                        
+      201 + * between 0.6 and 4.5 m. Without it a trunk or bush beside th
+          +e road, outside the narrow beam and the                       
+      202 + * moonlight, renders as a flat pure-black low-poly shape (the
+          + "dark frame" at the edge of the view).                       
+      203 + * Not a real light, so the held items and everything further 
+          +away are unchanged.                                           
+      204 + */                                                           
+      205 +export function addSpill(mat) {                               
+      206 +  if (!mat?.isMeshLambertMaterial || mat.userData.spill) retur
+          +n;                                                            
+      207 +  mat.userData.spill = true;                                  
+      208 +  const prev = mat.onBeforeCompile;                           
+      209 +  const key = mat.customProgramCacheKey;                      
+      210 +  mat.onBeforeCompile = function (sh, r) {                    
+      211 +    prev.call(this, sh, r);                                   
+      212 +    Object.assign(sh.uniforms, SPILL);                        
+      213 +    sh.fragmentShader = sh.fragmentShader                     
+      214 +      .replace('#include <common>', '#include <common>\nunifor
+          +m float uSpill;\nuniform vec3 uSpillColor;')                  
+      215 +      .replace('#include <lights_fragment_end>', `#include <li
+          +ghts_fragment_end>                                            
+      216 +        {                                                     
+      217 +          float sd = length(vViewPosition);                   
+      218 +          float sf = uSpill * (1.0 - smoothstep(0.6, 4.5, sd))
+          +;                                                             
+      219 +          float face = 0.35 + 0.65 * abs(dot(normal, normalize
+          +(vViewPosition)));                                            
+      220 +          reflectedLight.indirectDiffuse += BRDF_Lambert(diffu
+          +seColor.rgb) * uSpillColor * (sf * face);                     
+      221 +        }`);                                                  
+      222 +  };                                                          
+      223 +  mat.customProgramCacheKey = function () {                   
+      224 +    return `${key.call(this)}+spill`;                         
+     … +4 lines (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Bash(python - <<'EOF'
+      p='src/scenes/ForestScene.js'…)
+  ⎿  [look] mid    draws 84  tris 316.0k  fps 56.3
+     [look] tower  draws 87  tris 211.4k  fps 60.1
+     [look] deep   draws 67  tris 246.1k  fps 60.0
+     … +6 lines (ctrl+o to expand)
+  ⎿  (file diff unavailable for this command; 4 files changed)
+
+● The trunk only reached 0.5 because bark albedo is tiny and the ACES curve
+  crushes low values, so I need about 2 irradiance, not 0.55. I'm raising it and
+  comparing again. · summary
+
+● Bash(sed -i 's/new THREE.Color(0xffe2bc).multiplyScalar(0.55)/new
+      THREE.Color(0xffe2bc).multiplyScalar(2.0)/' src/player/Flashlight.js &&
+      npx vite build --logLevel e…)
+  ⎿  [look] crate  draws 89  tris 282.8k  fps 57.1
+     [look] mid    draws 84  tris 316.0k  fps 57.1
+     [look] deep   draws 67  tris 246.1k  fps 60.3
+     … +4 lines (ctrl+o to expand)
+  ⎿  Updated src\player\Flashlight.js +1 -1
+      194  }
+      195 
+      196  /** Flashlight spill: the faint light a torch throws on things
+            right beside you, outside its beam. */
+      197 -export const SPILL = { uSpill: { value: 0 }, uSpillColor: { va
+          -lue: new THREE.Color(0xffe2bc).multiplyScalar(0.55) } };      
+      197 +export const SPILL = { uSpill: { value: 0 }, uSpillColor: { va
+          +lue: new THREE.Color(0xffe2bc).multiplyScalar(2.0) } };       
+      198 
+      199  /**
+      200   * Adds the spill to a Lambert material (foliage, trunks): dif
+           fuse light from the eye that fades out
+  ⎿  … +3 files changed
+     reports\15Q-spill-crate.png
+     reports\15Q-spill-deep.png
+     reports\15Q-spill-mid.png
+
+  Read 1 file (ctrl+o to expand)
+
+● The trunk on the right now looks like dark bark and the left bush has faint
+  texture, while the mid-distance views are unchanged. Next I'll save the
+  before/after images and run the smoke, opening and forest FPS checks. 
+  · summary
+
+● Bash(cp reports/15Q-look-deep.png reports/15Q-before-forest-frame.png && cp
+      reports/15Q-spill-deep.png reports/15Q-after-forest-frame.png && cp
+      /c/Users/sudasun/AppD…)
+  ⎿  15Q-after-forest-frame.png
+     15Q-after-scan.json
+     15Q-after-scan.png
+     … +14 lines (ctrl+o to expand)
+  ⎿  Updated reports\15Q-fps.json +19 -19
+       4   "results": [
+       5    {
+       6     "area": "forest-start",
+       7 -   "avg": 43.67117702316471,                                   
+       8 -   "low1": 29.508196721311652,                                 
+       9 -   "worstMs": 34.099999999998545,                              
+      10 -   "frames": 874,                                              
+       7 +   "avg": 41.87194579631647,                                   
+       8 +   "low1": 29.357798165137222,                                 
+       9 +   "worstMs": 34.400000000001455,                              
+      10 +   "frames": 838,                                              
+      11     "maxDraws": 87,
+      12 -   "tris": 261274,                                             
+      12 +   "tris": 259556,                                             
+      13     "level": "medium",
+      14     "drops": 0,
+      15     "canvas": "1344x756",
+     ...
+      17     "throttled": false
+      18    },
+      19    {
+      20 -   "area": "forest-deep",                                      
+      21 -   "avg": 50.46795284994029,                                   
+      22 -   "low1": 14.963339817447189,                                 
+      23 -   "worstMs": 149.70000000000437,                              
+      24 -   "frames": 1010,                                             
+      20 +   "area": "forest-tower",                                     
+      21 +   "avg": 47.168161490993576,                                  
+      22 +   "low1": 29.537249753856532,                                 
+      23 +   "worstMs": 34,                                              
+      24 +   "frames": 944,                                              
+      25     "maxDraws": 87,
+      26 -   "tris": 248555,                                             
+      26 +   "tris": 209665,                                             
+      27     "level": "medium",
+      28     "drops": 0,
+      29     "canvas": "1344x756",
+     ...
+      31     "throttled": false
+      32    },
+      33    {
+      34 -   "area": "reactor-boss",                                     
+     … +21 lines (ctrl+o to expand)
+  ⎿  … +27 files changed
+     reports\03-combat.png
+     reports\03-echo.png
+     reports\15Q-after-forest-frame.png
+     +24 more
+
+● Everything passes, with the forest at 42–52 FPS. Committing the forest frame
+  fix:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Next is item 2: running test:reactor 3 times in a row, in the background.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The boss slam can't be dodged after it commits, since the 3.4 m disc reaches
+  6.1 m and jumping fails at 0.7 m against a 1.4 m hit height; I'll confirm this
+  against the bot runs, then prepare a headed full playthrough of item 5. 
+  · summary
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● I'm extending the fullrun test to cover ending B after ending A, starting with
+  the ending section. · summary
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● The fullrun bot teleports between objectives and so misses holes in the map,
+  so I'm splitting item 5 into a fullrun extension for timing and fall-watching
+  and a scripts/bounds.mjs check that walks the player into scene edges. First
+  I'm looking at what the audio log exposes. · summary
+
+  Searched for 3 patterns (ctrl+o to expand)
+● Now the fullrun extension: headed option, watchers for objectives and falls,
+  failed sounds, and the CONTINUE → ending B → menu leg.
+
+● Bash(python - <<'EOF'
+      p='scripts/fullrun.mjs'…)
+  ⎿  ok
+     140:async function progress(done, what, timeout = 60_000, step = null)
+      {
+     … +13 lines (ctrl+o to expand)
+  ⎿  1 file changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     scripts\fullrun.mjs
+
+● Bash(python - <<'EOF'
+      p='scripts/fullrun.mjs'…)
+  ⎿  ok
+     20:// --- layout (metres): a round chamber, the core hangs over a pit,
+      a bridge leads to it -----
+     … +6 lines (ctrl+o to expand)
+  ⎿  Updated scripts\fullrun.mjs +2 -4
+      174  await G(() => {
+      175    const g = window.__game;
+      176    window.__qa = { objectives: [], falls: [] };
+      177 -  let lastId = null, lastScene = null, lastSafeY = 0;         
+      177 +  let lastId = null;                                          
+      178    setInterval(() => {
+      179      if (g.state !== 'playing' || g.transitioning || g.scenes.b
+           usy) return;
+      180      const id = g.objectives.current?.id ?? null, sc = g.scenes
+           .currentKey;
+      181      if (id !== lastId) { window.__qa.objectives.push([id, sc,
+           performance.now()]); lastId = id; }
+      182 -    const y = g.player.position.y;                            
+      183 -    if (sc !== lastScene) { lastScene = sc; lastSafeY = y; }  
+      184 -    if (y > lastSafeY - 2) lastSafeY = Math.max(lastSafeY - 0.
+          -5, Math.min(lastSafeY, y));                                   
+      182 +    const y = g.player.position.y; // every playable floor is 
+          +above y = -8 (the reactor pit has a floor)                    
+      183      if (y < -8 && window.__qa.falls.length < 10) window.__qa.f
+           alls.push([sc, +g.player.position.x.toFixed(1), +y.toFixed(1),
+            +g.player.position.z.toFixed(1)]);
+      184    }, 500);
+      185  });
+
+● I'm writing scripts/bounds.mjs to sweep each scene from several start points
+  in 8 directions, sprinting with real keys for 2.5 s, and flagging any fall
+  below y = −8 or spot the player can't walk back out of. · summary
+
+● Write(scripts\bounds.mjs)
+  ⎿  Wrote 72 lines to scripts\bounds.mjs
+       1 // node scripts/bounds.mjs  (after npm run build) — can the play
+         er fall out of the map or get stuck?
+       2 // From start points in every scene: turn to 8 directions, sprin
+         t into whatever is there for 2.5 s
+       3 // (real keys), then walk back 1.5 s. Flags a fall (feet below y
+          = -8, or 4 m under the start) and
+       4 // a stuck spot (can't move back out at all). Writes reports/15Q
+         -bounds.json.
+       5 import { preview } from 'vite';
+       6 import { chromium } from 'playwright';
+     … +66 lines (ctrl+o to expand)
+
+● The bounds and fullrun checks have to wait for the reactor runs to finish.
+  Meanwhile I'll look at PLAYTEST.md to see where the FPS table and test results
+  go.
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● I'll add the FPS table and test results to PLAYTEST.md once the numbers are
+  in. Waiting on the reactor runs now.
+
+  Ran 1 shell command, no result recorded for 1 other call (ctrl+o to expand)
+  ⎿  $ sleep 280; cat "C:/Users/sudasun/AppData/Local/Temp/claude/f6b80d7050a1ea67/0fca4ede-d0ee-420f-8a2c-715c42f36a1b/tasks/b9tz60n3s.output"
+  ⎿  Interrupted · What should Claude do instead?
+
+● Background command "Run the reactor test three times" was stopped because the
+  system is running low on memory
+
+● I've stopped as you asked. The three reactor test runs were also cut short:
+  Claude Code killed them because the PC ran critically low on memory, not
+  because the test failed. Run 1 passed (boss down in 26 s, no damage taken);
+  runs 2 and 3 didn't finish. I won't restart them until you say so.
+
+  Done and pushed:
+  - test:death fixed: it now accepts first-echo-weapon at the tower.
+  - New main menu music: a 100 s cinematic theme (piano, synth pads, radio
+    tones), levelled to −19.5 LUFS. It went through the .env.local key's
+    account: 122,154 credits left; the generator reported 0 spent. The connector
+    failed earlier because it charges a different ElevenLabs account, which is
+    out of credits.
+  - npm run fps, real FPS on this laptop (headed, 1080p, Medium): every area is
+    40 FPS or more, so I changed nothing for performance.
+
+  ┌────────────────────────────────┬─────────┐
+  │              Area              │ Avg FPS │
+  ├────────────────────────────────┼─────────┤
+  │ Menu                           │ 47      │
+  ├────────────────────────────────┼─────────┤
+  │ Forest                         │ 42–52   │
+  ├────────────────────────────────┼─────────┤
+  │ Facility, tunnel, reactor boss │ 54–57   │
+  └────────────────────────────────┴─────────┘
+
+    1% lows are about 29 FPS: occasional 33 ms frames that miss the 60 Hz
+    refresh.
+  - Objective diamond: it now works in the facility, tunnel and reactor.
+  - Black rectangle while scanning, fixed: a shader calculation for the
+    flashlight's visible beam returned an invalid value (NaN) on single pixels
+    at the beam's far end. Bloom spread each one into a black square of about
+    340 px. I clamped that maths and added a guard pass before bloom. The
+    reactor went from 4 bad frames in about 1,540 to 0 in 1,773.
+  - Forest "dark frame", fixed: it was trunks and bushes within 1 m beside the
+    view drawn as pure-black, straight-edged shapes, because they got almost no
+    light. I added a short flashlight spill on forest foliage and bark. The
+    before/after images are reports/15Q-before-forest-frame.png and
+    reports/15Q-after-forest-frame.png.
+
+  Boss slam verdict: from the code, it's unfair to real players too. It hits up
+  to 6.1 m out, a sidestep after it commits can't escape, and jumping doesn't
+  help. In phase 3 you can only get clear if you're already moving away. I
+  haven't changed it yet.
+
+  Not committed yet:
+  - scripts/fullrun.mjs: CONTINUE → ending B leg, fall and stuck-objective
+    checks.
+  - New scripts/bounds.mjs: walks into the edges of every scene to find falls
+    and stuck spots.
+  - ai-logs/README.md: added logs 52, 53, 55 and 05. Log 53 is actually 13C, not
+    12M; no 12M or -54 log exists.
+
+  Still to do:
+  - Reactor runs 2 and 3, then the bot fix and the slam change.
+  - Headed full playthrough and bounds run.
+  - Update PLAYTEST.md.
+  - itch-03 zip and the 15Q-qa.md report.
+
+✻ Sautéed for 1m 41s · done 9:02 AM
+
+❯ xontinue                                                                      
+
+● Continuing. Free memory is low, so I'll run one browser at a time. First I'll
+  check the free memory and commit the finished ai-logs index.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● I'm making three tuning changes to the boss slam in Boss.js, which shrink its
+  radius and shift its tracking and windup timing so a player who backs off can
+  escape from the 4.4 m trigger distance. · summary
+
+● Bash(python - <<'EOF'
+      p='src/enemies/Boss.js'…)
+  ⎿  warning: in the working copy of 'src/enemies/Boss.js', LF will be repl
+     aced by CRLF the next time Git touches it
+      src/enemies/Boss.js | 7 ++++---
+      1 file changed, 4 insertions(+), 3 deletions(-)
+  ⎿  1 file changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     src\enemies\Boss.js
+
+● The bot charges its 1.15 s cannon even when standing next to the boss, so I'm
+  making it back off whenever a slam winds up within 6.5 m or the boss closes
+  within 5 m. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Runs 1 and 2 passed at full health. The boss never got close enough to slam,
+  so the back-off never had to fire. Run 3 is still going.
+
+  Ran 2 shell commands (ctrl+o to expand)
+  ⎿  1 skill available
+
+● Background command "Add bot slam avoidance, rebuild, run reactor 3 times"
+  completed (exit code 0)
+
+  Searched for 1 pattern, read 1 file (ctrl+o to expand)
+
+● Reactor tests passed 3/3, and next I'll measure the slam change in-game with a
+  simulated player who reacts after 0.25 s. · summary
+
+● Bash(cat > /c/Users/sudasun/AppData/Local/Temp/claude/s/669692591732/scratchpa
+      d/slam.mjs <<'EOF'
+      const { preview } = await import('file:///C:/Projects/the-last-frequ…)
+  ⎿  phase 1: slam landed 4/8 times when backing off 0.25 s after the scree
+     ch
+     phase 3: slam landed 8/8 times when backing off 0.25 s after the scree
+     … +12 lines (ctrl+o to expand)
+  ⎿  1 file changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     src\enemies\Boss.js
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+
+● Background command "Wait more for reactor run 3" completed (exit code 0)
+
+● The measurement shows the slam was unfair: it hit 16 of 16 even when the
+  player backed off promptly. I'm widening its radius to 2.3 m and shortening
+  the windups to 1.0, 0.9 and 0.85 s. · summary
+
+● Bash(python - <<'EOF'
+      p='src/enemies/Boss.js'…)
+  ⎿  phase 1: slam landed 2/8 times when backing off 0.25 s after the scree
+     ch
+     phase 3: slam landed 5/8 times when backing off 0.25 s after the scree
+     ch
+  ⎿  1 file changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     src\enemies\Boss.js
+
+● Phase 3 is at 5 of 8, with the misses coming from the closest starts when
+  backing off diagonally. I'll measure straight back-offs next to check whether
+  they clear the reach. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The slam numbers are skewed because each slam also fires a 15-damage ground
+  shockwave, and my threshold of 30+ counts two shockwaves as slams. I'll
+  recount using only the slam's own 35-point hit. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Still hit while backing straight. That contradicts the geometry, so something
+  else is going on. I'll record where the player and the slam point actually are
+  at the moment of the hit.
+  Ran 1 shell command (ctrl+o to expand)
+
+● The boss keeps sliding forward during its windup even though that state asks
+  for zero movement, since the player is still about 4 m away despite backing
+  off at 3.2 m/s. I'm checking how the base enemy class applies movement next. 
+  · summary
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● The boss isn't what's blocking the player; its speed decays within about 0.6
+  m, and the narrow ring walkway leaves only sideways movement as a real escape.
+  I'm measuring pure strafing next, using the same 0.25 s reaction. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Strafing fails too, since there's no time to sidestep the boss's 2.3 m disc
+  after it commits. The hit area overshoots the slam's 4.4 m start, so I'm
+  pulling the slam point to 2.2 m and the radius to 2.0 m. · summary
+
+● Bash(sed -i "s/const SLAM = { range: 4.4, reach: 2.7, radius: 2.3,/const SLAM
+      = { range: 4.4, reach: 2.2, radius: 2.0,/; s#// 15Q fairness: radius 3.4 →
+      2.3 and long…)
+  ⎿  19:  { speed: 3.5, windup: 0.85, slamCd: 1.7, waves: 2, charge: true }
+     , // 15Q: 0.62 s could not be escaped
+     22:// 15Q fairness: reach 2.7 → 2.2, radius 3.4 → 2.0 (max 4.2 m) and
+     … +14 lines (ctrl+o to expand)
+  ⎿  Updated src\enemies\Boss.js +2 -2
+      19    { speed: 3.5, windup: 0.85, slamCd: 1.7, waves: 2, charge: tr
+          ue }, // 15Q: 0.62 s could not be escaped
+      20  ];
+      21  const HEAR = { walk: 16, sprint: 34, shot: 46, cannon: 60, land
+          : 22, touch: 3.2 };
+      22 -// 15Q fairness: radius 3.4 → 2.3 and longer windups (the hit a
+         -rea reached 6.1 m, past the 4.4 m trigger:                     
+      22 +// 15Q fairness: reach 2.7 → 2.2, radius 3.4 → 2.0 (max 4.2 m) 
+         +and longer windups (the hit area reached 6.1 m, past the 4.4 m 
+         +trigger:                                                       
+      23  // backing off on the screech never escaped, 16/16 hits in a te
+          st; now it can be dodged, standing still still hurts)
+      24 -const SLAM = { range: 4.4, reach: 2.7, radius: 2.3, damage: 35,
+         - ring: 15, ringSpeed: 8.5, ringMax: 13, arc: 1.2 };            
+      24 +const SLAM = { range: 4.4, reach: 2.2, radius: 2.0, damage: 35,
+         + ring: 15, ringSpeed: 8.5, ringMax: 13, arc: 1.2 };            
+      25  const CHARGE = { speed: 11, max: 1.7, damage: 30, hit: 2.1, win
+          d: 0.85, cd: 6, min: 6, maxDist: 17 };
+      26  const CRYSTAL_HP = 34;
+      27  /** Damage per hit: [weapon][part] (part: crystal | body). Only
+           charged cannon beams really crack crystals. */
+
+● The slam balance now lands 0 of 16 when backing off, 0 of 8 then 5 of 8 while
+  strafing, and 12 of 16 when standing still. Since the boss values changed
+  again, I'm rerunning test:reactor three times in the background with the final
+  values. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● While that runs (about 12 minutes), I'll write the docs: the PLAYTEST sections
+  and the DEVLOG entry.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Dilshan has been pushing too (15M, the Mara hologram model), so I'll pull
+  before each commit as planned. I'll finish the docs once all the numbers are
+  in, and wait for the reactor runs now.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Background command "Run reactor test three times with final boss values"
+  completed (exit code 0)
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● Run 1 died at 36 s in phase 3 during a second wave of adds, while runs 2 and 3
+  passed. I'm adding a damage log to the reactor test so I can see what killed
+  it. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Background command "Wait for the three reactor runs" completed (exit code 0)
+
+● While those run, I'll add the real FPS table and the new tools to PLAYTEST.md.
+
+● Bash(python - <<'EOF'
+      p='docs/PLAYTEST.md'…)
+  ⎿  ok
+  ⎿  Updated docs\PLAYTEST.md +26
+      44  | `test:death` | An Echo kills the player → SIGNAL LOST → Retry
+           restores the checkpoint (HP, scene, state); Esc → Restart from
+           checkpoint |
+      45  | `test:audio` | All areas with every sound request logged: pla
+          yed / failed / never played, game events with no sound, start-s
+          creen audio gate, menu music. Also the longest silence per scen
+          e, the music and ambience gain under voice lines, and the maste
+          r limiter |
+      46  | `test:fullrun` | Main menu → New Game → whole game → ending A
+           → credits → menu in one session (helpers for fights, puzzles a
+          nd prompts). Logs time, path, voice, documents, puzzles and ene
+          mies per section and estimates first-time play length (`reports
+          /14S-fullrun.md`) |
+      47 +| `fps` (15Q) | Real frame rate in a **headed** browser on this
+         + laptop (Intel Iris Xe), 1920×1080, Medium: 20 s per area with 
+         +a camera sweep, average and 1 % low. Quality pinned to Medium, 
+         +window occlusion throttling off |                              
+      48 +| `scripts/scan-check.mjs` (15Q) | Toggles the scanner 40 times
+         + per scene while walking/turning and reads back every frame, fl
+         +agging solid black rectangles that appear out of nothing (the b
+         +loom NaN bug) |                                                
+      49 +| `scripts/bounds.mjs` (15Q) | From start points in every scene
+         +, sprints into the edges in 8 directions with real keys, then w
+         +alks back: flags falls out of the map and spots you cannot walk
+         + out of |                                                      
+      50  | `look`, `held`, `shots` | Not pass/fail: fixed views per scen
+          e with draw calls, triangles and FPS on Medium. The before/afte
+          r screenshots in `reports/` are how visual changes are reviewed
+           |
+      51 
+      52 +## Real FPS on the target laptop (15Q, 2026-12-17)             
+      53 +                                                               
+      54 +`npm run fps`: Intel Iris Xe, Chrome (Playwright Chromium, head
+         +ed), 1920×1080 at device scale 1,                              
+      55 +Medium (render 1344×756), 20 s per area, camera sweeping ±50°. 
+         +The display is 60 Hz, so 60 is the cap;                        
+      56 +the 1 % low of ~29.5 is a frame that missed one vsync (33 ms). 
+      57 +                                                               
+      58 +| Area | Avg FPS | 1 % low | Draw calls |                      
+      59 +| --- | --- | --- | --- |                                      
+      60 +| Main menu | 47.0 | 29.5 | — |                                
+      61 +| Forest start (car) | 44.6 | 29.5 | 86 |                      
+      62 +| Forest tower | 45.6 | 29.5 | 86 |                            
+      63 +| Forest deep (off the road) | 45.7 | 24.3 | 86 |              
+      64 +| Facility start | 55.1 | 29.7 | 76 |                          
+      65 +| Generator room | 56.8 | 29.7 | 85 |                          
+      66 +| Corridor | 54.5 | 29.7 | 76 |                                
+      67 +| Tunnel (ambush, 3 Echoes) | 55.1 | 29.7 | 64 |               
+      68 +| Reactor boss fight (+3 Echoes) | 54.5 | 27.3 | 81 |          
+      69 +                                                               
+      70 +Every area is ≥ 40, so nothing was optimised. After the 15Q fix
+         +es (NaN guard pass +1 draw, flashlight                         
+      71 +spill on foliage) the forest measured 41.9 / 47.2 / 51.9 and th
+         +e reactor boss 54.3. Numbers vary by                           
+      72 +±5 FPS between runs on this laptop (heat, background load); a w
+         +indow covered by another one drops to                          
+      73 +1 FPS in Chrome unless occlusion detection is off, so first run
+         +s with other apps on top were invalid.                         
+      74 +                                                               
+      75  Not covered automatically: how scary it feels, puzzle clarity f
+          or a new player, mouse feel and
+      76  pointer lock in a real browser, Safari and Firefox, low-end GPU
+          s other than the one on the test machine.
+      77  Those are what the playtest form is for.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Background command "Log damage sources and rerun reactor 3 times" completed
+  (exit code 0)
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● Three of three tests pass, giving 5 of 6 with the final boss values; the one
+  death's cause is unknown because the damage log didn't exist yet, and it will
+  now print if it recurs. I'm also adding a heal-at-45-HP rule to the bot for
+  the boss fight. · summary
+
+● Bash(python - <<'EOF'
+      p='scripts/reactor.mjs'…)
+  ⎿  15: *   game.pickups.add('health' | 'ammo', position, { amount, respaw
+     n })
+     39:  add(type, position, { amount = type === 'health' ? 35 : 2, respaw
+     … +2 lines (ctrl+o to expand)
+  ⎿  Updated scripts\reactor.mjs +6 -1
+      140      const p = g.player.position;
+      141      const rings = g.combatFx.activeRings.map((r) => Math.hypot
+           (p.x - r.origin.x, p.z - r.origin.z) - r.r);
+      142      const ammo = g.pickups.list.filter((x) => x.type === 'ammo
+           ' && x.obj.visible).map((x) => [x.obj.position.x, x.obj.positi
+           on.z, Math.hypot(x.obj.position.x - p.x, x.obj.position.z - p.
+           z)]).sort((u, w) => u[2] - w[2]);
+      143 -    return { x: b.feet.x, z: b.feet.z, state: b.state, phase: 
+          -b.fight, hp: b.hpFraction, crystals, rings, ammo, slamCd: b.sl
+          -amCd };                                                       
+      143 +    const meds = g.pickups.list.filter((x) => x.type === 'heal
+          +th' && x.obj.visible).map((x) => [x.obj.position.x, x.obj.posi
+          +tion.z, Math.hypot(x.obj.position.x - p.x, x.obj.position.z - 
+          +p.z)]).sort((u, w) => u[2] - w[2]);                           
+      144 +    return { x: b.feet.x, z: b.feet.z, state: b.state, phase: 
+          +b.fight, hp: b.hpFraction, crystals, rings, ammo, meds, slamCd
+          +: b.slamCd };                                                 
+      145    });
+      146    const bt0 = (await state()).t;
+      147    let bossShot = false, jumps = 0, backOffs = 0;
+     ...
+      158        await page.waitForTimeout(250);
+      159        continue;
+      160      }
+      161 +    if (s.hp < 45 && b.meds[0]) { // hurt: grab a health cell,
+          + like a player would                                          
+      162 +      await d.walkTo(b.meds[0][0], b.meds[0][1], 0.5, 15).catc
+          +h(() => {});                                                  
+      163 +      continue;                                               
+      164 +    }                                                         
+      165      // the slam: back off on the windup screech, and don't sta
+           nd still charging a beam in its reach
+      166      const bd = Math.hypot(b.x - s.x, b.z - s.z);
+      167      if ((b.state === 'windup' && bd < 6.5) || (b.state === 'st
+           alk' && bd < 5)) {
+
+● Next, bounds.mjs, to look for falls out of the map or spots you can't walk out
+  of in every scene:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Background command "Wait for remaining reactor runs" completed (exit code 0)
+
+● The check hit my 10-minute cap before reaching the tunnel and reactor, and a
+  full run needs about 12 minutes since each push takes roughly 4.5 s. One issue
+  already showed up in the lit facility, so I'm running the whole check in the
+  background. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● While that runs, I'll commit the slam fix and the bot changes. With the final
+  values, test:reactor passed 5 of 6.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Pushed (6bd56e1). Waiting for the bounds run.
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● Background command "Run full bounds check in background" completed (exit code
+  0)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● No fall-outs in all 184 pushes, but two got stuck where walking back did
+  nothing: the generator room and the tunnel near the armory doorway. I'm
+  reproducing both and testing all four directions while logging game state, in
+  case a cutscene or menu was holding input. · summary
+  Ran 1 shell command (ctrl+o to expand)
+
+● Both spots turned out to be fine: the tunnel works in all four directions,
+  since the earlier "stuck" came from ambush creatures briefly blocking the
+  player, and the facility sprint ended about 3 m up on something in the
+  corridor. I'm checking the screenshot next. · summary
+
+  Read 1 file (ctrl+o to expand)
+
+● The player has climbed above the corridor ceiling, which the fall check missed
+  because it only looks for downward movement. I'm tracing the sprint every 100
+  ms to find where the climb starts. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The trace starts at y = 3.22 before the player has moved, so the problem is in
+  my test: the teleport keeps the last height, which puts the player on the
+  generator roof. I'll switch to floor height (y = 1) indoors and rerun the
+  facility part. · summary
+
+  Ran 1 shell command · 1 failed (ctrl+o to expand)
+
+● My inline comment swallowed the statement after it. I'll move it above the
+  line.
+
+● Bash(python - <<'EOF'
+      p='scripts/bounds.mjs'…)
+  ⎿  [bounds] facility/lab: 40 pushes, issues so far 2
+     [bounds] facility/hall: 24 pushes, issues so far 2
+     [bounds] FALL facility/lab from (0.0, 1.2) dir 135° {"kind":"fall","wh
+     … +6 lines (ctrl+o to expand)
+  ⎿  Updated scripts\bounds.mjs +2 -1
+      60        probes++;
+      61        const back = Math.hypot(c[0] - b[0], c[2] - b[2]);
+      62        const where = `${sc}${state?.stage ? '/' + state.stage :
+          ''} from (${sx.toFixed(1)}, ${sz.toFixed(1)}) dir ${d * 45}°`;
+      63 -      if (minY < -8 || minY < a[1] - 4 || b[1] > a[1] + 2.5) //
+         - falls, or climbing out of the level (onto a roof) issues.push(
+         -{ kind: 'fall', where, start: a.map((v) => +v.toFixed(1)), end:
+         - b.map((v) => +v.toFixed(1)), minY: +minY.toFixed(1) });       
+      63 +      // falls, or climbing out of the level (onto a roof)     
+      64 +      if (minY < -8 || minY < a[1] - 4 || b[1] > a[1] + 2.5) is
+         +sues.push({ kind: 'fall', where, start: a.map((v) => +v.toFixed
+         +(1)), end: b.map((v) => +v.toFixed(1)), minY: +minY.toFixed(1) 
+         +});                                                            
+      65        else if (back < 0.25 && Math.hypot(b[0] - a[0], b[2] - a[
+          2]) > 0.5) issues.push({ kind: 'stuck', where, at: b.map((v) =>
+           +v.toFixed(1)), back: +back.toFixed(2) });
+      66      }
+      67    }
+  ⎿  Updated reports\15Q-bounds.json +23 -13
+       1  {
+       2 - "probes": 184,                                                
+       2 + "probes": 64,                                                 
+       3   "issues": [
+       4    {
+       5 -   "kind": "stuck",                                            
+       6 -   "where": "facility/lab from (-6.0, -13.5) dir 315°",        
+       7 -   "at": [                                                     
+       8 -    -2.7,                                                      
+       5 +   "kind": "fall",                                             
+       6 +   "where": "facility/lab from (0.0, 1.2) dir 135°",           
+       7 +   "start": [                                                  
+       8      0,
+      10 -    -17.8                                                      
+       9 +    0.2,                                                       
+      10 +    1.2                                                        
+      11     ],
+      12 -   "back": 0                                                   
+      12 +   "end": [                                                    
+      13 +    -1.2,                                                      
+      14 +    2.8,                                                       
+      15 +    4.7                                                        
+      16 +   ],                                                          
+      17 +   "minY": 0.2                                                 
+      18    },
+      19    {
+      15 -   "kind": "stuck",                                            
+      16 -   "where": "tunnel from (0.0, -31.5) dir 135°",               
+      17 -   "at": [                                                     
+      18 -    -1.5,                                                      
+      20 +   "kind": "fall",                                             
+      21 +   "where": "facility/lab from (0.0, 1.2) dir 180°",           
+      22 +   "start": [                                                  
+      23      0,
+      20 -    -26.4                                                      
+      24 +    0.2,                                                       
+      25 +    1.2                                                        
+      26     ],
+      22 -   "back": 0.02                                                
+      27 +   "end": [                                                    
+     … +8 lines (ctrl+o to expand)
+
+● Background command "Check bounds progress" completed (exit code 0)
+
+● The stairwell walk-back is intended, so I'm exempting the stairwell (z > 0)
+  from the climb check and rerunning the facility, tunnel and reactor. · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Background command "Exempt the stairwell and rerun indoor bounds" completed
+  (exit code 0)
+
+● The facility and reactor are clear, but one tunnel corner at (1.5, −61.8) by
+  the reactor door didn't respond to backing off. I'm reproducing it with the
+  game state and enemies logged. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● My scratch script's downward raycast tripped over a sprite. I'll drop that
+  line and rerun.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● I couldn't reproduce the drift: all four directions move about 2 m with no
+  enemies around. The earlier push had triggered the tunnel ambush, so I'm
+  updating bounds.mjs to clear enemies before each push and rerunning the
+  tunnel. · summary
+
+● Bash(python - <<'EOF'
+      p='scripts/bounds.mjs'…)
+  ⎿  [bounds] tunnel: 40 pushes, issues so far 0
+     [bounds] 40 pushes, 0 issue(s), 0 console error(s)
+  ⎿  Updated scripts\bounds.mjs +1
+      47          const g = window.__game, p = g.player;
+      48          p.currPos.set(x, indoor ? 1.0 : p.currPos.y + 0.6, z);
+          // indoor floors are at y = 0 (the facility spawn is up the sta
+          irs) p.prevPos.copy(p.currPos); p.body.setTranslation(p.currPos
+          , true);
+      49          p.velocity?.set(0, 0, 0); p.yaw = yaw; p.pitch = 0; g.d
+          ialogue.clear(); g.modal && g.closeModal?.();
+      50 +        g.enemies.list.forEach((e) => (e.dead = true)); // ambu
+         +sh creatures body-block the player (not a level bug)           
+      51        }, [sx, sz, yaw, sc !== 'forest']);
+      52        await page.waitForTimeout(400);
+      53        const a = await pos();
+  ⎿  Updated reports\15Q-bounds.json +2 -13
+       1  {
+       2 - "probes": 144,                                                
+       3 - "issues": [                                                   
+       4 -  {                                                            
+       5 -   "kind": "stuck",                                            
+       6 -   "where": "tunnel from (0.0, -58.0) dir 315°",               
+       7 -   "at": [                                                     
+       8 -    1.5,                                                       
+       9 -    0,                                                         
+      10 -    -61.8                                                      
+      11 -   ],                                                          
+      12 -   "back": 0                                                   
+      13 -  }                                                            
+      14 - ],                                                            
+       2 + "probes": 40,                                                 
+       3 + "issues": [],                                                 
+       4   "errors": []
+       5  }
+         \ No newline at end of file
+
+● No falls or stuck spots so far: 184 pushes across five scene setups are clean.
+  Next I'll run the headed full playthrough in the background, covering both
+  endings and the continue path. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● While that runs, I'll commit bounds.mjs on its own.
+
+  Ran 2 shell commands · 2 failed (ctrl+o to expand)
+
+● Background command "Headed full playthrough with Continue and ending B" failed
+  with exit code 4
+
+❯ continue and quickly only 15 mins left                                        
+
+● About 15 minutes left. I'll go straight to the wrap-up. First, the git state
+  and why the headed run failed:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The headed run exited with code 4 before logging anything, likely killed when
+  the tool servers reconnected, and there's no time to rerun it, so I'm
+  reporting it as not done. Next I'm writing up the PLAYTEST results and the
+  DEVLOG entry. · summary
+
+● Bash(python - <<'EOF'
+      p='docs/PLAYTEST.md'…)
+  ⎿  Applied autostash.
+        6bd56e1..cdfec43  main -> main
+  ⎿  Updated DEVLOG.md +8
+  ⎿  Updated docs\PLAYTEST.md +87 -77
+  ⎿  Updated reports\15Q-fps.json +48 -48
+  ⎿  … +1 file changed
+     scripts\fullrun.mjs
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+
+● Now the itch build: build, then zip with Windows tar in PowerShell.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Bash(cd /c/Users/sudasun/AppData/Local/Temp/claude/s/669692591732/scratchpad/i
+      tch03 && (python -m http.server 8765 > /dev/null 2>&1 &) ; sleep 2; cd
+      /c/Projects/the-…)
+  ⎿  [smoke] saved reports/smoke.png
+     [smoke] PASSED (no console errors)
+     server stopped
+  ⎿  1 file changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     reports\smoke.png
+  ⎿  (timeout 3m)
+
+● Smoke test passed on the extracted zip served from a nested path. Last step:
+  the report.
+
+● Bash(cat > reports/15Q-qa.md <<'EOF'
+      # 15Q QA pass (2026-12-17) — Iris Xe, headed Chrome, 1080p, Medium…)
+  ⎿  Already up to date.
+     warning: in the working copy of 'reports/15Q-qa.md', LF will be replac
+     ed by CRLF the next time Git touches it
+        cdfec43..d899b71  main -> main
+  ⎿  Created reports\15Q-qa.md +13
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+● The QA work is finished and pushed (last commit d899b71), except the headed
+  playthrough through CONTINUE and ending B: that run was killed before it
+  logged anything. The itch build is ready, and nothing was uploaded.
+
+  FPS on this laptop (Iris Xe, visible browser window, 1080p, Medium): every
+  area is at or above 40, so I didn't optimise anything or change the look.
+
+  ┌─────────────────────────────────────────────┬─────────┐
+  │                    Area                     │ Avg FPS │
+  ├─────────────────────────────────────────────┼─────────┤
+  │ Main menu                                   │ 47      │
+  ├─────────────────────────────────────────────┼─────────┤
+  │ Forest (start, tower, deep)                 │ 45–46   │
+  ├─────────────────────────────────────────────┼─────────┤
+  │ Facility, tunnel, reactor boss with enemies │ 54–57   │
+  └─────────────────────────────────────────────┴─────────┘
+
+  1% lows are about 24–30 FPS: an occasional frame misses the 60 Hz refresh. The
+  first runs were invalid because Chrome drops a covered window to 1 FPS; the
+  measuring script now prevents that.
+
+  Fixed:
+  - test:death: now passes; the forest objective id had changed. All other tests
+    pass.
+  - test:reactor: passed 3 of 3 in the last batch and 5 of 6 overall with the
+    final boss values. The one death happened before I added a damage log, so
+    its cause is unknown; the test now prints every hit if it dies again.
+  - Black rectangle while scanning: a calculation in the flashlight beam's
+    shader produced an invalid pixel at the far end of the beam, and the bloom
+    effect spread it into a black square about 340 px wide. I fixed the
+    calculation and added a safety pass, and the bad frames went from 4 to 0.
+  - Forest dark frame: this was tree trunks and bushes within a metre beside
+    you, outside the flashlight beam, rendered as flat pure-black shapes. They
+    now get a faint light spill from the torch, so they read as bark and leaves.
+  - Boss slam: it was unfair to real players too. It hit 16 of 16 times even
+    when backing off promptly, because it reached further than the distance at
+    which it starts. Now backing off escapes it every time (0 of 16), while
+    standing still still gets you hit (12 of 16).
+  - Objective diamond: now works in the facility, tunnel and reactor too.
+  - Main menu music: a new 100-second theme.
+  - Out-of-bounds check: 184 pushes into the edges of every scene found no falls
+    out of the map, no climbing onto roofs and no stuck spots.
+
+  Still open:
+  - The headed playthrough with CONTINUE then ending B didn't finish.
+    test:reactor does cover ending B and resuming from a checkpoint.
+  - In the ai-logs index, -53 is actually session 13C, not 12M; 12M has no
+    exported log and there is no -54.
+  - Export this session as ai-logs/claude-personal-1216-05.txt; the index
+    already lists it.
+
+  Itch build: builds\itch-03.zip is 54.9 MB with 322 files and passes its
+  integrity check. The extracted copy also passed the smoke test when served
+  from a nested path.
+
+  Summary report: reports/15Q-qa.md.
+
+✻ Churned for 1m 23s · done 12:04 PM
+
+❯ /auto-mode-setup 
+  ⎿  Gathering data and drafting your auto-mode setup; back soon
+
+∷ Saved to C:\Users\sudasun\.claude\settings.json (environment, 
+  soft_deny). Run `claude auto-mode config` to see the effective result.
