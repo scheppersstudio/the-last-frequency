@@ -24,6 +24,7 @@ import { GlowBatch } from './forest/glows.js';
 import { buildMoonShafts, buildHazeWall } from './forest/moonShafts.js';
 import { buildRocks } from './forest/rocks.js';
 import { weatherCar, litWindowTexture } from './forest/weathering.js';
+import { addSpill } from '../player/Flashlight.js';
 
 export { pathX };
 
@@ -511,6 +512,14 @@ export class ForestScene extends BaseScene {
     }
   }
 
+  /** Flashlight spill on the Lambert materials of a group (near-range only; impostor cards skipped). */
+  #spill(group) {
+    group.traverse((o) => {
+      if (!o.material || o.name === 'tree-impostors' || o.name === 'tree-shadows') return;
+      for (const m of [].concat(o.material)) addSpill(m);
+    });
+  }
+
   /** Point on the trail ~8 m ahead of the player: what the scanner beeps towards. */
   #guidePoint() {
     if (this.game.player.position.z < DOOR_Z + 6) return _guide.copy(this.hatchPos).setY(1);
@@ -990,6 +999,7 @@ export class ForestScene extends BaseScene {
       fixed,
     });
     trees.place(list);
+    this.#spill(trees.group); // flashlight spill on near trunks / needles (no flat black shapes beside the road)
     // colliders for every trunk the player can reach
     for (const t of list) {
       const inside = roadDist(t.x, t.z) < CORRIDOR + 1.2 || clearingMask(t.x, t.z) > 0.05;
@@ -1147,6 +1157,7 @@ export class ForestScene extends BaseScene {
       barkMat: this.barkMat, free: (x, z, r) => this.#free(x, z, r), zFrom, zTo, corridor: CORRIDOR, stumps: this.fixedStumps, logs: !this.models.fallen,
     });
     this.root.add(veg.group);
+    this.#spill(veg.group);
     for (const c of veg.colliders) {
       if (c.type === 'box') this.physics.addBox(c.position, c.size, c.quaternion);
       else this.physics.addCylinder(c.position, c.radius, c.height);

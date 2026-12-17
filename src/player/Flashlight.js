@@ -66,6 +66,7 @@ export class Flashlight {
     this.#updateSway(dt);
     this.#updateNear(dt);
     this.light.intensity = this.maxIntensity * k * this.near;
+    SPILL.uSpill.value = k;
     this.beam.material.uniforms.uK.value = k * (0.45 + 0.55 * this.near);
     this.dust.material.opacity = 0.4 * k;
     this.beam.visible = this.dust.visible = k > 0.01;
@@ -191,3 +192,37 @@ function dot() {
   g.fillRect(0, 0, 32, 32);
   return new THREE.CanvasTexture(c);
 }
+
+/** Flashlight spill: the faint light a torch throws on things right beside you, outside its beam. */
+export const SPILL = { uSpill: { value: 0 }, uSpillColor: { value: new THREE.Color(0xffe2bc).multiplyScalar(2.0) } };
+
+/**
+ * Adds the spill to a Lambert material (foliage, trunks): diffuse light from the eye that fades out
+ * between 0.6 and 4.5 m. Without it a trunk or bush beside the road, outside the narrow beam and the
+ * moonlight, renders as a flat pure-black low-poly shape (the "dark frame" at the edge of the view).
+ * Not a real light, so the held items and everything further away are unchanged.
+ */
+export function addSpill(mat) {
+  if (!mat?.isMeshLambertMaterial || mat.userData.spill) return;
+  mat.userData.spill = true;
+  const prev = mat.onBeforeCompile;
+  const key = mat.customProgramCacheKey;
+  mat.onBeforeCompile = function (sh, r) {
+    prev.call(this, sh, r);
+    Object.assign(sh.uniforms, SPILL);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uSpill;\nuniform vec3 uSpillColor;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        {
+          float sd = length(vViewPosition);
+          float sf = uSpill * (1.0 - smoothstep(0.6, 4.5, sd));
+          float face = 0.35 + 0.65 * abs(dot(normal, normalize(vViewPosition)));
+          reflectedLight.indirectDiffuse += BRDF_Lambert(diffuseColor.rgb) * uSpillColor * (sf * face);
+        }`);
+  };
+  mat.customProgramCacheKey = function () {
+    return `${key.call(this)}+spill`;
+  };
+  mat.needsUpdate = true;
+}
+
