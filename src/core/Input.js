@@ -2,6 +2,8 @@
  * Keyboard + mouse state with pointer lock.
  * Keys are tracked by KeyboardEvent.code (layout independent: 'KeyW', 'ShiftLeft', ...).
  */
+import { startGamepad } from './Gamepad.js';
+
 const MAX_MOUSE_DELTA = 250; // Chrome occasionally reports huge spikes under pointer lock
 
 export class Input {
@@ -51,6 +53,7 @@ export class Input {
     document.addEventListener('pointerlockerror', () => {
       for (const fn of this.lockListeners) fn(false);
     });
+    startGamepad(this); // controller support: the pad feeds the same key / mouse state
   }
 
   requestLock() {

@@ -817,3 +817,6 @@
 - The earlier test:reactor timeout was the radio switch holding Mara's Ending B line (fixed by Dilshan in e666c66), not this effect. Tests: test:cutscenes endingB PASS, test:reactor PASS (both endings → menu). reports/C4-endingB.mp4.
 - Ending A's network shot is still only in the stash "C4 endings + bot fixes (WIP, after deadline)", not applied.
 - **Pitch deck: two-endings slide** (slide 6, after The Choice): "How it ends", Ending A and Ending B side by side as looping clips (pitch/clips/13-ending-a, 14-ending-b, cut from reports/C3-endingA.mp4 and C4-endingB.mp4, ~1 MB each) with blue/red captions and speaker notes. pitch-shots check: all 12 slides OK (2/2 videos playing, min text 28 px, no overlap).
+
+## Controller support (18 Dec)
+- src/core/Gamepad.js (one hook line in Input.js): standard-mapping pads feed the existing key/mouse state, so every system works unchanged. L stick move, R stick look (curved, deadzone), RT shoot/charge, LT lure/stun, A jump/dodge/hold breath, B crouch, X interact/QTE, Y scanner, LB flashlight, RB radio (V), L3 sprint, D-pad weapons, Start pause. Menus still use the mouse. Controls/help list it. Checked with a simulated pad (moves + turns); smoke passes. Build: builds/itch-06.zip.

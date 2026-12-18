@@ -31,6 +31,7 @@ const CONTROLS = [
   ['F', 'Flashlight'], ['R', 'Radio scanner · hold on an Echo to tune'], ['V', 'Radio on / off · Mara only speaks when it is on (Echoes hear it)'],
   ['Left mouse', 'Shoot · hold to charge the cannon'], ['Right mouse', 'Scanner up: throw a lure · down: stun the tuned frequency'],
   ['E (quick-time)', 'Mash: break free / force a door · timed: dodge when the ring hits the mark'], ['1 / 2 · Wheel', 'Switch weapon'], ['Esc', 'Pause'], ['?', 'Help (pause)'],
+  ['Controller', 'L stick move · R stick look · RT shoot · LT lure / stun · A jump · B crouch · X interact / QTE · Y scanner · LB light · RB radio · L3 sprint · D-pad weapon · Start pause'],
 ];
 
 const _v = new THREE.Vector3();
