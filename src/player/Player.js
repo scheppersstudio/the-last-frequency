@@ -120,7 +120,8 @@ export class Player {
     // Crouch: C or Ctrl (C is the safe default: Ctrl+W closes the browser tab).
     this.crouching = on && (inp.isDown('KeyC') || inp.isDown('ControlLeft') || inp.isDown('ControlRight'));
     this.sprinting = on && moving && fwdAxis > 0 && !this.crouching && (inp.isDown('ShiftLeft') || inp.isDown('ShiftRight'));
-    const speed = this.crouching ? this.cfg.crouchSpeed : this.sprinting ? this.cfg.sprintSpeed : this.cfg.walkSpeed;
+    if (this.slowT > 0) this.slowT -= dt; // the Listener's scream: legs like lead for a moment
+    const speed = (this.crouching ? this.cfg.crouchSpeed : this.sprinting ? this.cfg.sprintSpeed : this.cfg.walkSpeed) * (this.slowT > 0 ? 0.45 : 1);
     const accel = this.grounded ? this.cfg.groundAccel : this.cfg.airAccel;
     const k = Math.min(1, accel * dt);
     this.velocity.x += (_wish.x * speed - this.velocity.x) * k;

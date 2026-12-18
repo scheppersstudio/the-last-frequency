@@ -41,6 +41,19 @@ export class HudExtras {
     this.hitT = 0;
   }
 
+  /** Screen blur (the boss's scream): px, fading out over ms. Only the 3D canvas, not the HUD. */
+  blur(px, ms = 1500) {
+    const c = this.game.renderer?.canvas ?? document.querySelector('canvas');
+    if (!c) return;
+    c.style.transition = 'none';
+    c.style.filter = `blur(${px.toFixed(1)}px) saturate(0.6)`;
+    void c.offsetWidth;
+    c.style.transition = `filter ${ms}ms ease-out`;
+    c.style.filter = 'blur(0px) saturate(1)';
+    clearTimeout(this.blurT);
+    this.blurT = setTimeout(() => (c.style.filter = ''), ms + 50);
+  }
+
   /** First-time teaching card: {keys: ['C'], text} or null. */
   tip(t) {
     const e = this.tipEl;

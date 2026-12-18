@@ -13,17 +13,29 @@ const CFG = {
   interference: 45, interferenceGain: 1.4,
 };
 /** Per phase (1..3): movement, slam rhythm, charges, shockwaves. */
+/**
+ * Per phase (1..3). Playtest: it was too slow and too easy to dodge. Now it closes in fast, lunges,
+ * mixes a 2-hit swipe combo, the slam (+ shockwave), charges and a scream; every attack is telegraphed
+ * 0.45–0.8 s (screech / roar + its veins and core flare). Phase 2 is clearly more aggressive.
+ *  windup: slam telegraph · swipe: swipe telegraph · atkCd: pause between melee attacks
+ */
 const PHASES = [
   null,
-  { speed: 2.4, windup: 1.0, slamCd: 2.6, waves: 1, charge: false },
-  { speed: 2.7, windup: 0.9, slamCd: 2.3, waves: 1, charge: false },
-  { speed: 3.5, windup: 0.85, slamCd: 1.7, waves: 2, charge: true }, // 15Q: 0.62 s could not be escaped
+  { speed: 3.1, windup: 0.8, swipe: 0.55, atkCd: 1.5, lungeCd: 6, chargeCd: 99, screamCd: 99, waves: 1, charge: false, scream: false },
+  { speed: 3.8, windup: 0.72, swipe: 0.5, atkCd: 1.05, lungeCd: 4.2, chargeCd: 7, screamCd: 13, waves: 1, charge: true, scream: true },
+  { speed: 4.4, windup: 0.66, swipe: 0.45, atkCd: 0.85, lungeCd: 3.4, chargeCd: 5.5, screamCd: 10, waves: 2, charge: true, scream: true },
 ];
 const HEAR = { walk: 16, sprint: 34, shot: 46, cannon: 60, land: 22, touch: 3.2 };
 // 15Q fairness: reach 2.7 → 2.2, radius 3.4 → 2.0 (max 4.2 m) and longer windups (the hit area reached 6.1 m, past the 4.4 m trigger:
 // backing off on the screech never escaped, 16/16 hits in a test; now it can be dodged, standing still still hurts)
-const SLAM = { range: 4.4, reach: 2.2, radius: 2.0, damage: 35, ring: 15, ringSpeed: 8.5, ringMax: 13, arc: 1.2 };
-const CHARGE = { speed: 11, max: 1.7, damage: 30, hit: 2.1, wind: 0.85, cd: 6, min: 6, maxDist: 17 };
+const SLAM = { range: 4.4, reach: 2.2, radius: 2.0, damage: 40, ring: 15, ringSpeed: 9, ringMax: 13, arc: 1.2 };
+/** Swipe combo: two claws, reach from its feet, half-angle of the arc. */
+const SWIPE = { range: 3.4, reach: 3.3, arc: 1.15, damage: [24, 20], gap: 0.42, knock: 4.5 };
+/** Lunge: a short leap at you from mid range; it ends in a swipe if it lands close. */
+const LUNGE = { min: 4.8, max: 9.5, wind: 0.5, speed: 10, time: 0.55, damage: 22, hit: 2.4 };
+/** Scream: it rears up (0.7 s), then a wall of noise: shake, blur, slow, a little damage. */
+const SCREAM = { wind: 0.7, range: 16, damage: 8, slow: 1.8, blur: 1.6 };
+const CHARGE = { speed: 12, max: 1.7, damage: 34, hit: 2.2, wind: 0.75, cd: 6, min: 6, maxDist: 17 };
 const CRYSTAL_HP = 34;
 /** Damage per hit: [weapon][part] (part: crystal | body). Only charged cannon beams really crack crystals. */
 const DMG = { cannon: { crystal: 13, body: 3 }, emitter: { crystal: 2.4, body: 0.5 } };
@@ -31,7 +43,7 @@ const DMG = { cannon: { crystal: 13, body: 3 }, emitter: { crystal: 2.4, body: 0
 const MOUNTS = [[-0.15, 0.8, 0.14, 0.25], [0.15, 0.6, 0.14, -0.2], [0, 0.9, -0.15, 3.14]];
 const BODY_SCALE = 1.6; // the procedural Listener body is 2.5 m; the boss is 4 m
 /** N2: it guards its chest while it attacks: crystals are covered (dim, glancing hits) in these states. */
-const COVERED = new Set(['rise', 'windup', 'slam', 'chargeWind', 'charge', 'dissolve']);
+const COVERED = new Set(['rise', 'windup', 'slam', 'swipe', 'lungeWind', 'lunge', 'chargeWind', 'charge', 'dissolve']);
 const JAM_TIME = 5;
 const COVER_DMG = 0.3; // a covered crystal takes this fraction (it can still be worn down)
 
@@ -71,6 +83,9 @@ const _q4 = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _one = new THREE.Vector3(1, 1, 1);
 const _s = new THREE.Vector3();
+const _s2 = new THREE.Vector3();
+const _q5 = new THREE.Quaternion();
+const _q6 = new THREE.Quaternion();
 const _c = new THREE.Color();
 
 /** Merges every mesh into its nearest ancestor in `keep` (the parts that animate): fewer draws. */
@@ -126,7 +141,7 @@ export class Boss extends Listener {
   static CFG = CFG;
   static KIND = 'boss';
   static STATE_CLIPS = {
-    rise: ['roar', 'idle'], deaf: ['hit', 'idle'], stalk: ['walk'], search: ['idle'], windup: ['attack'], slam: ['attack'], recover: ['idle'],
+    rise: ['roar', 'idle'], deaf: ['hit', 'idle'], stalk: ['run', 'walk'], swipe: ['attack'], lungeWind: ['roar', 'idle'], lunge: ['run', 'walk'], scream: ['roar', 'idle'], search: ['idle'], windup: ['attack'], slam: ['attack'], recover: ['idle'],
     roar: ['roar', 'idle'], chargeWind: ['roar', 'idle'], charge: ['run', 'walk'], stagger: ['hit', 'idle'], dissolve: ['hit', 'idle'],
   };
 
@@ -139,6 +154,11 @@ export class Boss extends Listener {
     this.heard = false;
     this.slamCd = 1.5;
     this.chargeCd = 2;
+    this.lungeCd = 3;
+    this.screamCd = 6;
+    this.stuckT = 0;
+    this.detourT = 0;
+    this.detour = new THREE.Vector3();
     this.staggerCd = 0;
     this.stepAcc = 0;
     this.lastFeet = this.feet.clone();
@@ -221,6 +241,14 @@ export class Boss extends Listener {
     this.shellMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.shellMesh.raycast = () => {};
     parent.add(this.shellMesh);
+    // N2c: an amber ring pulsing out of each exposed crystal (additive, camera-facing, one draw)
+    this.ringMesh = new THREE.InstancedMesh(new THREE.RingGeometry(0.82, 1, 40),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false, side: THREE.DoubleSide, toneMapped: false }), mounts.length);
+    this.ringMesh.frustumCulled = false;
+    this.ringMesh.renderOrder = 6;
+    this.ringMesh.raycast = () => {};
+    this.ringMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    parent.add(this.ringMesh);
     for (const [i, [x, y, z, ry, isBack = z < 0]] of mounts.entries()) {
       const pivot = new THREE.Object3D();
       if (glb) pivot.position.set(x * BODY_SCALE, 1.0 * BODY_SCALE + y * BODY_SCALE, z * BODY_SCALE);
@@ -234,7 +262,8 @@ export class Boss extends Listener {
       this.crystals.push({ i, hp: CRYSTAL_HP, pivot, hb, flash: 0, spin: i * 1.3, color: new THREE.Color(), back: isBack });
       this.hitboxes.push(hb);
       this.crystalMesh.setColorAt(i, new THREE.Color(1.2, 3.2, 5.5));
-      this.shellMesh.setColorAt(i, new THREE.Color(0.4, 1.1, 2.2));
+      this.shellMesh.setColorAt(i, new THREE.Color(2.4, 0.9, 0.12));
+      this.ringMesh.setColorAt(i, new THREE.Color(0, 0, 0));
     }
   }
 
@@ -362,11 +391,22 @@ export class Boss extends Listener {
     const g = this.game;
     if (state === 'roar' || state === 'chargeWind') this.roared = false;
     if (state === 'slam') this.slammed = false;
+    if (state === 'swipe') this.swiped = 0;
+    if (state === 'scream') {
+      this.screamed = false;
+      events.emit('sfx', { name: 'listener_roar', position: this.feet.clone(), volume: 0.6 });
+    }
+    if (state === 'lungeWind') {
+      this.game.audio.screech(0.22);
+      events.emit('sfx', { name: 'listener_breath_loop', position: this.feet.clone(), volume: 0.8 });
+    }
+    // telegraph glow: veins + core flare through every wind-up
+    this.veinOverride = ['windup', 'lungeWind', 'chargeWind', 'scream'].includes(state) ? 3.2 : null;
     if (state === 'windup') {
-      this.game.audio.screech(0.15);
+      this.game.audio.screech(this.attack === 'swipe' ? 0.22 : 0.15);
       this.dodged = false;
       // N2: a timed dodge when you are inside its reach (Space: a sidestep out of the slam)
-      if (this.#playerDist() < SLAM.range + 1) {
+      if (this.attack !== 'swipe' && this.#playerDist() < SLAM.range + 1) {
         const w = PHASES[this.fight].windup;
         g.qte?.timed({
           key: 'Space', label: 'DODGE', window: w * 0.95,
@@ -381,6 +421,33 @@ export class Boss extends Listener {
       }
     }
     void g;
+  }
+
+  /**
+   * Never stand still against geometry: walking (stalk / search walk) but moving < 30 % of its speed for
+   * 0.45 s = stuck (a console, a pillar, the railing). It turns along the ring (tangent, away from the
+   * pit) for 0.9 s; if that is blocked too, the other way. Charges/lunges end on their own.
+   */
+  #unstick(dt) {
+    if (this.state !== 'stalk' || this.speed < 0.8) {
+      this.stuckT = 0;
+      return;
+    }
+    const moved = this.feet.distanceTo(this.lastFeet) / dt;
+    this.stuckT = moved < this.speed * 0.3 ? this.stuckT + dt : Math.max(0, this.stuckT - dt * 2);
+    if (this.stuckT < 0.45) return;
+    this.stuckT = 0;
+    const a = this.arena;
+    const c = a?.center ?? this.feet;
+    const out = _p.subVectors(this.feet, c).setY(0).normalize();
+    const tangent = _w.set(-out.z, 0, out.x);
+    const toT = _d.subVectors(this.target, this.feet).setY(0);
+    const side = tangent.dot(toT) >= 0 ? 1 : -1;
+    this.detourFlip = !this.detourFlip;
+    const s = this.detourFlip ? side : -side;
+    this.detour.copy(tangent).multiplyScalar(s).addScaledVector(out, a && this.feet.distanceTo(c) < a.ringR ? 0.5 : -0.3).normalize();
+    this.detourT = 0.9;
+    events.emit('boss:unstick', { position: this.feet.clone() });
   }
 
   /** On the ring walkway: head for a point round the pit instead of straight across it. */
@@ -402,6 +469,9 @@ export class Boss extends Listener {
     this.slamCd -= dt;
     this.chargeCd -= dt;
     this.staggerCd -= dt;
+    this.lungeCd -= dt;
+    this.screamCd -= dt;
+    this.detourT -= dt;
     if (this.jamT > 0) this.jamT -= dt;
     const toPlayer = _to.subVectors(g.player.position, this.feet).setY(0);
     // Mara calls the openings (first time it is open, then after it stops guarding)
@@ -452,14 +522,26 @@ export class Boss extends Listener {
         if (sensed) this.target.copy(g.player.position);
         const toTarget = _d.subVectors(this.target, this.feet).setY(0);
         const close = dist < SLAM.range && this.lastSeen < 2.5;
+        const knows = this.lastSeen < 1.5;
         if (close && this.slamCd <= 0) {
+          // up close: mostly the swipe combo (fast), sometimes the slam (+ shockwave)
+          this.attack = dist < SWIPE.range && Math.random() < 0.65 ? 'swipe' : 'slam';
           this.setState('windup');
           return { move: 0, face: toPlayer };
         }
-        if (P.charge && this.chargeCd <= 0 && this.lastSeen < 1.5 && dist > CHARGE.min && dist < CHARGE.maxDist) {
+        if (P.scream && this.screamCd <= 0 && knows && dist < SCREAM.range && dist > 3) {
+          this.setState('scream');
+          return { move: 0, face: toPlayer };
+        }
+        if (P.charge && this.chargeCd <= 0 && knows && dist > CHARGE.min && dist < CHARGE.maxDist && Math.random() < 0.5) {
           this.setState('chargeWind');
           return { move: 0, face: toPlayer };
         }
+        if (this.lungeCd <= 0 && knows && dist > LUNGE.min && dist < LUNGE.max && this.#clearTo(g.player.position)) {
+          this.setState('lungeWind');
+          return { move: 0, face: toPlayer };
+        }
+        if (this.detourT > 0) return { move: P.speed * 0.8, face: this.detour };
         if (toTarget.length() < 1.6 && this.lastSeen > 1.2) {
           this.setState('search');
           return { move: 0, face: null };
@@ -485,9 +567,55 @@ export class Boss extends Listener {
         this.yaw += Math.sin(this.stateTime * 1.7) * dt * 0.9; // sweeping its head
         return { move: 0, face: null };
       }
-      case 'windup':
-        if (this.stateTime > P.windup) this.setState('slam');
-        return { move: 0, face: this.stateTime < P.windup * 0.4 ? toPlayer : null }; // commits early: a sidestep can work
+      case 'windup': {
+        const w = this.attack === 'swipe' ? P.swipe : P.windup;
+        if (this.stateTime > w) this.setState(this.attack === 'swipe' ? 'swipe' : 'slam');
+        // tracks you for the first part of the telegraph, then commits: a sidestep / backstep works
+        return { move: this.attack === 'swipe' && dist > 2.2 ? 1.2 : 0, face: this.stateTime < w * 0.55 ? toPlayer : null };
+      }
+      case 'swipe': {
+        // two claws: the first at once, the second 0.42 s later (re-aimed a little)
+        if (!this.swiped && this.stateTime >= 0) this.#swipe(0);
+        if (this.swiped === 1 && this.stateTime > SWIPE.gap) this.#swipe(1);
+        if (this.stateTime > SWIPE.gap + 0.35) {
+          this.slamCd = P.atkCd;
+          this.setState('recover');
+        }
+        return { move: this.stateTime < SWIPE.gap ? 1.4 : 0, face: this.stateTime < SWIPE.gap * 0.8 ? toPlayer : null };
+      }
+      case 'lungeWind':
+        if (this.stateTime > LUNGE.wind) {
+          this.lungeDir = toPlayer.clone().normalize();
+          this.yaw = Math.atan2(this.lungeDir.x, this.lungeDir.z);
+          this.lungeHit = false;
+          this.setState('lunge');
+        }
+        return { move: 0, face: toPlayer };
+      case 'lunge': {
+        if (!this.lungeHit && dist < LUNGE.hit) {
+          this.lungeHit = true;
+          g.health.damage(LUNGE.damage, this);
+          g.player.velocity?.addScaledVector(this.lungeDir, 5).setY(2.5);
+          g.shake(0.6);
+          events.emit('sfx', { name: 'listener_slam', position: this.feet.clone() });
+        }
+        if (this.stateTime > LUNGE.time || this.lungeHit) {
+          this.lungeCd = P.lungeCd;
+          // landed close: straight into the swipe
+          if (dist < SWIPE.range && this.slamCd <= 0.6) {
+            this.attack = 'swipe';
+            this.setState('windup');
+            this.stateTime = P.swipe * 0.45; // a shorter telegraph after a lunge (still visible)
+          } else this.setState('recover');
+          return { move: 0, face: null };
+        }
+        this.yaw = Math.atan2(this.lungeDir.x, this.lungeDir.z);
+        return { move: LUNGE.speed, face: null };
+      }
+      case 'scream':
+        if (!this.screamed && this.stateTime > SCREAM.wind) this.#scream();
+        if (this.stateTime > SCREAM.wind + 0.9) this.setState('stalk');
+        return { move: 0, face: toPlayer };
       case 'slam':
         if (!this.slammed) this.#slam();
         if (this.fight >= 3 && !this.secondRing && this.stateTime > 0.45) {
@@ -497,7 +625,7 @@ export class Boss extends Listener {
         if (this.stateTime > 0.8) this.setState('recover');
         return { move: 0, face: null };
       case 'recover':
-        if (this.stateTime > (this.fight >= 3 ? 0.7 : 1.0)) this.setState('stalk');
+        if (this.stateTime > (this.fight >= 3 ? 0.45 : this.fight >= 2 ? 0.6 : 0.85)) this.setState('stalk');
         return { move: 0, face: null };
       case 'chargeWind':
         if (!this.roared && this.stateTime > 0.15) {
@@ -547,12 +675,59 @@ export class Boss extends Listener {
     }
   }
 
+  /** One claw of the combo: an arc in front of it (back off or step behind it). */
+  #swipe(n) {
+    const g = this.game;
+    this.swiped = n + 1;
+    const p = g.player.position;
+    const to = _w.subVectors(p, this.feet).setY(0);
+    const d = to.length();
+    const fwd = _d.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    const ang = Math.acos(THREE.MathUtils.clamp(to.dot(fwd) / (d || 1), -1, 1));
+    events.emit('sfx', { name: 'listener_slam', position: this.feet.clone(), volume: 0.55 });
+    g.shake(0.2);
+    if (d < SWIPE.reach && ang < SWIPE.arc && p.y - this.feet.y < 2.5) {
+      g.health.damage(SWIPE.damage[n], this);
+      g.player.velocity?.addScaledVector(to.normalize(), SWIPE.knock).setY(1.5);
+      g.shake(0.55);
+      events.emit('enemy:strike', { enemy: this });
+    }
+  }
+
+  /** The scream: rears up, then a wall of noise — shake, blurred view, slowed, a little damage. */
+  #scream() {
+    const g = this.game;
+    this.screamed = true;
+    this.screamCd = PHASES[this.fight].screamCd;
+    events.emit('boss:roar', { position: this.feet.clone() });
+    events.emit('boss_roar', { position: this.feet.clone(), phase: this.fight, scream: true });
+    g.audio.staticBurst(1.4, 0.35, 900);
+    const d = this.#playerDist();
+    if (d > SCREAM.range) return;
+    const k = 1 - d / SCREAM.range;
+    g.shake(0.4 + 0.5 * k);
+    g.hudx?.blur?.(4 + 6 * k, SCREAM.blur * 1000);
+    g.player.slowT = SCREAM.slow * (0.5 + 0.5 * k);
+    if (d < SCREAM.range * 0.6) g.health.damage(SCREAM.damage, this);
+  }
+
+  /** Straight line to `to` free of walls / railings / consoles (lunges and charges need room). */
+  #clearTo(to) {
+    const g = this.game;
+    _p.copy(this.feet).setY(this.feet.y + 1.2);
+    _w.subVectors(to, this.feet).setY(0);
+    const len = _w.length();
+    if (len < 0.1) return true;
+    const hit = g.physics.castRay(_p, _w.divideScalar(len), len, this.collider, (c) => c.handle !== g.player.collider.handle && !g.enemies.ownsCollider(c));
+    return !hit;
+  }
+
   /** Overhead slam: hits hard in front of it, then the shockwave runs along the floor. */
   #slam() {
     const g = this.game;
     this.slammed = true;
     this.secondRing = false;
-    this.slamCd = PHASES[this.fight].slamCd;
+    this.slamCd = PHASES[this.fight].atkCd + 0.6;
     const fwd = _d.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     const at = this.feet.clone().addScaledVector(fwd, SLAM.reach);
     const p = g.player.position;
@@ -585,6 +760,7 @@ export class Boss extends Listener {
     this.lastFeet.copy(this.feet);
     super.fixedUpdate(dt);
     if (this.dead) return;
+    this.#unstick(dt);
     // shockwave contact: on the ground inside the arc as the front passes (jump it or step aside)
     const g = this.game;
     const p = g.player.position;
@@ -621,12 +797,18 @@ export class Boss extends Listener {
     const im = this.crystalMesh;
     if (!im) return;
     const sh = this.shellMesh;
+    const rings = this.ringMesh;
+    // ring billboard: the camera's rotation brought into the crystals' parent space
+    const par = im.parent;
+    const ringQ = par.getWorldQuaternion(_q5).invert().multiply(this.game.camera.getWorldQuaternion(_q6));
+    const ringScale = 1 / par.getWorldScale(_s2).x;
     const open = this.exposed;
     const marks = [];
     for (const c of this.crystals) {
       if (c.hp <= 0) {
         im.setMatrixAt(c.i, _m4.makeScale(0, 0, 0));
         sh?.setMatrixAt(c.i, _m4);
+        rings?.setMatrixAt(c.i, _m4);
         continue;
       }
       c.flash = Math.max(0, c.flash - dt * 4);
@@ -635,10 +817,20 @@ export class Boss extends Listener {
       // N2: exposed = a strong pulse (fast when jammed); covered = dim and still
       c.open = THREE.MathUtils.damp(c.open ?? 1, open ? 1 : 0, 8, dt);
       const pulse = 0.5 + 0.5 * Math.sin(t * (this.jamT > 0 ? 11 : 6) + c.i * 2.1);
+      // N2c colours: exposed = white-hot core in a hot amber outline (pops against the blue body and
+      // the white core light); covered = a dim blue stone like the rest of it. Cracks redden the amber.
       const k = (0.35 + c.open * (0.85 + pulse * 0.7)) * flick + c.flash * 2;
-      im.setColorAt(c.i, c.color.setRGB((0.9 + dmg * 1.9) * k, (2.4 - dmg * 1.05) * k, (4.1 - dmg * 2.2) * k));
-      const ks = c.open * (0.45 + pulse * 0.75) + c.flash * 0.8;
-      sh?.setColorAt(c.i, _c.setRGB((0.35 + dmg * 1.2) * ks, (1.1 - dmg * 0.4) * ks, 2.3 * ks * (1 - dmg * 0.5)));
+      const o = c.open;
+      im.setColorAt(c.i, c.color.setRGB(
+        (0.35 + o * (3.0 + dmg * 0.6)) * k, (0.7 + o * (1.9 - dmg * 0.9)) * k, (1.3 + o * (0.2 - dmg * 0.1)) * k * (1 - o * 0.55)));
+      const ks = o * (0.55 + pulse * 0.85) + c.flash * 0.8;
+      sh?.setColorAt(c.i, _c.setRGB(2.6 * ks, (0.95 - dmg * 0.45) * ks, 0.12 * ks));
+      // the pulsing ring: grows out of the crystal and fades, facing the camera
+      if (rings) {
+        const ph = (t * 1.1 + c.i * 0.33) % 1;
+        rings.setColorAt(c.i, _c.setRGB(2.2, 0.8 - dmg * 0.3, 0.1).multiplyScalar(o * (1 - ph) * 0.9));
+        rings.setMatrixAt(c.i, _m4.compose(c.pivot.position, ringQ, _s.setScalar((0.28 + ph * 0.45) * ringScale)));
+      }
       c.spin += dt * 1.2;
       _e.set(c.pivot.rotation.x, c.pivot.rotation.y + c.spin, 0);
       im.setMatrixAt(c.i, _m4.compose(c.pivot.position, _q4.setFromEuler(_e), _one));
@@ -654,6 +846,10 @@ export class Boss extends Listener {
     if (sh) {
       sh.instanceMatrix.needsUpdate = true;
       if (sh.instanceColor) sh.instanceColor.needsUpdate = true;
+    }
+    if (rings) {
+      rings.instanceMatrix.needsUpdate = true;
+      if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
     }
     this.game.hudx?.setMarkers(marks);
   }
@@ -674,6 +870,7 @@ export class Boss extends Listener {
       stalk: ['patrol', realT], search: ['search', realT], charge: ['patrol', realT],
       windup: ['attack', realT], slam: ['attack', w + realT], recover: ['idle', realT],
       stagger: ['stunned', realT], deaf: ['stunned', realT], dissolve: ['dissolve', realT],
+      swipe: ['attack', w + realT], lungeWind: ['detect', realT], lunge: ['patrol', realT], scream: ['detect', realT],
     }[real] ?? [real, realT];
     const prevW = C.attackWindup;
     C.attackWindup = w;

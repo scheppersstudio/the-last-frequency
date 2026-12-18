@@ -13,9 +13,9 @@
 @keyframes n2ring { 0% { opacity: 1; transform: scale(0.5); } 100% { opacity: 0; transform: scale(1.6); } }
 .n2-flash { position: fixed; inset: 0; background: #f4f9ff; opacity: 0; pointer-events: none; z-index: 4; mix-blend-mode: screen; }
 .n2-marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.n2-mark { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border: 2px solid rgba(143, 211, 255, 0.85);
-  box-shadow: 0 0 8px rgba(120, 200, 255, 0.8); animation: n2pulse 0.9s ease-in-out infinite; }
-.n2-mark.hot { border-color: #fff; }
+.n2-mark { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border: 2px solid rgba(255, 170, 60, 0.95);
+  box-shadow: 0 0 8px rgba(255, 150, 40, 0.9); animation: n2pulse 0.9s ease-in-out infinite; }
+.n2-mark.hot { border-color: #fff; box-shadow: 0 0 12px rgba(255, 190, 90, 1); }
 @keyframes n2pulse { 50% { opacity: 0.45; } }
 .n2-noise { position: absolute; left: 24px; bottom: 140px; display: flex; align-items: center; gap: 8px; opacity: 0.85;
   font-size: 12px; letter-spacing: 0.18em; color: var(--ui-dim, #8aa); }
