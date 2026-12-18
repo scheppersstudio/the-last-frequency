@@ -799,3 +799,8 @@
 - **Door:** "FORCE THE DOOR" uses the same ring, with hands straining (small punches + tremble). Dodges roll the camera to the side.
 - **Clip:** `scripts/qte-clip.mjs` → `reports/QTE-grab.webm` + frames (`QTE-grab-*.png`, `QTE-dodge.png`).
 - **Tests (QTE polish):** smoke, stealth, tunnel pass; reactor's boss fight passes (boss down in 19 s). facility and the end of reactor fail on F1's radio switch (Mara lines wait for the radio, "expected both MARA facility lines", "r_mara_08 finished"): the facility/reactor bots need the radio on (scripts/lib/radioBot.mjs), not a QTE issue. stealth.mjs keeps the scanner on a moving Echo while tuning (the F1 radio noise draws it). Fixed: the struggle no longer turns the player 0.35 s after release (it overrode where the player/bot had turned).
+
+## 2026-12-18 · fix: Heart lines ignore radio switch + bots use radio (Dilshan PC)
+- `RadioSwitch.blocks()` never blocks in the reactor (THE HEART) or the epilogue: Mara is there as a hologram, so r_mara_06/07/08, the choice and the endings play like cutscene lines. One condition, no other change to the radio code.
+- facility.mjs and reactor.mjs start `scripts/lib/radioBot.mjs` (V on INCOMING SIGNAL, off afterwards) like the laptop's bots. facility.mjs counts Mara lines the gate dropped or held because the radio was off (non-STORY lines are dropped by design).
+- Tests: facility, reactor, stealth, smoke pass (reactor #2 + fullrun after the push, see the report).

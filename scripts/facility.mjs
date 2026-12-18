@@ -9,6 +9,7 @@
 import { preview } from 'vite';
 import { chromium } from 'playwright';
 import { makeDriver } from './lib/drive.mjs';
+import { startRadioBot } from './lib/radioBot.mjs';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -21,6 +22,7 @@ const shot = (n) => resolve(root, `reports/${n}.png`);
 const server = await preview({ root, preview: { port: 4189, strictPort: false, open: false }, logLevel: 'warn' });
 const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+startRadioBot(page); // F1: V when Mara has a line (INCOMING SIGNAL), off again afterwards
 const errors = [];
 page.on('console', (m) => m.type() === 'error' && errors.push(`console.error: ${m.text()}`));
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
@@ -111,7 +113,9 @@ try {
   // record objectives and subtitles by wrapping the game's own calls
   await page.evaluate(() => {
     const g = window.__game;
-    window.__log = { objectives: [], lines: [] };
+    window.__log = { objectives: [], lines: [], gated: [] };
+    // F1: with the radio off Mara's non-STORY lines are dropped by the gate: they still count as reached
+    window.__events?.on('dialogue:gated', ({ speaker, reason }) => speaker === 'MARA' && /radio/.test(reason ?? '') && window.__log.gated.push(reason));
     const set = g.objectives.set.bind(g.objectives);
     g.objectives.set = (id, text, title) => { const r = set(id, text, title); window.__log.objectives.push([id, g.objectives.current?.title ?? title]); return r; };
     const say = g.ui.setSubtitle.bind(g.ui);
@@ -198,8 +202,9 @@ try {
     at = Math.max(at, i);
   }
   for (const [sp, text] of log.lines) if (!sp) errors.push(`subtitle without speaker: ${text}`);
-  for (const sp of ['MARA', 'ELIAS', 'THE LOST', 'UNKNOWN']) if (!log.lines.some((l) => l[0] === sp)) errors.push(`no ${sp} line heard`);
-  if (log.lines.filter((l) => l[0] === 'MARA').length < 2) errors.push('expected both MARA facility lines');
+  const mara = log.lines.filter((l) => l[0] === 'MARA').length + log.gated.length; // heard, or held/dropped by the radio switch
+  for (const sp of ['ELIAS', 'THE LOST', 'UNKNOWN']) if (!log.lines.some((l) => l[0] === sp)) errors.push(`no ${sp} line heard`);
+  if (mara < 2) errors.push(`expected both MARA facility lines (heard or radio-gated), got ${mara}`);
   if (log.wakes > 0) errors.push('a sleeper woke while the player crept past');
   if (log.sleepers < 3) errors.push(`expected sleepers in the containment tubes, got ${log.sleepers}`);
   for (const k of ['facility_corridor_wave1', 'facility_corridor_clear', 'facility_lab_clear']) if (s.m[k] === undefined) errors.push(`milestone ${k} missing`);

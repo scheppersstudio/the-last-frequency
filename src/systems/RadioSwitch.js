@@ -51,7 +51,8 @@ export class RadioSwitch {
 
   /** Mara's lines are blocked right now. */
   blocks() {
-    return this.ready && !this.on;
+    // in the Heart (reactor, endings) Mara is there as a hologram: her lines are like cutscene lines
+    return this.ready && !this.on && !['reactor', 'epilogue'].includes(this.game?.scenes?.currentKey);
   }
 
   /** Forest: the radio was picked up; first contact plays with it on, then it clicks off. */
