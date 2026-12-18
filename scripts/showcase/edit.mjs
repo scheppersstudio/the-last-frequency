@@ -12,7 +12,7 @@ const B = resolve(root, 'builds/showcase');
 const RAW = resolve(B, 'raw'), P = resolve(B, 'pieces'), CARDS = resolve(B, 'cards');
 const SFX = resolve(root, 'public/assets/audio/sfx');
 mkdirSync(P, { recursive: true });
-const OUT = resolve(B, 'the-last-frequency-showcase.mp4');
+const OUT = resolve(B, process.env.OUTFILE ?? 'the-last-frequency-showcase.mp4');
 const F = 0.4; // crossfade
 const TARGET = 180; // s, exactly
 const ff = (args) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { stdio: 'inherit' });
@@ -72,19 +72,15 @@ const EDL = [
   // 8 boss: the Listener (filled from the boss markers)
   ...BOSS,
   // 9 the Heart: Mara's hologram, the choice cards
-  ['heartA', 'heart', 0.3, 4.0],
+  ['heartB', 'heart', 0.3, 4.0],
   ['glitch'],
-  ['heartA', 'cards', 1.4, 'pick+0.6'],
-  // 10 Ending A (dawn, colour, birds, the town lights, the silent radio), Ending B (the tubes open, the
-  // creature under the grate, "Something is waking."), the end title
-  ['heartA', 'ending', 4.0, 3.2],
-  ['heartA', 'ending', 17.0, 3.6],
-  ['heartA', 'ending', 36.0, 3.0],
-  ['heartA', 'ending', 42.2, 2.6],
-  ['glitch', 0.4],
-  ['heartB', 'ending', 0.5, 3.6],
-  ['heartB', 'ending', 11.6, 6.2],
-  ['heartB', 'ending', 25.0, 2.6],
+  ['heartB', 'cards', 1.4, 'pick+0.6'],
+  // 10 Ending B: the tubes open, Mara's last words, the creature under the grate, "Something is waking."
+  ['heartB', 'ending', 0.5, 5.6],
+  ['heartB', 'ending', 6.6, 5.0],
+  ['heartB', 'ending', 11.6, 6.4],
+  ['heartB', 'ending', 19.8, 3.4],
+  ['heartB', 'ending', 24.6, 3.2],
   ['card', 'final', 'fit', { sfx: 'title_sting_2049.mp3' }],
 ];
 
@@ -156,7 +152,7 @@ for (let i = 1; i < n; i++) {
 const total = TARGET;
 if (Math.abs(total0 - TARGET) > 0.05) throw new Error(`cut is ${total0.toFixed(2)} s, not ${TARGET}: set the end card to ${(pieces.at(-1).d + TARGET - total0).toFixed(2)} s`);
 const fc = [...vf, ...af, `${lv}eq=contrast=1.07:saturation=0.9:gamma=1.03,colorbalance=bs=0.04:rs=-0.015,vignette=PI/5,noise=alls=4:allf=t,drawbox=y=0:w=iw:h=96:c=black:t=fill,drawbox=y=ih-96:w=iw:h=96:c=black:t=fill,fade=in:st=0:d=0.5,fade=out:st=${(total - 1).toFixed(2)}:d=1,format=yuv420p[vo]`,
-  `${la}loudnorm=I=-14:TP=-2:LRA=11,alimiter=limit=0.8,afade=out:st=${(total - 1.2).toFixed(2)}:d=1.2,aresample=48000[ao]`].join(';');
+  `${la}loudnorm=I=-14:TP=-2:LRA=11,volume=-1.2dB,alimiter=limit=0.8,afade=out:st=${(total - 1.2).toFixed(2)}:d=1.2,aresample=48000[ao]`].join(';');
 let t = 0;
 pieces.forEach((p, i) => { t -= fin[i]; console.log(`[edit] ${t.toFixed(1).padStart(6)}  ${p.d.toFixed(1).padStart(5)}  ${p.label}`); t += p.d; });
 console.log(`[edit] total ${total.toFixed(1)} s from ${n} pieces`);
