@@ -460,6 +460,7 @@ export class ForestScene extends BaseScene {
     g.objectives.complete('the-call');
     // The radio comes up in the left hand for her first full line, then goes back down.
     g.viewModel.holdRadio('call', true);
+    g.radio?.beginContact(); // F1: first contact plays with the radio on, then it clicks off (V)
     g.dialogue.clear();
     g.dialogue.play('f_mara_01', { onEnd: () => g.viewModel.holdRadio('call', false) });
     g.dialogue.play('f_elias_01');
@@ -473,6 +474,7 @@ export class ForestScene extends BaseScene {
       },
     });
     g.dialogue.play('c2_mara_close');
+    g.dialogue.play('f1_mara_radio');
     g.dialogue.play('f_mara_02');
     if (!this.emitterTaken) g.dialogue.play('n_gun_reveal');
   }

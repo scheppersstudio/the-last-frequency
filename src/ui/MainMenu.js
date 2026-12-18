@@ -28,7 +28,7 @@ const TIPS = [
 const CONTROLS = [
   ['W A S D', 'Move'], ['Mouse', 'Look'], ['Arrow keys', 'Look (keyboard)'], ['Shift', 'Sprint'], ['Space', 'Jump'],
   ['C / Ctrl', 'Crouch (move silently)'], ['E', 'Interact · hide / leave a hiding spot'], ['Space (hidden)', 'Hold your breath'],
-  ['F', 'Flashlight'], ['R', 'Radio scanner · hold on an Echo to tune'],
+  ['F', 'Flashlight'], ['R', 'Radio scanner · hold on an Echo to tune'], ['V', 'Radio on / off · Mara only speaks when it is on (Echoes hear it)'],
   ['Left mouse', 'Shoot · hold to charge the cannon'], ['Right mouse', 'Scanner up: throw a lure · down: stun the tuned frequency'],
   ['E (mash) / Space', 'Break free of a grab / dodge'], ['1 / 2 · Wheel', 'Switch weapon'], ['Esc', 'Pause'], ['?', 'Help (pause)'],
 ];

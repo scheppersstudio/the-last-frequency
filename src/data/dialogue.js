@@ -153,6 +153,10 @@ export const DIALOGUE = {
   c2_log_mara: { speaker: 'MARA', radio: true, text: "The network is failing. If no one holds it, everything goes quiet. I'm going in, Dad. Don't come looking." }, // recorded log, 2046
   c2_mara_years: { speaker: 'MARA', radio: true, text: 'Dad… it’s been so long. I can’t feel time in here.' },
   c2_mara_close: { speaker: 'MARA', radio: true, text: "I can only reach you because you're close. Follow my frequency." },
+  // F1: the radio switch (V)
+  f1_mara_radio: { speaker: 'MARA', radio: true, text: "When they're near, switch me off. They hunt the static." },
+  f1_elias_radio_1: { speaker: 'ELIAS', radio: false, text: "Turn the radio on... she might be there." },
+  f1_elias_radio_2: { speaker: 'ELIAS', radio: false, text: "Something's coming through. The radio." },
   // N4 forest frequency moment (src/scenes/forest/relay.js)
   n4_stone_elias: { speaker: 'ELIAS', radio: false, text: 'Eighty-eight point six. Painted fresh. Somebody wanted this found.' },
   n4_relay_elias: { speaker: 'ELIAS', radio: false, text: "The ranger's relay. There's still a signal in it." },

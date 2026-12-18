@@ -150,4 +150,7 @@ export const VO = {
   c2_log_mara: { tag: '[calm, decided, steady pace, a quiet tape recording]', hero: true },
   c2_mara_years: { tag: '[weak, fragile, emotional, close to tears, after years apart]', hero: true },
   c2_mara_close: { tag: '[weak but urgent, pushing through the static]', hero: true },
+  f1_mara_radio: { tag: '[whispered, urgent, through static]', hero: true },
+  f1_elias_radio_1: { tag: '[quiet, hopeful, to himself]' },
+  f1_elias_radio_2: { tag: '[low, alert, under his breath]' },
 };

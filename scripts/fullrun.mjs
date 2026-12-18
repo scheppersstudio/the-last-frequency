@@ -12,6 +12,7 @@ import { preview } from 'vite';
 import { chromium } from 'playwright';
 import { existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { startRadioBot } from './lib/radioBot.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 if (!existsSync(resolve(root, 'dist/index.html'))) {
@@ -34,6 +35,7 @@ const server = await preview({ root, preview: { port: 4193, strictPort: false, o
 // HEADED=1: a visible browser window (real GPU path, as a player sees it)
 const browser = await chromium.launch({ headless: !process.env.HEADED, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--disable-features=CalculateNativeWinOcclusion'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+startRadioBot(page); // F1: V when Mara has a line
 const errors = [];
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 page.on('pageerror', (e) => errors.push(e.message));

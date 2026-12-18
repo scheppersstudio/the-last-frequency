@@ -11,6 +11,7 @@ import { chromium } from 'playwright';
 import { mkdirSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { makeDriver } from './lib/drive.mjs';
+import { startRadioBot } from './lib/radioBot.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 if (!existsSync(resolve(root, 'dist/index.html'))) {
@@ -31,6 +32,7 @@ const browser = await chromium.launch({
     : ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'],
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+startRadioBot(page); // F1: V when Mara has a line
 
 const errors = [];
 page.on('console', (msg) => msg.type() === 'error' && errors.push(`console.error: ${msg.text()}`));

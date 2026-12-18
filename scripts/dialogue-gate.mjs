@@ -6,11 +6,13 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { startRadioBot } from './lib/radioBot.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const server = await preview({ root, preview: { port: 4197, strictPort: false, open: false }, logLevel: 'warn' });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+startRadioBot(page); // F1: V when Mara has a line
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 const fails = [];

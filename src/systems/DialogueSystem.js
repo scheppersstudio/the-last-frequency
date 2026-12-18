@@ -52,7 +52,7 @@ export class DialogueSystem {
   }
 
   update(dt) {
-    this.director.update();
+    this.director.update(dt);
     if (!this.current) {
       if (this.queue.length && (this.gap -= dt) <= 0) this.#next();
       return;

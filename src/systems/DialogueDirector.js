@@ -1,5 +1,6 @@
 import { events } from '../core/EventBus.js';
 import { PRIORITY, CUT, SHORT, HELP, BOSS_MARA } from '../data/linePriority.js';
+import { RadioSwitch } from './RadioSwitch.js';
 
 const MARA_GAP = 45; // s between two non-STORY Mara lines (and after any Mara line)
 const ELIAS_GAP = 30; // s between two Elias FLAVOUR lines
@@ -18,6 +19,7 @@ export class DialogueDirector {
   constructor(game, dialogue) {
     this.game = game;
     this.dialogue = dialogue;
+    this.radio = new RadioSwitch(game, dialogue); // F1: Mara only speaks with the radio on (V)
     this.reset();
     const on = (e, fn) => events.on(e, fn);
     on('game:new', () => this.reset());
@@ -79,7 +81,14 @@ export class DialogueDirector {
       this.lastElias = now;
       return this.#pass(l);
     }
-    // MARA
+    // MARA — F1: radio off: STORY waits for V (and so does what it chains), the rest is dropped
+    if (this.radio.blocks()) {
+      if (pr !== 'STORY') return this.#drop(l, 'radio-off');
+      this.radio.hold(SHORT[id] ? { ...l, ...SHORT[id] } : l);
+      this.counts.held = (this.counts.held ?? 0) + 1;
+      events.emit('dialogue:gated', { id, speaker: sp, text: l.text, reason: 'radio-held' });
+      return null;
+    }
     if (this.boss && pr !== 'STORY') {
       if (!BOSS_MARA.has(id) || this.bossSaid.has(id) || this.bossMara >= 3) return this.#drop(l, 'boss');
       this.bossSaid.add(id);
@@ -111,8 +120,14 @@ export class DialogueDirector {
     return this.#pass(l);
   }
 
+  /** A held STORY line goes out now (RadioSwitch, V pressed). */
+  passHeld(l) {
+    return this.#pass(l);
+  }
+
   /** Called every frame by DialogueSystem: says an armed hint once the player is stuck and it is quiet. */
-  update() {
+  update(dt = 0) {
+    this.radio.update(dt);
     if (!this.armed.size) return;
     const g = this.game;
     if (g.state !== 'playing' || this.#free()) return;
@@ -125,6 +140,10 @@ export class DialogueDirector {
       }
       const stuck = a.fails >= 2 || (a.spec.stuck && now - a.t >= a.spec.stuck);
       if (!stuck || this.dialogue.busy || this.danger() || now - this.lastMara < MARA_GAP) continue;
+      if (this.radio.blocks() && a.line.speaker === 'MARA') {
+        this.armed.delete(id); // F1: a hint with the radio off is simply lost
+        continue;
+      }
       this.armed.delete(id);
       this.dialogue.say([this.#help(a.line)], { gated: true });
       return;

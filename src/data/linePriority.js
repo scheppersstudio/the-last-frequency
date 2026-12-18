@@ -18,6 +18,9 @@ export const PRIORITY = {
   f_mara_01: 'STORY', // first contact (shortened)
   c2_mara_years: 'STORY', // first contact: three years
   c2_mara_close: 'STORY', // first contact: follow my frequency
+  f1_mara_radio: 'STORY', // F1: first contact ends: switch me off near them
+  f1_elias_radio_1: 'HELP', // F1: a held Mara line (RadioSwitch nag)
+  f1_elias_radio_2: 'HELP',
   f_mara_02: 'HELP', // "Press R" (the [R] SCANNER hint is on screen)
   n_gun_hint: 'HELP', // "Click to fire" ([LMB] FIRE hint)
   f_mara_03: 'STORY', // the station under the cabin
