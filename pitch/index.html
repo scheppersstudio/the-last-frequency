@@ -98,7 +98,7 @@
     <h2 class="glitch" data-text="How it ends">How it ends</h2>
     <div class="strip two">
       <figure class="a"><video src="clips/13-ending-a.mp4" poster="clips/13-ending-a.jpg" muted loop playsinline preload="metadata"></video><figcaption><b>Ending A</b> · The Silence Ends: dawn, the world at peace, her radio goes quiet</figcaption></figure>
-      <figure class="b"><video src="clips/14-ending-b.mp4" poster="clips/14-ending-b.jpg" muted loop playsinline preload="metadata"></video><figcaption><b>Ending B</b> · The World Remembers: Mara is free, and something wakes below</figcaption></figure>
+      <figure class="b"><video src="clips/14-ending-b.mp4" poster="clips/14-ending-b.jpg" muted loop playsinline preload="metadata"></video><figcaption><b>Ending B</b> · The World Remembers: Mara is free, and something with many eyes wakes below</figcaption></figure>
     </div>
   </section>
 
@@ -153,7 +153,7 @@
   </section>
 
   <!-- 7 AI PIPELINE -->
-  <section class="slide ai" data-notes="We built it with AI at every step. Claude planned the work and wrote the code in 24 Claude Code sessions. Tripo made the 3D models, rigs and animations, and ElevenLabs made 61 voice lines and the sound effects. When the event budget ran out, we moved to our personal accounts and kept every session short to save tokens.">
+  <section class="slide ai" data-notes="We built it with AI at every step. Claude planned the work and wrote the code in 24 Claude Code sessions. Tripo made the 3D models, rigs and animations, and ElevenLabs made 127 voice lines and 171 sound effects. When the event budget ran out, we moved to our personal accounts and kept every session short to save tokens.">
     <div class="kicker">HOW WE BUILT IT WITH AI</div>
     <h2 class="glitch" data-text="One pipeline">One pipeline</h2>
     <div class="pipe">
@@ -165,10 +165,10 @@
     </div>
     <div class="stats">
       <div><b>24</b><span>Claude Code session logs</span></div>
-      <div><b>61</b><span>voice lines</span></div>
-      <div><b>117</b><span>sound effects</span></div>
+      <div><b>127</b><span>voice lines</span></div>
+      <div><b>171</b><span>sound effects</span></div>
       <div><b>46</b><span>3D models</span></div>
-      <div><b>21k</b><span>lines of game code</span></div>
+      <div><b>30k</b><span>lines of game code</span></div>
       <div><b>24</b><span>test scripts</span></div>
     </div>
     <p class="note"><b class="red">Budget switch:</b> 14 sessions on the Bedrock kit; when it ran out (21:59, 16 Dec) 10 more on personal accounts.<br>
@@ -176,13 +176,14 @@
   </section>
 
   <!-- 8 TECH -->
-  <section class="slide split" data-notes="Built for the browser with three.js, Rapier physics, Vite and Howler. A full playthrough is about 14 and a half minutes, and we keep every area under 100 draw calls so it runs on ordinary laptops. Twelve automated test suites, including a bot that plays the whole game from the menu to an ending.">
+  <section class="slide split" data-notes="Built for the browser with three.js, Rapier physics, Vite and Howler. You can play with keyboard and mouse or plug in an Xbox or PlayStation controller, and the on-screen prompts switch to the controller buttons. A full playthrough is about 14 and a half minutes, and we keep every area under 100 draw calls so it runs on ordinary laptops. Twelve automated test suites, including a bot that plays the whole game from the menu to an ending.">
     <div class="text">
       <div class="kicker">TECH</div>
       <h2 class="glitch" data-text="BUILT FOR THE BROWSER">BUILT FOR THE BROWSER</h2>
       <p class="stack-line">three.js · Rapier physics · Vite · Howler</p>
       <ul class="list">
         <li>Plays instantly on itch.io — no install</li>
+        <li>Keyboard + mouse or a controller; prompts switch to pad buttons</li>
         <li>≈14:30 playthrough, 4 areas, 2 endings</li>
         <li>≤100 draw calls a frame in every area</li>
         <li>12 automated test suites incl. a full-run bot (menu → ending)</li>
