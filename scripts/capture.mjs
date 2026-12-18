@@ -409,22 +409,33 @@ if (want(7)) {
   await clearTalk();
 }
 await clip(7, '07-boss', async () => {
+  // mentor round: the amber crystals (white-hot core, pulsing ring, HUD diamonds) + it closing in and attacking
   await until(() => window.__game.enemies.list.some((e) => e.kind === 'boss' && e.state !== 'rise'), 20_000);
-  await lookEnemy(2.5, ['boss']);
-  await wait(1500);
-  await recStart('canvas');
+  await G(() => {
+    const g = window.__game, b = g.enemies.list.find((e) => e.kind === 'boss');
+    const p = g.player.position, d = b.feet.clone().sub(p).setY(0);
+    const at = b.feet.clone().addScaledVector(d.normalize(), -7);
+    window.__capture.place([at.x, at.z, 0]);
+    b.heard = true;
+  });
+  await lookEnemy(3, ['boss']);
   await wait(1200);
-  for (let i = 0; i < 4; i++) {
+  await recStart('screen');
+  await wait(900);
+  for (let i = 0; i < 3; i++) {
     await cannonShot();
     await G(() => {
       const b = window.__game.enemies.list.find((e) => e.kind === 'boss');
       const ci = b?.crystals.findIndex((c) => c.hp > 0 && !c.back);
-      if (b && ci >= 0) b.hit(1, b.feet.clone(), { weapon: 'cannon', part: ci });
+      if (b && ci >= 0 && b.exposed) b.hit(1, b.feet.clone(), { weapon: 'cannon', part: ci });
+      if (b) b.heard = true;
     });
-    await wait(500);
+    await wait(700);
   }
-  await wait(800);
-  await recStop('canvas', '07');
+  await page.keyboard.down('KeyS');
+  await wait(1500);
+  await page.keyboard.up('KeyS');
+  await recStop('screen', '07');
 });
 
 // --- 8. Mara hologram + the final choice ----------------------------------------------------------------
@@ -452,6 +463,69 @@ await clip(8, '08-mara-choice', async () => {
   await page.mouse.move(1919, 1079);
   await wait(3800);
   await recStop('screen', '08');
+});
+
+// --- 10–12. mentor round: cold open, hiding in a locker, a grab QTE (HUD overlays: screencast) ----------
+await clip(10, '10-cold-open', async () => {
+  // the real flow: title → NEW GAME → the cold open (black, static, Mara breaking through, the crash)
+  await boot(true);
+  await page.waitForSelector('.screen.mm', { timeout: 120_000 });
+  await page.mouse.click(960, 540);
+  await page.waitForSelector('button[data-a="new"]', { timeout: 60_000 });
+  await wait(1500);
+  await page.click('button[data-a="new"]');
+  await page.mouse.move(1919, 1079);
+  await until(() => window.__game?.state === 'cinematic' && !window.__game.transitioning, 120_000);
+  await recStart('screen');
+  await wait(8000);
+  await recStop('screen', '10');
+});
+if (want(11) || want(12)) {
+  await boot();
+  await G(() => { window.__game.tutorial.off = true; window.__game.hudx?.tip(null); });
+  await G(() => window.__capture.jump('tunnel', null, [0, -24], [0, 1.4, -34]));
+  await clearTalk();
+}
+await clip(11, '11-hide-locker', async () => {
+  await G(() => {
+    const g = window.__game, V = g.camera.position.constructor;
+    g.enemies.clear();
+    const s = g.hiding.spots.find((x) => x.kind === 'locker' && x.pos.x > 0); // tunnel locker, across from the lamps
+    window.__capture.place([s.front.x, s.front.z, 0]);
+    g.hiding.enter(s);
+    const e = g.enemies.spawn('echo', { position: new V(s.front.x, 0, s.front.z - 6.5), yaw: 0, patrolRadius: 1 }); // down the tunnel
+    e.investigate(s.front);
+    e.probeSpot = s;
+    g.hiding.look.yaw = -0.62; // look down the tunnel, the way it comes
+  });
+  await wait(700);
+  await recStart('screen');
+  await wait(1800);
+  await page.keyboard.down('Space'); // hold the breath while it listens at the door
+  await wait(4600);
+  await page.keyboard.up('Space');
+  await wait(700);
+  await recStop('screen', '11');
+  await G(() => { if (window.__game.hiding.hidden) window.__game.hiding.exit(); window.__game.enemies.clear(); });
+});
+await clip(12, '12-grab-qte', async () => {
+  await G(() => {
+    const g = window.__game, V = g.camera.position.constructor;
+    g.enemies.clear();
+    window.__capture.place([0, -14, 0], [0, 1.4, -18]);
+    window.__grab = g.enemies.spawn('echo', { position: new V(0, 0, -17.5), yaw: 0, aware: true });
+    g.qte.mode = 'play';
+    g.qte.grabCd = 0;
+  });
+  await recStart('screen');
+  await until(() => { const g = window.__game, e = window.__grab; if (e.state === 'attack' && !g.qte.busy) g.qte.grab(e); return !!g.qte.active; }, 10_000);
+  await wait(350);
+  for (let i = 0; i < 14 && (await G(() => !!window.__game.qte.active)); i++) {
+    await page.keyboard.press('KeyE');
+    await wait(220);
+  }
+  await wait(1400);
+  await recStop('screen', '12');
 });
 
 // --- 9. four-area montage (1.5 s from each area clip) ----------------------------------------------------

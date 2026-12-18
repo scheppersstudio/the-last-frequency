@@ -804,3 +804,9 @@
 - `RadioSwitch.blocks()` never blocks in the reactor (THE HEART) or the epilogue: Mara is there as a hologram, so r_mara_06/07/08, the choice and the endings play like cutscene lines. One condition, no other change to the radio code.
 - facility.mjs and reactor.mjs start `scripts/lib/radioBot.mjs` (V on INCOMING SIGNAL, off afterwards) like the laptop's bots. facility.mjs counts Mara lines the gate dropped or held because the radio was off (non-STORY lines are dropped by design).
 - Tests: facility, reactor, stealth, smoke pass (reactor #2 + fullrun after the push, see the report).
+
+## 2026-12-18 · pitch: mentor feedback round (Dilshan PC)
+- New slide 3 "MENTOR FEEDBACK → WHAT WE CHANGED": six rows with icons (cold-open hook, gun + first fight, sound-hunting stealth, E-only QTE struggles, more frequency incl. the radio switch, cinematic story) over a 3-clip strip.
+- New clips (scripts/capture.mjs, 1280x720 H.264, ≤3 MB): 10-cold-open (the real NEW GAME flow), 11-hide-locker (tunnel locker, an Echo listening, hold breath), 12-grab-qte (mash E). 07-boss re-recorded: the amber crystals and the Listener closing in.
+- Story slides: Mara has been missing for 3 years and Elias catches her frequency tonight; Ending A = dawn, a town lighting up, the radio silent. Boss slide: lunges, swipes, slams, amber crystals. Tech slide: ≈14:30 playthrough, ≤100 draw calls a frame, 12 automated test suites (no hardware/FPS numbers). New speaker notes on every changed slide.
+- `node scripts/pitch-shots.mjs --prefix=deck`: 11 slides, every video plays, no text over a video, nothing off-stage, N + F work → reports/deck-*.png.

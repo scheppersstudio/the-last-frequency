@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const root = resolve(import.meta.dirname, '..');
+const PREFIX = process.argv.find((a) => a.startsWith('--prefix='))?.slice(9) ?? '16P-slide'; // e.g. --prefix=deck
 const browser = await chromium.launch({ headless: false, args: ['--autoplay-policy=no-user-gesture-required', '--force-device-scale-factor=1', '--window-size=1920,1080'] });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const errors = [];
@@ -29,7 +30,7 @@ for (let i = 0; i < n; i++) {
     const offstage = texts.filter((t) => { const b = t.getBoundingClientRect(); return b.right > innerWidth + 1 || b.bottom > innerHeight - 50; }).map((t) => t.textContent.trim().slice(0, 30));
     return { vids: vids.map((v) => ({ src: v.getAttribute('src'), playing: !v.paused && v.currentTime > 0.2, w: v.videoWidth })), overlap, minFont, scale, offstage, notes: (s.dataset.notes || '').split(/(?<=\.)\s/).length };
   });
-  await page.screenshot({ path: resolve(root, `reports/16P-slide-${i + 1}.png`) });
+  await page.screenshot({ path: resolve(root, `reports/${PREFIX}-${i + 1}.png`) });
   const bad = r.vids.filter((v) => !v.playing || !v.w);
   console.log(`[pitch] slide ${i + 1}: videos ${r.vids.length - bad.length}/${r.vids.length} playing · min text ${r.minFont}px · overlap ${r.overlap.length} · off-stage ${r.offstage.length} · notes ${r.notes} sentences`);
   if (bad.length) problems.push(`slide ${i + 1}: video not playing ${bad.map((v) => v.src)}`);
@@ -40,7 +41,7 @@ for (let i = 0; i < n; i++) {
 await page.keyboard.press('KeyN');
 await page.waitForTimeout(300);
 const notesOn = await page.evaluate(() => !document.getElementById('notes').hidden);
-await page.screenshot({ path: resolve(root, 'reports/16P-slide-notes.png') });
+await page.screenshot({ path: resolve(root, `reports/${PREFIX}-notes.png`) });
 await page.keyboard.press('KeyN');
 await page.keyboard.press('KeyF');
 await page.waitForTimeout(800);
