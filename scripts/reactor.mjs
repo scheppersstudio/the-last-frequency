@@ -36,7 +36,14 @@ const beat = setInterval(() => {
     const b = g?.enemies.list.find((e) => e.kind === 'boss');
     const p = g?.player.position;
     return g && `t ${g.playTime.toFixed(0)} · ${g.scenes.currentKey} · obj ${g.objectives.current?.id} · hp ${Math.round(g.health.hp)} · p ${p.x.toFixed(1)},${p.z.toFixed(1)} · modal ${!!g.modal} hidden ${g.hiding?.hidden} qte ${!!g.qte?.busy} · boss ${b ? `${b.state} ${b.hpFraction.toFixed(2)}` : '-'}`;
-  }), new Promise((r) => setTimeout(() => r('page busy (evaluate > 5 s)'), 5000))]).then((t) => console.log('[reactor] ·', t), () => {});
+  }), new Promise((r) => setTimeout(() => r('page busy (evaluate > 5 s)'), 5000))]).then((t) => {
+    console.log('[reactor] ·', t);
+    // a death mid-routine (fight / walkTo) used to hang the run on the game-over screen
+    if (/ hp 0 /.test(t ?? '') && (beat.dead = (beat.dead ?? 0) + 1) >= 2) {
+      console.error('[reactor] FAILED: the bot died (hp 0 for 40 s)');
+      process.exit(1);
+    }
+  }, () => {});
 }, 20000);
 beat.unref();
 const d = makeDriver(page);

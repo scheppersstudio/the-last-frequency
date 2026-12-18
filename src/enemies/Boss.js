@@ -21,21 +21,21 @@ const CFG = {
  */
 const PHASES = [
   null,
-  { speed: 3.1, windup: 0.8, swipe: 0.55, atkCd: 1.5, lungeCd: 6, chargeCd: 99, screamCd: 99, waves: 1, charge: false, scream: false },
+  { speed: 3.1, windup: 0.8, swipe: 0.55, atkCd: 1.8, lungeCd: 6, chargeCd: 99, screamCd: 99, waves: 1, charge: false, scream: false },
   { speed: 3.8, windup: 0.72, swipe: 0.5, atkCd: 1.05, lungeCd: 4.2, chargeCd: 7, screamCd: 13, waves: 1, charge: true, scream: true },
   { speed: 4.4, windup: 0.66, swipe: 0.45, atkCd: 0.85, lungeCd: 3.4, chargeCd: 5.5, screamCd: 10, waves: 2, charge: true, scream: true },
 ];
 const HEAR = { walk: 16, sprint: 34, shot: 46, cannon: 60, land: 22, touch: 3.2 };
 // 15Q fairness: reach 2.7 → 2.2, radius 3.4 → 2.0 (max 4.2 m) and longer windups (the hit area reached 6.1 m, past the 4.4 m trigger:
 // backing off on the screech never escaped, 16/16 hits in a test; now it can be dodged, standing still still hurts)
-const SLAM = { range: 4.4, reach: 2.2, radius: 2.0, damage: 40, ring: 15, ringSpeed: 9, ringMax: 13, arc: 1.2 };
+const SLAM = { range: 4.4, reach: 2.2, radius: 2.0, damage: 32, ring: 15, ringSpeed: 9, ringMax: 13, arc: 1.2 };
 /** Swipe combo: two claws, reach from its feet, half-angle of the arc. */
-const SWIPE = { range: 3.4, reach: 3.3, arc: 1.15, damage: [24, 20], gap: 0.42, knock: 4.5 };
+const SWIPE = { range: 3.4, reach: 3.3, arc: 1.15, damage: [18, 15], gap: 0.42, knock: 4.5 };
 /** Lunge: a short leap at you from mid range; it ends in a swipe if it lands close. */
-const LUNGE = { min: 4.8, max: 9.5, wind: 0.5, speed: 10, time: 0.55, damage: 22, hit: 2.4 };
+const LUNGE = { min: 4.8, max: 9.5, wind: 0.55, speed: 10, time: 0.55, damage: 16, hit: 2.4 };
 /** Scream: it rears up (0.7 s), then a wall of noise: shake, blur, slow, a little damage. */
-const SCREAM = { wind: 0.7, range: 16, damage: 8, slow: 1.8, blur: 1.6 };
-const CHARGE = { speed: 12, max: 1.7, damage: 34, hit: 2.2, wind: 0.75, cd: 6, min: 6, maxDist: 17 };
+const SCREAM = { wind: 0.7, range: 16, damage: 6, slow: 1.6, blur: 1.6 };
+const CHARGE = { speed: 12, max: 1.7, damage: 28, hit: 2.2, wind: 0.75, cd: 6, min: 6, maxDist: 17 };
 const CRYSTAL_HP = 34;
 /** Damage per hit: [weapon][part] (part: crystal | body). Only charged cannon beams really crack crystals. */
 const DMG = { cannon: { crystal: 13, body: 3 }, emitter: { crystal: 2.4, body: 0.5 } };
@@ -525,7 +525,7 @@ export class Boss extends Listener {
         const knows = this.lastSeen < 1.5;
         if (close && this.slamCd <= 0) {
           // up close: mostly the swipe combo (fast), sometimes the slam (+ shockwave)
-          this.attack = dist < SWIPE.range && Math.random() < 0.65 ? 'swipe' : 'slam';
+          this.attack = dist < SWIPE.range && Math.random() < 0.55 ? 'swipe' : 'slam';
           this.setState('windup');
           return { move: 0, face: toPlayer };
         }
