@@ -5,12 +5,14 @@
 import { preview } from 'vite';
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';
+import { startRadioBot } from './lib/radioBot.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const shot = (n) => resolve(root, `reports/N2b-${n}.png`);
 const server = await preview({ root, preview: { port: 4199, strictPort: false, open: false }, logLevel: 'warn' });
 const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+startRadioBot(page); // F1: V when Mara has a line
 const errors = [];
 page.on('console', (m) => m.type() === 'error' && errors.push(`console.error: ${m.text()}`));
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
