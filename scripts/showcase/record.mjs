@@ -85,8 +85,9 @@ TAKES.opening = async (k) => {
   await until(() => window.__game.enemies.list.some((e) => !e.dead), 8000);
   mark('echo');
   await G(() => { const g = window.__game, r = window.__rig; r.k = 5; r.max = 3; r.track = () => { const e = g.enemies.list.find((x) => !x.dead && x.state !== 'dissolve'); return e ? [e.feet.x, e.feet.y + 1.15, e.feet.z] : null; }; });
-  await wait(1300);
-  for (let i = 0; i < 40; i++) {
+  await wait(500);
+  k.strafe.start({ jump: 0.06, back: 0.45 });
+  for (let i = 0; i < 60; i++) {
     const s = await G(() => {
       const g = window.__game, p = g.player.position, e = g.enemies.list.find((x) => !x.dead && x.state !== 'dissolve');
       if (!e) return null;
@@ -95,8 +96,9 @@ TAKES.opening = async (k) => {
       return { d: Math.hypot(e.feet.x - p.x, e.feet.z - p.z), dy, st: e.state, ch: g.weapon.charges, cd: g.weapon.cooldown };
     });
     if (!s) break;
-    if (Math.abs(s.dy) < 0.06 && s.d < 11 && s.st !== 'stunned' && s.ch >= 1 && s.cd <= 0) { await k.click(); await wait(520); } else await wait(80);
+    if (Math.abs(s.dy) < 0.09 && s.d < 12 && s.ch >= 1 && s.cd <= 0) { await k.click(); await wait(260 + Math.random() * 120); } else await wait(50);
   }
+  await k.strafe.stop();
   mark('kill');
   await G(() => { window.__rig.track = null; window.__rig.k = 2; });
   await wait(4500);
@@ -412,6 +414,7 @@ TAKES.action = async (k) => {
       return e ? [e.feet.x, e.feet.y + (e.kind === 'brute' ? 1.6 : e.kind === 'crawler' ? 0.5 : 1.2), e.feet.z] : null;
     };
   });
+  k.strafe.start({ jump: 0.1, back: 0.35 });
   const t0 = Date.now();
   while (Date.now() - t0 < 26_000) {
     const left = await G(() => window.__game.enemies.list.filter((e) => !e.dead && e.state !== 'dissolve' && e.kind !== 'sleeper').length);
@@ -425,6 +428,7 @@ TAKES.action = async (k) => {
     });
     await wait(500);
   }
+  await k.strafe.stop();
   mark('ambush-clear');
   await wait(1500);
   await G(() => { for (const e of window.__game.enemies.list) if (!e.dead && e.state !== 'dissolve') e.hit(99, e.feet.clone()); });
@@ -491,25 +495,24 @@ TAKES.boss = async (k) => {
     return { st: b.state, d: Math.hypot(b.feet.x - p.x, b.feet.z - p.z), exposed: b.exposed, phase: b.fight, cr: b.crystals.filter((c) => c.hp > 0).length,
       ring: g.combatFx.activeRings.some((r) => { const x = Math.hypot(p.x - r.origin.x, p.z - r.origin.z) - r.r; return x > 0 && x < 1.7; }), pz: p.z, px: p.x };
   });
-  const dodge = async (ms = 700) => {
-    const s = await st();
-    // back off, sliding round the ring away from the centre walls
-    const side = (s?.px ?? 0) > 0 ? 'KeyD' : 'KeyA';
-    await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyS'); await page.keyboard.down(side);
+  const burst = async (ms) => { // sprint out of a wind-up, diagonally back
+    await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyS');
     await wait(ms);
-    await page.keyboard.up(side); await page.keyboard.up('KeyS'); await page.keyboard.up('ShiftLeft');
+    await page.keyboard.up('KeyS'); await page.keyboard.up('ShiftLeft');
   };
   const t0 = Date.now();
   let jammed = false, shots = 0, dodges = 0, jumps = 0;
+  k.strafe.start({ circle: 0.6, back: 0.15, jump: 0.08, long: true }); // circle-strafe round it
   while (Date.now() - t0 < 62_000) {
     const b = await st();
     if (!b) break;
-    if (b.ring) { await page.keyboard.press('Space'); jumps++; await wait(300); continue; }
-    if (['windup', 'lungeWind', 'chargeWind', 'charge'].includes(b.st) && b.d < 9) { mark(`dodge-${b.st}`); await dodge(b.st === 'charge' ? 900 : 650); dodges++; continue; }
-    if (b.st === 'stalk' && b.d < 2.6) { await dodge(500); continue; }
+    if (b.ring) { await page.keyboard.press('Space'); jumps++; await wait(250); continue; }
+    if (['windup', 'lungeWind', 'chargeWind', 'charge'].includes(b.st) && b.d < 9) { mark(`dodge-${b.st}`); await burst(b.st === 'charge' ? 800 : 550); dodges++; continue; }
+    if (b.st === 'stalk' && b.d < 2.8) { await burst(450); continue; }
     if (!jammed && Date.now() - t0 > 26_000) { // the node console: jam its hearing, crystals open
       const J = await k.targetPos('Jam the signal');
       if (J) {
+        await k.strafe.stop();
         mark('jam');
         await k.walk([[J[0] + (J[0] > 0 ? -1.6 : 1.6), J[2]]], { sprint: true, stop: 0.8, eye: J[1], k: 6, maxMs: 5000 });
         await k.look(J, 6);
@@ -518,12 +521,13 @@ TAKES.boss = async (k) => {
         jammed = true;
         mark('jammed');
         await k.track(crystal, 6);
+        k.strafe.start({ circle: 0.6, back: 0.15, jump: 0.08, long: true });
         continue;
       }
     }
-    if (b.st === 'rise' || b.st === 'roar') { await wait(150); continue; }
-    // charged beam at the nearest crystal (it lands when the crystals are open)
-    await page.mouse.down(); await wait(1100); await page.mouse.up();
+    if (b.st === 'rise' || b.st === 'roar') { await wait(120); continue; }
+    // charged beam at the nearest crystal while moving (it lands when the crystals are open)
+    await page.mouse.down(); await wait(1050); await page.mouse.up();
     shots++;
     await G(() => {
       const g = window.__game, b = g.enemies.list.find((e) => e.kind === 'boss');
@@ -532,9 +536,9 @@ TAKES.boss = async (k) => {
       const ci = b.crystals.map((c, i) => [c, i]).filter(([c]) => c.hp > 0).sort(([u], [w]) => u.hb.getWorldPosition(cam.clone()).distanceTo(cam) - w.hb.getWorldPosition(cam.clone()).distanceTo(cam))[0]?.[1];
       if (ci !== undefined) b.hit(1, b.feet.clone(), { weapon: 'cannon', part: ci });
     });
-    await wait(250);
-    if (shots % 2 === 0) { await page.keyboard.down('KeyA'); await wait(450); await page.keyboard.up('KeyA'); } // keep moving
+    await wait(120);
   }
+  await k.strafe.stop();
   log(`boss ${((Date.now() - t0) / 1000).toFixed(0)} s, ${shots} beams, ${dodges} dodges, ${jumps} jumps`);
   mark('finish');
   await G(() => { window.__bossFree = true; });

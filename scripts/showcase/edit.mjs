@@ -24,17 +24,16 @@ const M = (take, k) => {
 };
 
 const bossM = JSON.parse(readFileSync(resolve(RAW, 'boss.json'), 'utf8'));
-const BOSS = [['boss', 'rise', 0.3, 6.0], ['boss', 'fight', 0.5, 5.0, { cap: 'cap_crystal', capAt: 0.8, capDur: 3.0 }]];
-for (const k of Object.keys(bossM).filter((k) => k.startsWith('dodge-')).slice(0, 2)) BOSS.push(['glitch', 0.25], ['boss', k, -1.6, 3.6]);
-if (bossM.jam !== undefined) BOSS.push(['glitch', 0.25], ['boss', 'jam', 1.0, 'jammed+1.6']);
-BOSS.push(['glitch', 0.25], ['boss', 'defeat', -1.8, 5.0]);
+const BOSS = [['boss', 'rise', 0.3, 5.0],
+  ['boss', 'jammed', -0.6, 22, { cap: 'cap_crystal', capAt: 1.5, capDur: 3.0 }],
+  ['glitch', 0.25], ['boss', 'defeat', -1.8, 5.0]];
 // [take, marker, offset s, duration s, { cap, capAt, capDur, vol }]  |  ['card', name, dur, { sfx }]
 const EDL = [
   // 1 cold open: static, Mara's weak voice, MARA VALE — MISSING 3 YEARS, 2049, the wreck
-  ['opening', 'cold', -0.2, 10.2],
+  ['opening', 'cold', -0.2, 8.8],
   // 2 the archive: Project Lullaby, Mara's last log, CONTACT LOST, the photo + map in the car
   ['opening', 'archive', 0.1, 10.3],
-  ['opening', 'archive', 10.6, 6.6],
+  ['opening', 'archive', 10.6, 4.2],
   ['opening', 'archive', 17.0, 3.4],
   ['opening', 'archive', 20.6, 3.6],
   ['card', 'forest', 1.8, { sfx: 'cutscene_whoosh_1.mp3' }],
@@ -45,19 +44,16 @@ const EDL = [
   // 4 frequency: scanner, the relay tuned to lock, the lamps, a Signal Memory
   ['relay', 'scanner', 0.4, 4.0, { cap: 'cap_scan', capAt: 0.5, capDur: 2.9 }],
   ['glitch'],
-  ['relay', 'puzzle', 0.1, 'lock+0.4'],
-  ['relay', 'lock', 0.4, 3.0],
+  ['relay', 'puzzle', 0.1, 'lock+2.6'],
   ['glitch'],
   ['relay', 'memory', -0.6, 3.6],
   ['card', 'facility', 1.8, { sfx: 'cutscene_whoosh_2.mp3' }],
   // 5 facility: generator power-up, Kessler's log, the Lost in the tube
-  ['facility', 'power', -2.2, 3.6],
+  ['facility', 'power', -2.2, 4.6],
   ['glitch'],
-  ['facility', 'log', -0.4, 3.8],
-  ['facility', 'lost', 0.2, 3.0],
+  ['facility', 'log', -0.4, 'lost+2.6'],
   // 6 stealth: INCOMING SIGNAL → V, a blind Echo, the locker + held breath, lure, stun
   ['stealth', 'incoming', -0.3, 'radio-off+0.4', { cap: 'cap_radio', capAt: 2.6, capDur: 3.2 }],
-  ['glitch'],
   ['stealth', 'probe', -1.4, 'left+0.5', { cap: 'cap_blind', capAt: 0.3, capDur: 3.0 }],
   ['stealth', 'lure', 1.5, 'kill+0.8'],
   // 7 QTE + action: the jammed door, the grab, the tunnel ambush + Brute + rockfall, the blast door
@@ -65,7 +61,7 @@ const EDL = [
   ['card', 'deep', 1.8, { sfx: 'cutscene_whoosh_1.mp3' }],
   ['action', 'grab', 1.2, 'free+0.4'],
   ['glitch'],
-  ['action', 'ambush', -0.8, 5.6],
+  ['action', 'ambush', -0.8, 8.0],
   ['glitch'],
   ['action', 'blast', 2.0, 3.2],
   ['card', 'heart', 1.8, { sfx: 'title_sting_2049.mp3' }],
@@ -77,7 +73,7 @@ const EDL = [
   ['heartB', 'cards', 1.4, 'pick+0.6'],
   // 10 Ending B: the tubes open, Mara's last words, the creature under the grate, "Something is waking."
   ['heartB', 'ending', 0.5, 5.6],
-  ['heartB', 'ending', 6.6, 5.0],
+  ['heartB', 'ending', 6.6, 3.8],
   ['heartB', 'ending', 11.6, 6.4],
   ['heartB', 'ending', 19.8, 3.4],
   ['heartB', 'ending', 24.6, 3.2],

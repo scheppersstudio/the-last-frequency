@@ -62,7 +62,9 @@ export function kit(ctx, name) {
       const g = window.__game, p = g.player;
       if (window.__rig) { window.__rig.on = false; return; }
       const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-      const R = window.__rig = { on: false, ty: 0, tp: 0, vy: 0, vp: 0, k: 4, max: 2.2, track: null, sway: 1, t: 0, sy: 0, sp: 0 };
+      // player-like aim: a stiff, slightly underdamped spring (fast flick, small overshoot, settle);
+      // look(k) values are scaled up (kMul) with a floor so even slow looks feel like a hand on a mouse
+      const R = window.__rig = { on: false, ty: 0, tp: 0, vy: 0, vp: 0, k: 4, kMul: 2.2, kMin: 4.5, zeta: 0.72, max: 6.5, track: null, sway: 1, t: 0, sy: 0, sp: 0 };
       R.lookAt = (x, y, z) => {
         const c = p.currPos ?? p.position;
         const ex = p.position.x, ez = p.position.z, ey = p.position.y + 1.6;
@@ -82,9 +84,10 @@ export function kit(ctx, name) {
           // faint handheld sway (two slow sines per axis), removed before the spring sees the error
           const sy = (Math.sin(R.t * 0.71) * 0.6 + Math.sin(R.t * 1.37 + 1.3) * 0.4) * 0.006 * R.sway;
           const sp = (Math.sin(R.t * 0.53 + 0.4) * 0.6 + Math.sin(R.t * 1.11 + 2.1) * 0.4) * 0.004 * R.sway;
-          const dy = wrap(R.ty + sy - p.yaw), dp = Math.max(-1.3, Math.min(1.3, R.tp + sp)) - p.pitch, k = R.k;
-          R.vy += (k * k * dy - 2 * k * R.vy) * dt;
-          R.vp += (k * k * dp - 2 * k * R.vp) * dt;
+          const dy = wrap(R.ty + sy - p.yaw), dp = Math.max(-1.3, Math.min(1.3, R.tp + sp)) - p.pitch;
+          const k = Math.max(R.k * R.kMul, R.kMin), z = R.zeta;
+          R.vy += (k * k * dy - 2 * z * k * R.vy) * dt;
+          R.vp += (k * k * dp - 2 * z * k * R.vp) * dt;
           R.vy = Math.max(-R.max, Math.min(R.max, R.vy));
           R.vp = Math.max(-R.max, Math.min(R.max, R.vp));
           p.yaw += R.vy * dt;
@@ -104,7 +107,7 @@ export function kit(ctx, name) {
   const pos = () => G(() => { const p = window.__game.player.position; return [p.x, p.y, p.z]; });
 
   /** Walk through [x, z] waypoints with real W (+Shift/Ctrl), the view leading along the path. */
-  async function walk(points, { sprint = false, crouch = false, eye = 1.35, lead = 3, k = 5, stop = 0.6, maxMs = 30_000 } = {}) {
+  async function walk(points, { sprint, crouch = false, eye = 1.35, lead = 3, k = 5, stop = 0.6, maxMs = 30_000 } = {}) {
     await G(([pts, eye, lead, k]) => {
       const r = window.__rig, g = window.__game;
       r.k = k;
@@ -122,10 +125,11 @@ export function kit(ctx, name) {
         return [x, eye, z];
       };
     }, [points, eye, lead, k]);
+    if (sprint === undefined) sprint = !crouch;
     // face the first waypoint before stepping off (sprinting while still turning drifts wide)
     for (let i = 0; i < 40; i++) {
       const err = await G(() => { const r = window.__rig, p = window.__game.player; return Math.abs(Math.atan2(Math.sin(r.ty - p.yaw), Math.cos(r.ty - p.yaw))); });
-      if (err < 0.25) break;
+      if (err < 0.7) break;
       await wait(50);
     }
     if (crouch) await page.keyboard.down('ControlLeft');
@@ -196,6 +200,7 @@ export function kit(ctx, name) {
     const st = () => G(() => { const m = window.__game.modal; return m && m.o && m.freq !== undefined ? { f: m.freq, t: m.o.target, g: m.gain, tg: m.o.targetGain, ig: !!m.o.ignoreGain, solved: m.solved } : null; });
     await wait(700);
     let s = await st();
+    log(`tune start ${JSON.stringify(s)}`);
     if (!s) return false;
     let over = overshoot;
     if (Math.abs(s.t - s.f) > 7) { // far off: hold the key to sweep, let go a few MHz short
@@ -252,6 +257,30 @@ export function kit(ctx, name) {
       await wait(110 + Math.random() * 60);
     }
   }
+  /** Combat footwork like a player: strafe A/D in bursts, backpedal, the odd jump. Runs until stop(). */
+  const strafe = (() => {
+    let on = false, done = null;
+    const keys = new Set();
+    const hold = async (ks, ms) => { for (const k of ks) { keys.add(k); await page.keyboard.down(k); } await wait(ms); for (const k of ks) { keys.delete(k); await page.keyboard.up(k); } };
+    return {
+      start({ jump = 0.12, back = 0.25, circle = 0, long = false } = {}) {
+        if (on) return;
+        on = true;
+        let side = Math.random() < 0.5 ? 'KeyA' : 'KeyD';
+        done = (async () => {
+          while (on) {
+            const r = Math.random();
+            if (r < circle) await hold([side], 900 + Math.random() * 1400);
+            else if (r < circle + back) await hold(['KeyS', side], 350 + Math.random() * 450);
+            else { side = side === 'KeyA' ? 'KeyD' : 'KeyA'; await hold([side], (long ? 700 : 300) + Math.random() * 500); }
+            if (on && Math.random() < jump) await page.keyboard.press('Space');
+            if (on) await wait(40 + Math.random() * 120);
+          }
+        })();
+      },
+      async stop() { on = false; await done; for (const k of keys) await page.keyboard.up(k); keys.clear(); },
+    };
+  })();
   const click = async (ms = 40) => { await page.mouse.down(); await wait(ms); await page.mouse.up(); };
   const key = async (k, ms = 60) => { await page.keyboard.down(k); await wait(ms); await page.keyboard.up(k); };
 
@@ -316,5 +345,5 @@ export function kit(ctx, name) {
   }
 
   return { page, G, wait, until, log, mark, marks, boot, rigOn, rigOff, look, track, walk, pos, targetPos, focused, interact, place,
-    clearTalk, noTips, safe, click, key, tune, arm, noGrabs, dodgeWatch, mash, recStart, recStop };
+    clearTalk, noTips, safe, click, key, tune, arm, noGrabs, strafe, dodgeWatch, mash, recStart, recStop };
 }
