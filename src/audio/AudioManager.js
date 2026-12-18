@@ -86,6 +86,8 @@ const PLANNED = {
   'sleeper:wake': ['sleeper_wake_gasp', { volume: 0.8 }],
   'tunnel:rockfall': ['tunnel_rockfall', { volume: 0.9 }],
   'tunnel:creak': ['tunnel_creak', { volume: 0.7 }],
+  'endB:growl': ['endB_growl', { volume: 0.95 }], // C4: the thing under the grate
+  'endB:sting': ['endB_sting', { volume: 1 }], // C4: world-ending hit as the great eye opens
 };
 
 /**

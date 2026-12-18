@@ -310,7 +310,7 @@ export const CUTSCENES = {
         dur: 6,
         camera: { at: 'reactor.pit', push: 0.5, fov: 46 },
         stage: 'eye_opens',
-        sfx: [{ ev: 'tunnel:rockfall', at: 0.6 }, { ev: 'tunnel:rockfall', at: 3.6 }],
+        sfx: [{ ev: 'tunnel:rockfall', at: 0.6 }, { ev: 'endB:growl', at: 1.0 }, { ev: 'endB:sting', at: 3.4 }, { ev: 'tunnel:rockfall', at: 3.6 }],
         fx: [{ kind: 'shake', at: 0.8, value: 0.7 }, { kind: 'shake', at: 3.6, value: 1 }, { kind: 'fade-out', at: 5.6, dur: 0.4 }],
       },
     ],

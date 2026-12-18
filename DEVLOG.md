@@ -810,3 +810,9 @@
 - New clips (scripts/capture.mjs, 1280x720 H.264, ≤3 MB): 10-cold-open (the real NEW GAME flow), 11-hide-locker (tunnel locker, an Echo listening, hold breath), 12-grab-qte (mash E). 07-boss re-recorded: the amber crystals and the Listener closing in.
 - Story slides: Mara has been missing for 3 years and Elias catches her frequency tonight; Ending A = dawn, a town lighting up, the radio silent. Boss slide: lunges, swipes, slams, amber crystals. Tech slide: ≈14:30 playthrough, ≤100 draw calls a frame, 12 automated test suites (no hardware/FPS numbers). New speaker notes on every changed slide.
 - `node scripts/pitch-shots.mjs --prefix=deck`: 11 slides, every video plays, no text over a video, nothing off-stage, N + F work → reports/deck-*.png.
+
+## C4 Ending B — something under the grate (18 Dec)
+- The single eye became a creature: eight slit-pupil eyes in dark flesh with heartbeat-pulsing red veins; the small ones snap open one after another and blink, the great one rolls open last; seven black jointed legs twitch and scrape under the grate; the light shafts and dust turn red (src/cinematics/stage.js buildEye).
+- Sound: endB_growl (creature waking, 1.0 s) and endB_sting (world-ending braam, 3.4 s) on top of the rumbles; generated with gen:audio, wired as cutscene sfx events in AudioManager.
+- The earlier test:reactor timeout was the radio switch holding Mara's Ending B line (fixed by Dilshan in e666c66), not this effect. Tests: test:cutscenes endingB PASS, test:reactor PASS (both endings → menu). reports/C4-endingB.mp4.
+- Ending A's network shot is still only in the stash "C4 endings + bot fixes (WIP, after deadline)", not applied.

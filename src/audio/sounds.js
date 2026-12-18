@@ -1532,5 +1532,23 @@ export const SOUNDS = [
   "loop": false,
   "prio": "C3",
   "planned": false
+ },
+ {
+  "id": "endB_sting",
+  "folder": "sfx",
+  "prompt": "Massive cinematic horror braam: a huge distorted brass and sub-bass hit with a dissonant metallic screech rising on top, apocalyptic, the end of the world, sharp attack and a long ominous decay",
+  "dur": 5,
+  "loop": false,
+  "prio": "C4",
+  "planned": false
+ },
+ {
+  "id": "endB_growl",
+  "folder": "sfx",
+  "prompt": "An enormous creature waking deep underground: a slow guttural sub-bass growl mixed with wet insect-like clicking and chitin scraping on metal, monstrous, close and huge",
+  "dur": 5,
+  "loop": false,
+  "prio": "C4",
+  "planned": false
  }
 ];

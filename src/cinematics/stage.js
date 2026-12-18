@@ -210,26 +210,54 @@ function buildEye(scene) {
   scene.root.add(group);
   const ang = (-32 * Math.PI) / 180;
   const centre = polar(-32, 4.4, -2.4);
+  // C4: not one lamp-like eye but something alive: a cluster of slit-pupil eyes in dark flesh with
+  // pulsing red veins; the small ones snap open one after another, the great one last.
+  const EYES = [[0, 0.02, 0.5], [-0.66, 0.3, 0.2], [0.64, 0.34, 0.19], [-0.42, -0.46, 0.16], [0.47, -0.43, 0.18], [-0.95, -0.08, 0.12], [0.95, -0.02, 0.13], [0.14, 0.6, 0.11]];
+  const OPEN_AT = [2.7, 1.1, 1.5, 1.8, 2.05, 2.3, 2.45, 1.3];
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
-    uniforms: { uOpen: { value: 0 }, uTime: { value: 0 } },
-    vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    uniforms: { uOpen: { value: new Array(8).fill(0) }, uEye: { value: EYES.map((e) => new THREE.Vector3(...e)) }, uTime: { value: 0 }, uWake: { value: 0 } },
+    vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
-      uniform float uOpen; uniform float uTime; varying vec2 vUv;
+      uniform float uOpen[8]; uniform vec3 uEye[8]; uniform float uTime; uniform float uWake; varying vec2 vUv;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
+      vec3 eye(vec2 q, float open, float t, float seed, out float mask) {
+        float lid = (1.0 - q.x * q.x) * 0.5 * open;
+        float edge = abs(q.y) - lid;
+        mask = smoothstep(0.05, -0.03, edge) * step(abs(q.x), 1.0);
+        vec2 look = vec2(sin(t * 1.3 + seed) * 0.14, cos(t * 0.9 + seed) * 0.05) * open;   // it looks around, then at you
+        vec2 d = q - look;
+        float r = length(d * vec2(1.0, 1.1));
+        float a = atan(d.y, d.x);
+        float iris = smoothstep(0.52, 0.44, r);
+        float fib = 0.78 + 0.22 * sin(a * 38.0 + noise(vec2(a * 5.0, r * 9.0)) * 5.0);
+        float slit = smoothstep(0.025, 0.08, abs(d.x) + max(0.0, abs(d.y) - 0.4) * 0.5);    // a thin black vertical slit
+        vec3 sclera = vec3(0.32, 0.22, 0.06) * (0.25 + 0.5 * (1.0 - r)) * (0.7 + 0.3 * noise(q * 14.0));
+        vec3 irisC = mix(vec3(1.7, 0.12, 0.03), vec3(2.4, 1.0, 0.1), smoothstep(0.44, 0.08, r)) * fib;
+        vec3 c = mix(sclera, irisC, iris) * slit;
+        float rim = exp(-abs(edge) * 26.0) * (1.0 - q.x * q.x);
+        return c + vec3(1.6, 0.2, 0.04) * rim * (0.35 + 0.65 * smoothstep(0.0, 0.2, open));
+      }
       void main() {
-        vec2 p = vUv;
-        float lid = (1.0 - p.x * p.x) * 0.36 * uOpen;                 // almond: the lids part from the middle
-        float edge = abs(p.y) - lid;
-        float inside = smoothstep(0.03, -0.05, edge);
-        float r = length(vec2(p.x * 1.15, p.y * 1.6));
-        float a = atan(p.y, p.x);
-        float iris = smoothstep(0.42, 0.3, r) * (0.6 + 0.4 * sin(a * 52.0 + sin(r * 30.0 - uTime * 0.8) * 2.0));
-        float pupil = smoothstep(0.02, 0.07, abs(p.x) * 1.0 + max(0.0, abs(p.y) - 0.3) * 0.2);  // a black vertical slit
-        vec3 sclera = vec3(0.28, 0.5, 0.95) * (0.18 + 0.3 * (1.0 - abs(p.x)));
-        vec3 col = mix(sclera, vec3(1.8, 1.05, 0.4), iris) * mix(0.0, 1.0, pupil);
-        float rim = exp(-abs(edge) * 22.0) * (1.0 - p.x * p.x) * smoothstep(0.0, 0.15, uOpen);  // light leaking at the lid line
-        float bloom = exp(-r * 3.0) * uOpen * 0.12;
-        gl_FragColor = vec4(col * inside * (0.4 + 0.6 * uOpen) + vec3(0.45, 0.75, 1.0) * (rim * 0.9 + bloom), 1.0);
+        vec2 p = (vUv * 2.0 - 1.0) * vec2(1.33, 1.0);
+        float t = uTime;
+        float n = noise(p * 4.0 + t * 0.07) * 0.6 + noise(p * 11.0 - t * 0.05) * 0.4;
+        float v = pow(1.0 - abs(noise(p * 3.2 + vec2(t * 0.12, 0.0)) * 2.0 - 1.0), 9.0);
+        float pulse = 0.45 + 0.55 * sin(t * 3.4 - length(p) * 6.0);                     // a heartbeat through the veins
+        vec3 col = vec3(0.09, 0.02, 0.012) * n * uWake + vec3(1.1, 0.07, 0.02) * v * pulse * uWake * 0.6;
+        for (int i = 0; i < 8; i++) {
+          vec3 e = uEye[i];
+          vec2 q = (p - e.xy) / e.z;
+          if (abs(q.x) > 1.4 || abs(q.y) > 1.2) continue;
+          float m;
+          vec3 c = eye(q, uOpen[i], t, float(i) * 1.7, m);
+          col = mix(col, c, m);
+          col += vec3(1.3, 0.16, 0.04) * exp(-length(q) * 2.2) * uOpen[i] * 0.18;
+        }
+        float fade = smoothstep(1.4, 0.55, length(p * vec2(0.72, 1.0)));
+        gl_FragColor = vec4(col * fade, 1.0);
       }`,
   });
   const eye = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 5.4).rotateX(-Math.PI / 2), mat);
@@ -265,7 +293,7 @@ function buildEye(scene) {
         float across = 1.0 - abs(vUv.x * 2.0 - 1.0);
         float bars = 0.55 + 0.45 * step(0.2, fract(vUv.x * 17.0));     // striped by the grate
         float a = pow(across, 2.5) * (1.0 - vUv.y) * bars * uOpen * 0.22;
-        gl_FragColor = vec4(vec3(0.55, 0.8, 1.0) * a, 1.0);
+        gl_FragColor = vec4(vec3(1.0, 0.32, 0.1) * a, 1.0);
       }`,
   });
   for (const k of [0, 1, 2]) {
@@ -273,6 +301,29 @@ function buildEye(scene) {
     shaft.position.copy(centre).setY(-2.3);
     shaft.rotation.y = ang + (k * Math.PI) / 3;
     group.add(shaft);
+  }
+  // C4: long jointed legs reaching up under the grate, black against the glow, twitching and scraping
+  const black = new THREE.MeshBasicMaterial({ color: 0x000000 });
+  const legs = [];
+  for (let k = 0; k < 7; k++) {
+    const a0 = (k / 7) * Math.PI * 2 + 0.3;
+    const root = new THREE.Group();
+    root.position.copy(centre).add(new THREE.Vector3(Math.cos(a0) * 2.6, -0.2, Math.sin(a0) * 2.0));
+    root.rotation.y = -a0 + Math.PI / 2;
+    group.add(root);
+    let parent = root;
+    const joints = [];
+    for (const [len, r0, r1] of [[1.1, 0.09, 0.06], [1.0, 0.06, 0.035], [0.7, 0.035, 0.004]]) {
+      const j = new THREE.Group();
+      j.add(new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 5).translate(0, len / 2, 0), black));
+      parent.add(j);
+      joints.push(j);
+      const next = new THREE.Group();
+      next.position.y = len;
+      j.add(next);
+      parent = next;
+    }
+    legs.push({ joints, seed: k * 2.3 });
   }
   // dust: drifting down through the light, more of it shaken loose on each rumble
   const n = 520;
@@ -283,7 +334,7 @@ function buildEye(scene) {
     speed[i] = 0.25 + Math.random() * 0.6;
   }
   const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const dustMat = new THREE.PointsMaterial({ color: new THREE.Color(1.3, 1.5, 1.8), size: 0.02, map: softDot(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const dustMat = new THREE.PointsMaterial({ color: new THREE.Color(1.8, 1.0, 0.7), size: 0.02, map: softDot(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   const dust = new THREE.Points(geo, dustMat);
   dust.frustumCulled = false;
   group.add(dust);
@@ -292,8 +343,20 @@ function buildEye(scene) {
   return {
     update(t, dt) {
       const open = smooth(1.0, 4.6, t);
-      mat.uniforms.uOpen.value = open;
       mat.uniforms.uTime.value = t;
+      mat.uniforms.uWake.value = smooth(0.2, 2.0, t);
+      mat.uniforms.uOpen.value.forEach((_, i, arr) => {
+        const o = smooth(OPEN_AT[i], OPEN_AT[i] + (i ? 0.25 : 1.6), t); // small ones snap, the great one rolls open
+        const blink = i && Math.sin(t * 2.1 + i * 4.7) > 0.985 ? 0.1 : 1;
+        arr[i] = o * blink;
+      });
+      for (const l of legs) {
+        const w = smooth(0.4, 2.2, t);
+        const tw = Math.sin(t * 9 + l.seed) * 0.06 + (shake > 0.3 ? Math.sin(t * 40 + l.seed) * 0.12 : 0);
+        l.joints[0].rotation.z = -0.35 - w * 0.5 + Math.sin(t * 1.4 + l.seed) * 0.12;
+        l.joints[1].rotation.z = 0.9 - w * 0.2 + tw;
+        l.joints[2].rotation.z = 0.7 + Math.sin(t * 3 + l.seed) * 0.25 + tw;
+      }
       shaftMat.uniforms.uOpen.value = open;
       if ((t > 0.6 && t - dt <= 0.6) || (t > 3.6 && t - dt <= 3.6)) shake = 1; // the rumbles (sfx in the data)
       shake = Math.max(0, shake - dt * 1.2);
@@ -309,7 +372,7 @@ function buildEye(scene) {
       group.removeFromParent();
       group.traverse((o) => o.geometry?.dispose());
       dustMat.map?.dispose();
-      for (const m of [mat, steel, shaftMat, dustMat]) m.dispose();
+      for (const m of [mat, steel, shaftMat, dustMat, black]) m.dispose();
     },
   };
 }
