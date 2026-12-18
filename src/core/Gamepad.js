@@ -7,12 +7,15 @@
  *   X  interact · mash in a grab (E)    Y   radio scanner (R)
  *   LB flashlight (F)                   RB  radio on / off (V)
  *   L3 sprint (hold, Shift)             D-pad ↑/← emitter (1), ↓/→ cannon (2)
- *   Start  pause (leaves pointer lock, like Esc). Menus still use the mouse.
+ *   View (Back) skip a tip (Enter)       Start  pause (leaves pointer lock, like Esc). Menus still use the mouse.
+ * While the pad is in use, on-screen key labels show pad buttons (src/ui/PadGlyphs.js).
  * Polls on its own requestAnimationFrame; only keys the pad itself pressed are released by it.
  */
+import { setPadGlyphs } from '../ui/PadGlyphs.js';
+
 const BUTTONS = {
   0: 'Space', 1: 'KeyC', 2: 'KeyE', 3: 'KeyR', 4: 'KeyF', 5: 'KeyV', 6: 'Mouse2', 7: 'Mouse0',
-  10: 'ShiftLeft', 12: 'Digit1', 13: 'Digit2', 14: 'Digit1', 15: 'Digit2',
+  8: 'Enter', 10: 'ShiftLeft', 12: 'Digit1', 13: 'Digit2', 14: 'Digit1', 15: 'Digit2',
 };
 const MOVE_DEAD = 0.3;
 const LOOK_DEAD = 0.12;
@@ -42,6 +45,7 @@ export function startGamepad(input) {
       const b = (i) => !!pad.buttons[i]?.pressed || (pad.buttons[i]?.value ?? 0) > 0.4;
       for (const [i, code] of Object.entries(BUTTONS)) set(code, b(+i));
       const [lx = 0, ly = 0, rx = 0, ry = 0] = pad.axes;
+      if (pad.buttons.some((x) => x?.pressed) || Math.max(Math.abs(lx), Math.abs(ly), Math.abs(rx), Math.abs(ry)) > 0.5) setPadGlyphs(true);
       set('KeyW', ly < -MOVE_DEAD);
       set('KeyS', ly > MOVE_DEAD);
       set('KeyA', lx < -MOVE_DEAD);
