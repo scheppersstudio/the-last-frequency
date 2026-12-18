@@ -205,3 +205,10 @@
 .mm-help dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; line-height: 1.35; }
 .mm-help dt { font-weight: 700; letter-spacing: 0.08em; color: #e9ecef; white-space: nowrap; }
 .mm-help dd { margin: 0; color: rgba(210, 218, 228, 0.82); }
+
+/* presenter checkpoints (local only) */
+.mm-chapters { display: flex; flex-direction: column; gap: 6px; }
+.mm-chapters button { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: 9px 14px; border-left: 2px solid transparent; transition: background 0.15s, border-color 0.15s; }
+.mm-chapters button b { font-weight: 600; font-size: 17px; letter-spacing: 0.18em; color: #e8ecf2; }
+.mm-chapters button span { font-size: 15px; letter-spacing: 0.04em; color: #9aa3b0; }
+.mm-chapters button:hover, .mm-chapters button.on { background: rgba(255, 255, 255, 0.06); border-left-color: #d8343b; }

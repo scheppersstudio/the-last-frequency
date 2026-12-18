@@ -1,3 +1,4 @@
+import { CHAPTERS, chaptersEnabled } from '../data/chapters.js';
 import * as THREE from 'three';
 import { events } from './EventBus.js';
 import { Input } from './Input.js';
@@ -226,7 +227,40 @@ export class Game {
       new: () => this.#menuStart(false),
       continue: this.continueCp ? () => this.#menuStart(true) : null,
       change: (k, v) => this.#changeSetting(k, v),
+      chapters: chaptersEnabled(this) ? (i) => this.#menuChapter(CHAPTERS[i]) : null,
+      chapterList: CHAPTERS.map((c) => [c.title, c.sub]),
     });
+  }
+
+  /** Presenter checkpoint (local only, data/chapters.js): like CONTINUE, from a chosen scene state. */
+  async #menuChapter(ch) {
+    if (!ch || this.menuBusy || this.scenes.busy) return;
+    this.menuBusy = true;
+    if (!this.smoke) this.input.requestLock();
+    await this.menu.pushIn();
+    const loading = this.menu.showLoading();
+    try {
+      this.resetRun();
+      this.state = 'paused'; // resume without #newGame (no opening beats)
+      await this.scenes.load(ch.scene, {
+        fade: false,
+        state: ch.state ? structuredClone(ch.state) : null,
+        afterStart: () => {
+          if (ch.armed) {
+            this.weapon.unlocked = true;
+            this.scanner.unlocked = true;
+            this.viewModel.equip('emitter', true);
+          }
+          if (ch.objective && !this.objectives.current) this.objectives.set(...ch.objective);
+        },
+      });
+      await loading.done();
+    } finally {
+      this.menuBusy = false;
+    }
+    this.fadeInOnPlay = true;
+    if (this.smoke || document.pointerLockElement) this.#resume();
+    else loading.ready(() => this.input.requestLock());
   }
 
   /**

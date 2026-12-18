@@ -221,7 +221,7 @@ export class MainMenu {
 
   /** Main menu. h: {new, continue (null = no checkpoint), change(key, value)}. */
   showTitle(h) {
-    const items = [['new', 'NEW GAME'], h.continue ? ['continue', 'CONTINUE'] : null, ['settings', 'SETTINGS'], ['controls', 'CONTROLS'], ['credits', 'CREDITS']].filter(Boolean);
+    const items = [['new', 'NEW GAME'], h.continue ? ['continue', 'CONTINUE'] : null, h.chapters ? ['chapters', 'CHAPTERS'] : null, ['settings', 'SETTINGS'], ['controls', 'CONTROLS'], ['credits', 'CREDITS']].filter(Boolean);
     const root = this.#root('title', `${this.#logo()}${this.#menu(items)}<canvas class="mm-wave"></canvas>`,
       '<div class="mm-foot l">Team Scheppers · AI Game Making 2026</div><div class="mm-foot r">v0.9 · Headphones recommended</div>');
     this.#mount(root, () => {}); // mount first: the old screen's cleanup clears keyOff, then wire this one's keys
@@ -373,7 +373,7 @@ export class MainMenu {
     };
     setFocus(0, false);
     const run = (a) => {
-      if (a === 'settings' || a === 'controls' || a === 'credits' || a === 'help') {
+      if (a === 'settings' || a === 'controls' || a === 'credits' || a === 'help' || a === 'chapters') {
         this.#sound('click');
         return this.#panel(root, a, h);
       }
@@ -392,6 +392,18 @@ export class MainMenu {
     });
     const onKey = (e) => {
       if (e.repeat && (e.code === 'Enter' || e.code === 'Space')) return;
+      const list = root.querySelector('.mm-panel:not(.hidden) .mm-chapters');
+      if (list && /^(KeyW|KeyS|ArrowUp|ArrowDown|Enter|NumpadEnter|Space)$/.test(e.code)) {
+        const items = [...list.querySelectorAll('button')];
+        const at = Math.max(0, items.findIndex((b) => b.classList.contains('on')));
+        if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') items[at].click();
+        else {
+          const n = (at + (e.code === 'KeyW' || e.code === 'ArrowUp' ? -1 : 1) + items.length) % items.length;
+          items.forEach((b, j) => b.classList.toggle('on', j === n));
+          this.#sound('tick');
+        }
+        return e.preventDefault();
+      }
       if (e.code === 'KeyW' || e.code === 'ArrowUp') setFocus(focus - 1);
       else if (e.code === 'KeyS' || e.code === 'ArrowDown') setFocus(focus + 1);
       else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') run(buttons[focus].dataset.a);
@@ -427,6 +439,10 @@ export class MainMenu {
         ${slider('voiceVolume', 'VOICE')}${slider('sensitivity', 'MOUSE SENSITIVITY', 0.3, 2.5)}
         <div class="quality"><span>QUALITY</span>${QUALITY_LEVELS.map((l) =>
           `<button data-q="${l}" class="${l === level ? 'active' : ''}">${QUALITY_PRESETS[l].label.toUpperCase()}</button>`).join('')}</div></div>`;
+    } else if (kind === 'chapters') {
+      // presenter checkpoints (local only, data/chapters.js)
+      body = `<div class="mm-chapters">${(h.chapterList ?? []).map(([t, d], i) =>
+        `<button data-ch="${i}" class="${i === 0 ? 'on' : ''}"><b>${esc(t)}</b><span>${esc(d)}</span></button>`).join('')}</div>`;
     } else if (kind === 'controls') {
       body = `<div class="mm-keys">${CONTROLS.map(([k, d]) => `<kbd>${k}</kbd><span>${d}</span>`).join('')}</div>`;
     } else if (kind === 'help') {
@@ -443,6 +459,11 @@ export class MainMenu {
     p.classList.remove('in');
     void p.offsetWidth;
     p.classList.add('in');
+    p.querySelectorAll('[data-ch]').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.#sound('click');
+      h.chapters?.(Number(b.dataset.ch));
+    }));
     p.querySelectorAll('[data-s]').forEach((el) => el.addEventListener('input', () => {
       h.change?.(el.dataset.s, Number(el.value));
       el.parentElement.querySelector('em').textContent = fmt(el.dataset.s, Number(el.value));
