@@ -127,7 +127,7 @@ try {
   await until(() => window.__game.metrics.radio_line !== undefined, 'radio line');
   await page.waitForTimeout(600);
   await page.screenshot({ path: shot('opening-start') });
-  await until(() => window.__game.interaction.focused?.prompt === 'Pick up radio', 'radio pickup prompt');
+  await until(() => window.__game.interaction.focused?.prompt === 'Pick up the radio', 'radio pickup prompt');
   await page.keyboard.press('KeyE');
   await until(() => window.__game.metrics.scanner_unlocked !== undefined, 'scanner unlock');
 
@@ -149,14 +149,21 @@ try {
   await page.keyboard.press('KeyE');
   await until(() => window.__game.weapon.unlocked && window.__game.viewModel.current === 'emitter', 'emitter held', 10_000);
 
-  // 4. N1: the first Echo comes to us 5–8 s after the pickup, in front: turn down the road and wait
+  // 4. F1: the first Echo comes to us 2–3 s after the pickup, where we look and in range
   const picked = (await state()).t;
   await aim((q) => yawTo(q, pathX(q.z - 12), q.z - 12), () => 0);
-  await until(() => window.__game.metrics.echo_trigger !== undefined, 'early Echo (5–8 s after the pickup)', 12_000);
+  await until(() => window.__game.metrics.echo_trigger !== undefined, 'early Echo (2–3 s after the pickup)', 8_000);
   await until(() => window.__game.enemies.list.length > 0, 'Echo spawn', 10_000);
   const echoDelay = (await state()).t - picked;
   console.log(`[opening] first Echo ${echoDelay.toFixed(1)} s after the emitter pickup`);
-  if (echoDelay > 9) throw new Error(`first Echo came ${echoDelay.toFixed(1)} s after the pickup (want 5–8 s)`);
+  if (echoDelay > 3.6) throw new Error(`first Echo came ${echoDelay.toFixed(1)} s after the pickup (want 2–3 s)`);
+  {
+    const q = await state();
+    const d = Math.hypot(q.echo.x - q.x, q.echo.z - q.z);
+    const off = Math.abs(wrap(yawTo(q, q.echo.x, q.echo.z) - q.yaw));
+    console.log(`[opening] first Echo ${d.toFixed(1)} m away, ${(off * 57.3).toFixed(0)}° off the view`);
+    if (d > 9.5 || off > 0.8) throw new Error(`first Echo not in view / range (${d.toFixed(1)} m, ${(off * 57.3).toFixed(0)}°)`);
+  }
 
   // 5. Fight: aim at the Echo's chest and fire when lined up
   let shots = 0;

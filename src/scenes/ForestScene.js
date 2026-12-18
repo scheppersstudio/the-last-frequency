@@ -33,8 +33,8 @@ import { TrailRelay } from './forest/trailRelay.js';
 
 // N1: the cutscene player (Dilshan laptop) may not exist yet: feature-detect it, never import it directly
 const CUTSCENE_MODULE = import.meta.glob('../systems/Cutscene.js');
-const FIRST_ECHO_DELAY = [5, 8]; // s after the emitter pickup
-const FIRST_ECHO_DIST = 11; // m in front of the player
+const FIRST_ECHO_DELAY = [2, 3]; // s after the emitter pickup (F1: gun → fight, no dead time)
+const FIRST_ECHO_DIST = 7.5; // m: in view and in range the moment it claws out
 const FIRST_ECHO_SPEED = 1.9; // m/s chase (normal Echo 3.5): a slow first approach
 
 export { pathX };
@@ -300,7 +300,7 @@ export class ForestScene extends BaseScene {
       this.windowGlow.material.color.setScalar(1.5 * lamp);
     } else {
       // Headlight spill on the hood, tinted amber (the radio screen) while it crackles.
-      const r = radioOn ? 0.9 * flick : 0.25;
+      const r = radioOn ? 1.25 * flick + 0.35 : 0.25; // F1: the screen lights the hood even between bursts
       this.radioLight.intensity = 0.3 * hl.level + r;
       this.radioLight.color.copy(_warm).lerp(_screen, r / (r + 0.55 * hl.level + 1e-3));
       // N1 cold open: the same light throws the headlight glare onto the road
@@ -316,6 +316,16 @@ export class ForestScene extends BaseScene {
       this.radioDial.set(radioOn ? 0.55 + 0.35 * scr : 0.25);
       // TX LED: blinks with each crackle, a slow heartbeat otherwise
       this.radioTx.set(radioOn ? (this.crackle > 0 ? flick : (t % 1.6 < 0.12 ? 1 : 0.08)) : 0);
+      // F1: the dial's bloom + the pool on the hood: green at rest, warmer (amber) as the static bursts
+      const lit = radioOn ? (this.crackle > 0 ? 0.55 + 0.45 * flick : 0.6 + 0.2 * scr) : 0.15;
+      this.radioDialHalo.set(0.45 * lit);
+      if (this.radioPool) {
+        this.radioPool.material.opacity = 0.42 * lit;
+        this.radioPool.material.color.setRGB(0.55 + 0.45 * (this.crackle > 0 ? 1 : 0), 1.0, 0.45);
+      }
+    } else if (this.radioPool?.visible) {
+      this.radioPool.visible = false;
+      this.radioDialHalo.set(0);
     }
 
     // The radio on the stump: faint crackle and LED blink when the player is near.
@@ -506,7 +516,7 @@ export class ForestScene extends BaseScene {
       g.objectives.complete('take-emitter');
       g.objectives.set('dead-air', 'Follow the signal', 'DEAD AIR');
     }
-    // N1: the first fight comes to you, 5–8 s later
+    // F1: the first fight comes to you 2–3 s later, in view and in range
     if (!this.echoFired) this.echoAt = this.clock + FIRST_ECHO_DELAY[0] + Math.random() * (FIRST_ECHO_DELAY[1] - FIRST_ECHO_DELAY[0]);
     g.checkpoints.save();
   }
@@ -562,8 +572,40 @@ export class ForestScene extends BaseScene {
     } else this.echo = this.game.enemies.spawnEcho({ position, yaw, patrolRadius: 4 });
   }
 
-  /** In front of the player (camera heading if it looks down the road, else straight down the road), on the road. */
+  /**
+   * F1: where the player is looking, ~7.5 m out, so the first shot can go off the moment it surfaces.
+   * Tries the view heading first, then fans out (±15° … ±60°): inside the walkable corridor, clear of
+   * props, with a clear line from the eye to its chest. Nothing fits (facing a tree wall): down the road.
+   */
   #firstEchoPoint() {
+    const g = this.game;
+    const p = g.player.position;
+    const look = g.camera.getWorldDirection(new THREE.Vector3()).setY(0);
+    if (look.lengthSq() > 1e-4) {
+      look.normalize();
+      const eye = g.camera.getWorldPosition(new THREE.Vector3());
+      const dir = new THREE.Vector3();
+      for (const deg of [0, 15, -15, 30, -30, 45, -45, 60, -60]) {
+        const a = THREE.MathUtils.degToRad(deg);
+        const fx = look.x * Math.cos(a) - look.z * Math.sin(a), fz = look.x * Math.sin(a) + look.z * Math.cos(a);
+        for (const d of [FIRST_ECHO_DIST, FIRST_ECHO_DIST - 1.5]) {
+          const x = p.x + fx * d, z = p.z + fz * d;
+          if (Math.abs(x - pathX(z)) > CORRIDOR - 1.2 || z > Z_START - 3 || z < TOWER_Z + 6) continue;
+          if (p.z < POI.roadblock.z - 1 && z > POI.roadblock.z - 2.5) continue; // never behind the barriers
+          if (!this.#free(x, z, 0.6)) continue;
+          const chest = new THREE.Vector3(x, heightAt(x, z) + 1.2, z);
+          dir.subVectors(chest, eye);
+          const len = dir.length();
+          if (g.physics?.castRay(eye, dir.normalize(), len - 0.4, g.player.collider)) continue; // a trunk / the crate in the way
+          return chest.setY(heightAt(x, z));
+        }
+      }
+    }
+    return this.#roadEchoPoint();
+  }
+
+  /** In front of the player (camera heading if it looks down the road, else straight down the road), on the road. */
+  #roadEchoPoint() {
     const g = this.game;
     const p = g.player.position;
     const f = g.camera.getWorldDirection(new THREE.Vector3()).setY(0);
@@ -838,7 +880,7 @@ export class ForestScene extends BaseScene {
     });
     this.radioScreen ??= new THREE.MeshStandardMaterial();
     // Real size (~0.27 m tall with the antenna), standing on the hood, screen turned to the spawn.
-    radio.scale.multiplyScalar(1.3); // a touch over real size: it has to read from the spawn at night
+    radio.scale.multiplyScalar(1.55); // over real size: it has to read from the spawn at night (F1: 1.3 → 1.55)
     radio.position.copy(hood).add(new THREE.Vector3(0, this.game.viewModel.items.radio.userData.hand ? 0.14 : 0.09, 0));
     const toSpawn = car.worldToLocal(spawn.clone()).sub(hood);
     radio.rotation.set(-0.14, Math.atan2(toSpawn.x, toSpawn.z) + 0.2, 0.04, 'YXZ'); // screen (+z) to the spawn
@@ -850,7 +892,23 @@ export class ForestScene extends BaseScene {
     const pick = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.34), new THREE.MeshBasicMaterial({ visible: false }));
     pick.position.copy(radio.position).add(new THREE.Vector3(0, 0.02, 0));
     car.add(pick);
-    this.radioPick = this.interactable(pick, { prompt: 'Pick up radio', once: true, distance: 2.4, onInteract: () => this.#takeRadio() });
+    // F1: a roomier volume + reach, so the prompt is up from the first frame where Elias wakes
+    pick.scale.set(1.7, 1.5, 1.7);
+    this.radioPick = this.interactable(pick, { prompt: 'Pick up the radio', once: true, distance: 3.0, onInteract: () => this.#takeRadio() });
+    // F1: the dial lights the hood around it: a soft green/amber pool lying on the metal (hood normal)
+    {
+      const n = hit?.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld).applyQuaternion(car.quaternion.clone().invert()) : new THREE.Vector3(0, 1, 0);
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(0.36, 32), new THREE.MeshBasicMaterial({
+        map: poolTexture(), color: new THREE.Color(1, 1, 1), transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+        depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: true, toneMapped: false,
+      }));
+      pool.position.copy(hood).addScaledVector(n, 0.012).addScaledVector(toSpawn.clone().setY(0).normalize(), 0.05);
+      pool.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      pool.raycast = () => {};
+      pool.renderOrder = 2;
+      car.add(pool);
+      this.radioPool = pool;
+    }
 
     // Broken front-right headlight (next to the radio): lens, glow, a weak stuttering beam.
     const hlLocal = ext ? new THREE.Vector3(0.6, 0.78, -len / 2 - 0.6) : new THREE.Vector3(0.62, 0.68, -2.6);
@@ -877,8 +935,9 @@ export class ForestScene extends BaseScene {
     const rh = rb.max.y - rb.min.y;
     const onFace = (k, out = 0.0) => new THREE.Vector3((rb.min.x + rb.max.x) / 2, rb.min.y + rh * k, (rb.min.z + rb.max.z) / 2).addScaledVector(face, 0.035 + out);
     this.radioGlow = this.glows.add(onFace(0.3, 0.02), new THREE.Color(1.0, 0.5, 0.16), 0.24, { opacity: 0.4 });
-    this.radioDial = this.glows.add(onFace(0.4, 0.01), new THREE.Color(0.35, 1.6, 0.6), 0.045, { opacity: 0.9, fog: 0.2 });
-    this.radioTx = this.glows.add(new THREE.Vector3((rb.min.x + rb.max.x) / 2, rb.max.y - 0.01, (rb.min.z + rb.max.z) / 2), new THREE.Color(2.4, 0.2, 0.1), 0.06, { opacity: 0, fog: 0.2 });
+    this.radioDial = this.glows.add(onFace(0.4, 0.01), new THREE.Color(0.35, 1.6, 0.6), 0.075, { opacity: 0.9, fog: 0.2 });
+    this.radioDialHalo = this.glows.add(onFace(0.38, 0.03), new THREE.Color(0.25, 0.9, 0.45), 0.36, { opacity: 0, fog: 0.25 }); // F1: soft green bloom off the dial
+    this.radioTx = this.glows.add(new THREE.Vector3((rb.min.x + rb.max.x) / 2, rb.max.y - 0.01, (rb.min.z + rb.max.z) / 2), new THREE.Color(2.6, 0.15, 0.08), 0.09, { opacity: 0, fog: 0.15 });
     const lensW = car.localToWorld(lensPos.clone().add(new THREE.Vector3(0, 0, -0.05)));
     this.headGlow = this.glows.add(lensW, new THREE.Color(1.0, 0.78, 0.5), 0.75, { opacity: 0.3 });
     this.headCore = this.glows.add(lensW, new THREE.Color(2.2, 1.8, 1.3), 0.16, { opacity: 0.8, fog: 0.15 });
@@ -1750,4 +1809,21 @@ function mulberry32(a) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/** F1: soft round falloff for the radio's light pool on the hood (white: tinted by the material). */
+function poolTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,0.9)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.38)');
+  g.addColorStop(0.7, 'rgba(255,255,255,0.08)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }

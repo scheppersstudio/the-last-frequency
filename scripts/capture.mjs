@@ -230,7 +230,7 @@ await clip(1, '01-menu', async () => {
 const pathX = (z) => Math.sin(z * 0.045) * 2.6;
 if (want(2) || want(4)) await boot();
 await clip(2, '02-forest-radio', async () => {
-  const R = await targetPos('Pick up radio');
+  const R = await targetPos('Pick up the radio');
   const S = await G(() => { const s = window.__game.scenes.current.spawn.position; return [s.x, s.z]; });
   const start = before(R, S, Math.max(3.2, Math.hypot(S[0] - R[0], S[1] - R[2]) + 0.3));
   await place(start, [pathX(-20) - 3, 4, -20]); // looking down the dead road first
@@ -243,14 +243,14 @@ await clip(2, '02-forest-radio', async () => {
   await wait(2200);
   await walkTo(before(R, start, 1.5), 2500);
   await wait(400);
-  await trigger('Pick up radio');
+  await trigger('Pick up the radio');
   await wait(2600);
   await recStop('screen', '02');
 });
 
 // --- 4. forest: the first Echo, fought with the signal emitter -------------------------------------------
 await clip(4, '04-echo-fight', async () => {
-  if (!want(2)) await trigger('Pick up radio');
+  if (!want(2)) await trigger('Pick up the radio');
   await clearTalk();
   await use('Take the signal emitter');
   await wait(1500);

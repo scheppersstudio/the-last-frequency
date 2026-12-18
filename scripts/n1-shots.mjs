@@ -1,6 +1,6 @@
 // npm run n1  (builds first) — N1 forest opening: cold open frames, the emitter stand, the first Echo.
 // Checks: cold open ends ≤10 s and hands control back; skip works; the emitter is reachable ≤30 s;
-// the first Echo appears 5–8 s after the pickup, in front of the player. Screenshots: reports/N1-*.png
+// the first Echo appears 2–3 s after the pickup (F1), in front of the player. Screenshots: reports/N1-*.png
 import { preview } from 'vite';
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
@@ -120,7 +120,7 @@ try {
   });
   if (process.env.N1_VERBOSE) console.log('[n1] spawn', JSON.stringify(spawn));
   const delay = spawn.at - tPick;
-  check(delay >= 4.9 && delay <= 8.2, `first Echo ${delay.toFixed(1)} s after the pickup (5–8 s)`);
+  check(delay >= 1.9 && delay <= 3.4, `first Echo ${delay.toFixed(1)} s after the pickup (2–3 s)`);
   check(spawn.dot > 0.5 && spawn.dist > 6, `first Echo in front of the player (${spawn.dist.toFixed(1)} m, facing dot ${spawn.dot.toFixed(2)})`);
   await wait(2600);
   const e = await g(() => window.__game.enemies.list.find((x) => !x.dead)?.feet.toArray());

@@ -753,3 +753,7 @@
 - **Tests:** test:cutscenes choice, test:reactor (both endings through the choice), smoke.
 - **Credits roll (endings):** the same cinema sheet restyles it: thin type, the list rolls all the way through (it used to stop half-read) under soft black edges, and MAIN MENU is a quiet text link in the corner instead of a box sitting over the model list.
 - **Ending A town:** clapboard siding on the walls and tile rows on the roofs (small tiling canvas textures, world-space UVs, so every house shares one scale). It reads as a real town in the morning haze instead of flat boxes.
+
+## F1 — gun to fight, radio visibility, radio switch, trail lamps (18 Dec)
+- **F1 part 1:** the first Echo claws out 2–3 s after the emitter pickup (was 5–8 s), 7.5 m away in the player's view (it tries the view heading, then fans out ±60° within the corridor with a clear line of sight; the road is the fallback). test:opening checks ≤3.6 s, ≤9.5 m and in view.
+- **F1 part 2:** the hood radio reads from the spawn: 1.55× size, a soft green dial bloom, a green/amber light pool on the hood, a red TX LED that blinks with every crackle, louder HRTF static from the radio, and a roomier "E — Pick up the radio" prompt (3 m). reports/F1-radio-spawn.png.

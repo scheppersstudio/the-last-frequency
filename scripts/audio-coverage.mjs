@@ -119,7 +119,7 @@ if (run) try {
   await page.keyboard.press('KeyF');
   await wait(300);
   await page.keyboard.press('KeyF');
-  await use('Pick up radio');
+  await use('Pick up the radio');
   await wait(9000);
 
   step('scanner, emitter case, equip, fire, documents');

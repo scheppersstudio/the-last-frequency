@@ -237,7 +237,7 @@ await G(() => { window.__game.health.damage = () => {}; }); // the bot does not 
 // --- 1. forest ---------------------------------------------------------------------------------------
 await begin('forest');
 await until(() => window.__game.metrics.radio_line !== undefined, 'radio line', 20_000);
-await use('Pick up radio');
+await use('Pick up the radio');
 await dialogueDone();
 await page.keyboard.press('KeyR');
 await wait(2500);

@@ -160,7 +160,7 @@ if (PROBE) {
   await wait(1300);
   // a step or two towards the hood until the prompt shows
   for (let i = 0; i < 30; i++) {
-    if (await G(() => window.__game.interaction.focused?.prompt === 'Pick up radio')) break;
+    if (await G(() => window.__game.interaction.focused?.prompt === 'Pick up the radio')) break;
     await page.keyboard.down('KeyW'); await wait(120); await page.keyboard.up('KeyW');
     await G(([x, y, z]) => window.__rig.lookAt(x, y, z), radio);
   }

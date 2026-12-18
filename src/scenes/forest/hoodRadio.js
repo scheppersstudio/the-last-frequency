@@ -25,7 +25,7 @@ export class HoodRadio {
     if (!this.panner) {
       this.ctx = ctx;
       const p = ctx.createPanner();
-      Object.assign(p, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 1.2, maxDistance: 40, rolloffFactor: 1.3 });
+      Object.assign(p, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 1.6, maxDistance: 40, rolloffFactor: 1.2 });
       if (p.positionX) {
         p.positionX.value = this.pos.x;
         p.positionY.value = this.pos.y;
@@ -118,7 +118,8 @@ export class HoodRadio {
 
   update(dt, live) {
     if (!this.bed) return;
-    const target = live ? (Math.random() < 0.12 ? 0.11 : 0.035 + Math.random() * 0.03) : 0;
+    // F1: loud enough to place by ear from the spawn (HRTF panner): the static is the radio's call
+    const target = live ? (Math.random() < 0.12 ? 0.2 : 0.07 + Math.random() * 0.05) : 0;
     this.bed.g.gain.setTargetAtTime(target, this.ctx.currentTime, 0.03);
   }
 
