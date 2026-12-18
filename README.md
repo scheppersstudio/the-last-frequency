@@ -39,7 +39,7 @@ Lullaby to learn what happened to Mara.
 | Space | Jump |
 | E | Interact / pick up / read / hide in a locker, under a desk, behind crates, in a duct or bush (E again to leave) |
 | Space (hidden) | Hold your breath while an Echo is right outside (about 5 s) |
-| E (mash) / Space (timed) | Quick-time events: break free of a grab, force a jammed door, dodge a rockfall or the boss's slam |
+| E | Quick-time events: mash to break free of a grab or force a jammed door; press when the closing ring reaches the mark to dodge a rockfall or the boss's slam |
 | Left mouse | Fire the signal emitter (hold with the Resonance Cannon to charge a beam) |
 | R | Radio scanner (hold it on an Echo to tune to its frequency) |
 | Right mouse, scanner up | Throw a lure beacon: 8 s of static that draws Echoes (3 charges, ammo crates refill) |

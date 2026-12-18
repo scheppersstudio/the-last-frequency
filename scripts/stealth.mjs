@@ -169,10 +169,15 @@ try {
   check(beacon && e && ['investigate', 'search'].includes(e.state), `lure at ${beacon?.map((v) => v.toFixed(1))}: Echo ${e?.state}`);
 
   // D. stun: hold the scanner on it (tuned), scanner down, right-click
-  const ex = await echo();
-  await face(ex.x, 1.2, ex.z);
-  await wait(1100);
-  check(await G(() => window.__game.freq.tuned?.freq === 97.4), 'scanner held on the Echo: tuned 97.4');
+  // keep the scanner on it while it walks (F1: the radio makes noise, so the Echo may be on the move)
+  for (let i = 0; i < 14; i++) {
+    const ex = await echo();
+    await face(ex.x, 1.2, ex.z);
+    await wait(90);
+  }
+  const tunedOk = await G(() => window.__game.freq.tuned?.freq === 97.4);
+  if (!tunedOk) console.log('[stealth] tune debug', await G(() => { const g = window.__game, d = g.camera.getWorldDirection(g.camera.position.clone()); const e = g.enemies.list[0]; return JSON.stringify({ fx: g.qte.fx?.kind ?? null, ts: g.timeScale, fov: g.camera.fov, scan: g.scanner.active, yaw: g.player.yaw.toFixed(2), dir: d.toArray().map((v) => v.toFixed(2)), e: e && [e.kind, e.state, e.feet.x.toFixed(1), e.feet.z.toFixed(1)], p: g.player.position.toArray().map((v) => v.toFixed(1)), modal: !!g.modal, frozen: g.player.frozen }); }));
+  check(tunedOk, 'scanner held on the Echo: tuned 97.4');
   await page.keyboard.press('KeyR');
   await wait(300);
   const ex2 = await echo();

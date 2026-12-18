@@ -358,7 +358,7 @@ export class Game {
   #tick(now) {
     const rawDt = (now - this.last) / 1000;
     this.last = now;
-    const dt = Math.min(rawDt, 0.1);
+    const dt = Math.min(rawDt, 0.1) * (this.timeScale ?? 1); // timeScale: QTE slow-mo beats
     const input = this.input;
     const live = this.state === 'playing' && !this.transitioning;
     const cut = this.cutscenes.active; // cutscene: no control, no enemies

@@ -150,8 +150,8 @@ function save(set) {
 export const MECHANICS = [
   ['Blind Echoes', 'They hunt by sound. Sprinting, shooting and landing carry far; walking a little; crouching (C) barely. The NOISE meter shows how loud you are.'],
   ['Hiding', 'E at a locker, desk, crate stack, duct or bush. If an Echo comes close, hold SPACE to hold your breath (about 5 s).'],
-  ['Grabs', 'An Echo may grab you: mash E to break free and stun it.'],
-  ['Dodges', 'A rockfall or the Listener\'s slam: press SPACE when the ring appears.'],
+  ['Grabs', 'An Echo may grab you: mash E to break free and stun it. Every quick-time event is E.'],
+  ['Dodges', 'A rockfall or the Listener\'s slam: press E when the closing ring reaches the mark.'],
   ['Lure beacon', 'Scanner up (R) + right-click throws a beacon: 8 s of static that draws Echoes. Ammo crates refill it.'],
   ['Stun', 'Hold the scanner on an Echo to tune to its frequency. Scanner down + right-click: everything on that frequency in front of you is stunned for 3 s.'],
   ['The Listener', 'Shoot its crystals only while they glow. E at a node console jams the signal: it goes deaf for 5 s and its crystals open.'],

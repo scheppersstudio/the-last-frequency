@@ -42,7 +42,7 @@ export class InteractionSystem {
   }
 
   update(physics, player, active) {
-    if (!active || this.targets.length === 0) {
+    if (!active || this.paused || this.targets.length === 0) {
       this.#focus(null);
       return;
     }

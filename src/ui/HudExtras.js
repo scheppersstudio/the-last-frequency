@@ -32,9 +32,13 @@ export class HudExtras {
     this.noiseLevel = 0;
     this.noiseT = 0;
     this.hist = new Float32Array(60);
+    // QTE (polish pass): a round key icon; mash = the ring fills with your progress (drains if you stop),
+    // a faint outer arc is the time left; timed = a ring closing in on the icon. Pulses on each press.
     this.qteEl = el('n2-qte hidden', `
-      <svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="t" cx="50" cy="50" r="44"/></svg>
-      <kbd></kbd><div class="label"></div><div class="mash"><i></i></div>`);
+      <div class="mark"></div><div class="closer"></div>
+      <svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="40"/><circle class="p" cx="50" cy="50" r="40"/><circle class="t" cx="50" cy="50" r="47"/></svg>
+      <kbd></kbd><div class="label"></div>`);
+    this.edgeEl = el('n2-edge');
     this.hideEl = el('n2-hide hidden', '<div class="slats"></div><div class="breath"><span>HOLD BREATH</span><kbd>SPACE</kbd><div class="bar"><i></i></div></div><div class="tip"></div>');
     this.freqEl = el('n2-freq');
     this.tipEl = el('n2-tip hidden', '<div class="keys"></div><div class="text"></div><div class="skip"><kbd>ENTER</kbd> SKIP</div>');
@@ -145,9 +149,27 @@ export class HudExtras {
     e.querySelector('kbd').textContent = q.key;
     e.querySelector('.label').textContent = q.label ?? (q.mode === 'mash' ? 'MASH' : 'NOW');
     e.classList.toggle('timed', q.mode !== 'mash');
-    e.querySelector('.t').style.strokeDashoffset = String(276.5 * (1 - Math.max(0, q.time)));
-    e.querySelector('.mash i').style.width = `${Math.round(Math.max(0, Math.min(1, q.progress ?? 0)) * 100)}%`;
-    e.classList.toggle('hot', q.mode !== 'mash' && q.time < 0.5);
+    const prog = Math.max(0, Math.min(1, q.progress ?? 0));
+    e.querySelector('.p').style.strokeDashoffset = String(251.3 * (1 - (q.mode === 'mash' ? prog : 0)));
+    e.querySelector('.t').style.strokeDashoffset = String(295.3 * (1 - Math.max(0, q.time)));
+    // timed: a ring closing in on the key (press when it meets the icon)
+    e.querySelector('.closer').style.transform = `scale(${(1 + 1.6 * Math.max(0, q.time)).toFixed(3)})`;
+    e.querySelector('.mark').style.transform = `scale(${(1 + 1.6 * (q.mark ?? 0.6)).toFixed(3)})`;
+    e.classList.toggle('hot', q.mode !== 'mash' && q.time < (q.mark ?? 0.6));
+    e.classList.toggle('winning', q.mode === 'mash' && prog > 0.6);
+  }
+
+  /** One press landed: the icon punches. */
+  qtePulse() {
+    const e = this.qteEl;
+    e.classList.remove('pulse');
+    void e.offsetWidth;
+    e.classList.add('pulse');
+  }
+
+  /** Red edge vignette (0..1): grabs, hits. */
+  edge(k) {
+    this.edgeEl.style.opacity = String(Math.max(0, Math.min(1, k)).toFixed(3));
   }
 
   /** kind: null | 'locker' | 'desk' | 'crate' | 'vent' | 'bush'; breath: null (no prompt) or 0..1 left. */

@@ -786,3 +786,16 @@
   Hits landed in every run (6–20). Stealth states unchanged (`test:stealth`).
 - **Also:** DrawBudget never culls an interactable within 8 m of the camera (the facility door prompt failed once). tips.mjs accepts a gated HELP line: the laptop's DialogueDirector only lets Mara say tips when the player is stuck, so the card is the teaching moment.
 - **Tests:** reactor ×2, stealth, facility, tunnel, fullrun (mid 14:22), tips, smoke: all pass.
+
+## 2026-12-18 · QTE struggle polish (Dilshan PC)
+- **Goal:** the grab QTE was "tap E under a plain bar". Make it a physical struggle and polish the other QTEs. Difficulty unchanged (4 presses/s breaks free in about 2.5 s).
+- **Grab:** the camera snaps onto the Echo's face (−14° FOV zoom, dutch tilt, tremble), 0.3 s slow-mo, heavy shake, pulsing red edge vignette with blurred edges, shriek + breath + heartbeat every 0.45 s.
+  - Each E: the hands punch forward, the camera jolts in, static bursts off its chest, a grunt crackle, the icon pulses.
+  - Between presses the Echo pushes the camera back.
+  - Win: a big shove (2.2 m), a 0.25 s slow-mo beat, a flash, then the camera eases out facing it.
+  - Lose: damage, a red flash, the camera knocked sideways.
+- **Prompt:** a round key icon. Mash: the ring fills with your progress (drains when you stop) and a faint outer arc shows the time. Timed (rockfall, boss slam): an amber ring closes in on a dashed mark round the key. The bar is gone.
+- **All QTEs are E only** (feedback): grab + jammed door = mash E; rockfall + boss slam = press E when the closing ring reaches the mark (the last 60 % of the window; an early press is a miss). Interaction prompts pause during a dodge so the same E never also opens a console. Space keeps jump + holding the breath. Help page, Controls panel and README updated.
+- **Door:** "FORCE THE DOOR" uses the same ring, with hands straining (small punches + tremble). Dodges roll the camera to the side.
+- **Clip:** `scripts/qte-clip.mjs` → `reports/QTE-grab.webm` + frames (`QTE-grab-*.png`, `QTE-dodge.png`).
+- **Tests (QTE polish):** smoke, stealth, tunnel pass; reactor's boss fight passes (boss down in 19 s). facility and the end of reactor fail on F1's radio switch (Mara lines wait for the radio, "expected both MARA facility lines", "r_mara_08 finished"): the facility/reactor bots need the radio on (scripts/lib/radioBot.mjs), not a QTE issue. stealth.mjs keeps the scanner on a moving Echo while tuning (the F1 radio noise draws it). Fixed: the struggle no longer turns the player 0.35 s after release (it overrode where the player/bot had turned).

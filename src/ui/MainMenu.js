@@ -30,7 +30,7 @@ const CONTROLS = [
   ['C / Ctrl', 'Crouch (move silently)'], ['E', 'Interact · hide / leave a hiding spot'], ['Space (hidden)', 'Hold your breath'],
   ['F', 'Flashlight'], ['R', 'Radio scanner · hold on an Echo to tune'], ['V', 'Radio on / off · Mara only speaks when it is on (Echoes hear it)'],
   ['Left mouse', 'Shoot · hold to charge the cannon'], ['Right mouse', 'Scanner up: throw a lure · down: stun the tuned frequency'],
-  ['E (mash) / Space', 'Break free of a grab / dodge'], ['1 / 2 · Wheel', 'Switch weapon'], ['Esc', 'Pause'], ['?', 'Help (pause)'],
+  ['E (quick-time)', 'Mash: break free / force a door · timed: dodge when the ring hits the mark'], ['1 / 2 · Wheel', 'Switch weapon'], ['Esc', 'Pause'], ['?', 'Help (pause)'],
 ];
 
 const _v = new THREE.Vector3();

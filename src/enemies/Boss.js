@@ -409,7 +409,7 @@ export class Boss extends Listener {
       if (this.attack !== 'swipe' && this.#playerDist() < SLAM.range + 1) {
         const w = PHASES[this.fight].windup;
         g.qte?.timed({
-          key: 'Space', label: 'DODGE', window: w * 0.95,
+          key: 'KeyE', label: 'DODGE', window: w * 0.95,
           onSuccess: () => {
             this.dodged = true;
             const p = g.player.position;

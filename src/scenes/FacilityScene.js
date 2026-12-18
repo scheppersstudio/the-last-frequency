@@ -968,7 +968,7 @@ export class FacilityScene extends BaseScene {
       events.emit('enemy:emerge', { position: new THREE.Vector3(0, 0, -24) });
     }
     g.qte.mash({
-      key: 'KeyE', label: 'FORCE THE DOOR', time: 6, perPress: 0.085, decay: 0.1, noise: 16,
+      key: 'KeyE', label: 'FORCE THE DOOR', time: 6, perPress: 0.085, decay: 0.1, noise: 16, style: 'door',
       onTick: (q) => q.t % 0.5 < 0.02 && g.shake(0.06),
       onSuccess: () => {
         this.doorForced = true;
