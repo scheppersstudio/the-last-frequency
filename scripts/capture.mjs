@@ -483,32 +483,53 @@ await clip(10, '10-cold-open', async () => {
 if (want(11) || want(12)) {
   await boot();
   await G(() => { window.__game.tutorial.off = true; window.__game.hudx?.tip(null); });
-  await G(() => window.__capture.jump('tunnel', null, [0, -24], [0, 1.4, -34]));
-  await clearTalk();
 }
 await clip(11, '11-hide-locker', async () => {
+  // the lit generator room (power on): an Echo walks up to the locker, listens at the slats while the player
+  // holds their breath, then walks off. Brightness is raised for this capture only (CSS, no game change).
+  await G(() => window.__capture.jump('facility', { power: true, stage: 'lab' }, [-8, -12], [-6, 1.2, -12]));
+  await clearTalk();
   await G(() => {
     const g = window.__game, V = g.camera.position.constructor;
     g.enemies.clear();
-    const s = g.hiding.spots.find((x) => x.kind === 'locker' && x.pos.x > 0); // tunnel locker, across from the lamps
+    // capture only: brighter picture (the post-process tone mapping ignores renderer exposure) + lighter slats
+    g.renderer.canvas.style.filter = 'brightness(1.85) contrast(1.06)';
+    window.__slatCss = document.createElement('style');
+    window.__slatCss.textContent = ".n2-hide[data-kind='locker'] .slats { opacity: 0.72; }";
+    document.head.appendChild(window.__slatCss);
+    const s = g.hiding.spots.find((x) => x.kind === 'locker' && x.pos.x < -9); // generator room
     window.__capture.place([s.front.x, s.front.z, 0]);
     g.hiding.enter(s);
-    const e = g.enemies.spawn('echo', { position: new V(s.front.x, 0, s.front.z - 6.5), yaw: 0, patrolRadius: 1 }); // down the tunnel
+    g.hiding.look.yaw = 0.08;
+    g.hiding.look.pitch = -0.02;
+    window.__spot = s;
+  });
+  await wait(900);
+  await G(() => {
+    const g = window.__game, V = g.camera.position.constructor, s = window.__spot;
+    const e = g.enemies.spawn('echo', { position: new V(s.front.x + 3.4, 0, s.front.z - 0.6), yaw: -Math.PI / 2, patrolRadius: 1.2 });
+    e.cfg.pause = [3, 4];
     e.investigate(s.front);
     e.probeSpot = s;
-    g.hiding.look.yaw = -0.62; // look down the tunnel, the way it comes
   });
-  await wait(700);
   await recStart('screen');
-  await wait(1800);
-  await page.keyboard.down('Space'); // hold the breath while it listens at the door
-  await wait(4600);
+  await wait(1100);
+  await page.keyboard.down('Space'); // it is at the slats: hold the breath
+  await wait(4000);
   await page.keyboard.up('Space');
-  await wait(700);
+  await wait(2900);
   await recStop('screen', '11');
-  await G(() => { if (window.__game.hiding.hidden) window.__game.hiding.exit(); window.__game.enemies.clear(); });
+  await G(() => {
+    const g = window.__game;
+    g.renderer.canvas.style.filter = '';
+    window.__slatCss?.remove();
+    if (g.hiding.hidden) g.hiding.exit();
+    g.enemies.clear();
+  });
 });
 await clip(12, '12-grab-qte', async () => {
+  await G(() => window.__capture.jump('tunnel', null, [0, -24], [0, 1.4, -34]));
+  await clearTalk();
   await G(() => {
     const g = window.__game, V = g.camera.position.constructor;
     g.enemies.clear();
