@@ -759,3 +759,30 @@
 - **F1 part 2:** the hood radio reads from the spawn: 1.55× size, a soft green dial bloom, a green/amber light pool on the hood, a red TX LED that blinks with every crackle, louder HRTF static from the radio, and a roomier "E — Pick up the radio" prompt (3 m). reports/F1-radio-spawn.png.
 - **F1 part 3 (radio switch):** src/systems/RadioSwitch.js (owned by DialogueDirector, `game.radio`). V turns the radio on/off; off by default after first contact (new STORY line f1_mara_radio: "When they're near, switch me off. They hunt the static."). With it off, Mara's STORY lines wait: INCOMING SIGNAL chip (bottom-left, own CSS) blinks with a double beep every 3 s, the objective box reads "Turn on the radio (V)" (display only, the real objective + checkpoint stay), Elias nudges (f1_elias_radio_1/2, voiced + levelled); V plays them and whatever they chain. HELP/FLAVOUR Mara lines are dropped. On = static crackle + a 6 m player noise every 0.8 s (NoiseSystem): Echoes hear it. Cutscenes/memories/cold open ignore it. Controls + help list V (one line in MainMenu.js). Test bots press V on INCOMING and switch off after (scripts/lib/radioBot.mjs). reports/F1-radio-incoming.png, F1-radio-on.png. smoke + opening pass.
 - **F1 part 4 (trail lamps):** the "bubble" glows are gone. Each trail lamp is a short dark-metal post with a foot plate, a caged bulb (4 bars + ring) under a small cap; lit, it lays a warm pool on the ground and a faint fog shaft (instanced, additive, per-lamp colour), with a subtle flicker and rare short dips. One merged mesh + 3 instanced draws for all lamps. The relay tuning already uses the shared FrequencyPuzzle UI. reports/F1-trail-lamps*.png; n4 relay check passes.
+## 2026-12-18 · N2c (Dilshan PC): boss threat + pathing, crystal colours, boss bar, Echo AI pass
+- **Boss pathing:** the Listener detects when it is walking but not getting anywhere (< 30 % of its speed for 0.45 s against a console, pillar or the railing) and detours along the ring tangent for 0.9 s, alternating sides. In a 40 s headed run (`scripts/ai-check.mjs boss`) it was stuck 0.3–1.1 s in total and took 3–4 detours.
+- **Boss threat:** faster (3.1 / 3.8 / 4.4 m/s by phase). Attacks:
+  - lunge from 4.8–9.5 m (0.55 s wind-up, 16 damage, a swipe follows if it lands close)
+  - 2-hit swipe combo (18 + 15, 0.45–0.55 s telegraph, a 3.3 m arc you can back out of)
+  - slam (32) + shockwave
+  - charge from phase 2 (28)
+  - scream from phase 2: rears up 0.7 s, then shake, 1.6 s screen blur, 45 % move speed, 6 damage up close
+  Every wind-up screeches and flares its veins. Shorter recovers in phases 2–3. Heavy steps and shake as before.
+  Headed run (first tuning): 8 hits / 159 damage in 32 s on a player who keeps pausing, and the test bot died once at 4 % boss HP, so damage came down to the numbers above. `test:reactor` ×2 then passed (boss down in 39 s / 50 s with the bot's 3× damage, about 2–2.5 min for a player). reactor.mjs now fails fast if the bot dies (it used to hang on the game-over screen).
+- **Crystals:** exposed = white-hot core in an amber fresnel outline plus an amber ring pulsing out of it (camera-facing, one draw); covered = dim blue like the body. HUD diamonds are amber.
+- **Boss bar:** 448 × 6 px (was 560 × 8), no frame, thinner name.
+- **Echo AI (all kinds):**
+  - stuck detection: slides along whatever blocks it, alternating sides, and patrol picks a new waypoint
+  - flanking: with several hunting, each comes in from its own side (the offset shrinks as it closes)
+  - a step-in during the first half of the attack wind-up (backing off still beats it)
+  `scripts/ai-check.mjs` (headed, video `reports/AI-*.webm`, frames `reports/AI-*-n.png`), stuck seconds before → after:
+  | run | before | after |
+  |---|---|---|
+  | Echo, hall | 0.2 | 0.1 |
+  | Brute, hall | 0.2 | 0.1 |
+  | Crawler, hall | 0 | 0 |
+  | Echo, generator-room door + corridor | 3.9 | 2.0 |
+  | group of 3 | 3.5 | 0.3 |
+  Hits landed in every run (6–20). Stealth states unchanged (`test:stealth`).
+- **Also:** DrawBudget never culls an interactable within 8 m of the camera (the facility door prompt failed once). tips.mjs accepts a gated HELP line: the laptop's DialogueDirector only lets Mara say tips when the player is stuck, so the card is the teaching moment.
+- **Tests:** reactor ×2, stealth, facility, tunnel, fullrun (mid 14:22), tips, smoke: all pass.

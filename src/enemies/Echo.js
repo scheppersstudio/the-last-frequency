@@ -149,6 +149,7 @@ export class Echo extends Enemy {
     this.phase = Math.random() * 10;
     this.twitch = { t: 1 + Math.random() * 2, dur: 0, z: 0 };
     this.twitchClip = 0;
+    this.flankSign = Math.random() < 0.5 ? -1 : 1;
     this.waypoint = position.clone();
     this.target = position.clone();
     this.sightTimer = 0;
@@ -625,7 +626,12 @@ export class Echo extends Enemy {
         if (this.stateTime > (C.detectTime ?? 0.7)) this.setState('chase');
         break;
       case 'chase': {
-        const p = this.chasePoint();
+        let p = this.chasePoint();
+        // N2c flank: with others on the hunt, come in from the side (the offset shrinks as it closes)
+        if (dist > 3.2 && p === player.position && g.enemies.list.some((e) => e !== this && !e.dead && e.state === 'chase' && e.kind !== 'boss')) {
+          _a.subVectors(this.feet, p).setY(0).normalize().applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.flankSign * 0.7);
+          p = _b.copy(p).addScaledVector(_a, Math.min(dist * 0.55, 3.5));
+        }
         face = _dir.subVectors(p, this.feet).setY(0);
         move = C.chaseSpeed;
         // one attacker at a time: the rest hold just out of reach, facing the player
@@ -641,6 +647,8 @@ export class Echo extends Enemy {
       }
       case 'attack':
         face = _to;
+        // step into the swing during the first half of the wind-up (backing off still beats it)
+        if (this.stateTime < C.attackWindup * 0.5 && dist > C.attackRange * 0.75) move = C.chaseSpeed * 0.35;
         if (!this.struck && this.stateTime >= C.attackWindup) {
           this.struck = true;
           // N2: now and then it grabs instead (QTE: mash E) — Echo and Brute only
@@ -692,6 +700,11 @@ export class Echo extends Enemy {
 
     // Steering with obstacle avoidance
     const desired = _dir.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    // N2c unstick: pressing into geometry (a door frame, a tube, a crate) -> slide along it for a moment
+    if (this.slideT > 0) {
+      this.slideT -= dt;
+      if (move > 0) desired.applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.slideSide * 1.25);
+    }
     if (move > 0) this.#avoid(desired);
     this.speed += (move - this.speed) * Math.min(1, dt * 6);
     this.vy = this.controller.computedGrounded?.() ? -1 : this.vy - 15 * dt;
@@ -704,6 +717,7 @@ export class Echo extends Enemy {
     this.body.setNextKinematicTranslation(this.pos);
     this.object.position.set(this.pos.x, this.pos.y - C.halfHeight - C.radius, this.pos.z);
     this.object.rotation.y = this.yaw;
+    this.#checkStuck(dt, move, Math.hypot(m.x, m.z) / dt);
     this.endStep();
   }
 
@@ -738,6 +752,26 @@ export class Echo extends Enemy {
     this.object.position.lerpVectors(this.prevFeet, this.simFeet, a);
     const d = Math.atan2(Math.sin(this.simYaw - this.prevYaw), Math.cos(this.simYaw - this.prevYaw));
     this.object.rotation.y = this.prevYaw + d * a;
+  }
+
+  /** Moving < 30 % of the intended speed for 0.5 s: slide along whatever blocks it (the freer side). */
+  #checkStuck(dt, move, actual) {
+    if (move < 0.5 || this.state === 'attack' || this.state === 'emerge') {
+      this.stuckT = 0;
+      return;
+    }
+    this.stuckT = actual < Math.min(move, this.speed + 0.2) * 0.3 ? (this.stuckT ?? 0) + dt : Math.max(0, (this.stuckT ?? 0) - dt * 2);
+    if (this.stuckT < 0.5) return;
+    this.stuckT = 0;
+    this.stuckCount = (this.stuckCount ?? 0) + 1;
+    const origin = _eye.set(this.pos.x, this.pos.y, this.pos.z);
+    const fwd = _fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    const left = this.#free(origin, _ray.copy(fwd).applyAxisAngle(THREE.Object3D.DEFAULT_UP, Math.PI / 2), 2.5);
+    const right = this.#free(origin, _ray.copy(fwd).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -Math.PI / 2), 2.5);
+    // alternate if the same side failed last time
+    this.slideSide = left === right ? -(this.slideSide || 1) : left > right ? 1 : -1;
+    this.slideT = 0.9;
+    if (this.state === 'patrol') this.#newWaypoint();
   }
 
   #newWaypoint() {
