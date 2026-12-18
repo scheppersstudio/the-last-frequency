@@ -265,21 +265,14 @@ TAKES.stealth = async (k) => {
   await k.place([-2.6, -17.4, 0], [-7.5, 1.2, -14.5]);
   await page.keyboard.down('ControlLeft'); // crouched from the start: Echoes hunt by sound
   await k.clearTalk();
-  // a blind Echo stands listening in the middle of the room
-  await G(() => {
-    window.__game.enemies.clear();
-    const g = window.__game, V = g.camera.position.constructor;
-    const e = window.__walker = g.enemies.spawn('echo', { position: new V(-9.4, 0, -16.6), yaw: -Math.PI / 2, patrolRadius: 0.5 });
-    e.cfg.pause = [30, 40];
-    e.setState('idle');
-  });
-  await wait(2200);
+  await k.noGrabs();
+  await wait(1200);
   await k.rigOn();
   await k.recStart();
-  await wait(700);
+  await wait(600);
   mark('incoming'); // Mara's line waits on the radio until V
   await G((line) => window.__game.radio.hold(line), { id: 'fa_mara_05', ...DIALOGUE.fa_mara_05 });
-  await wait(2900);
+  await wait(2600);
   mark('radio-on');
   await k.key('KeyV');
   await until(() => window.__game.dialogue.current, 3000);
@@ -287,7 +280,16 @@ TAKES.stealth = async (k) => {
   await wait(200);
   await k.key('KeyV'); // off again: the static carries
   mark('radio-off');
-  await wait(500);
+  // only now a blind Echo stands listening in the middle of the room
+  await G(() => {
+    const g = window.__game, V = g.camera.position.constructor;
+    g.enemies.clear();
+    const e = window.__walker = g.enemies.spawn('echo', { position: new V(-7.6, 0, -15.2), yaw: -Math.PI / 2, patrolRadius: 0.5 });
+    e.cfg.pause = [30, 40];
+    e.setState('idle');
+  });
+  await k.look([-7.6, 1.2, -15.2], 2.4);
+  await wait(1400);
   mark('crouch');
   await page.keyboard.up('ControlLeft');
   await k.walk([[-3.2, -12.4], [-6.3, -10.1], [-9.3, -10.4]], { crouch: true, stop: 0.5, eye: 1.0, k: 2.6 });
@@ -387,6 +389,7 @@ TAKES.action = async (k) => {
   for (let i = 0; i < 6 && (await G(() => !window.__grab.dead && window.__grab.state !== 'dissolve')); i++) { await k.click(); await wait(450); }
   await wait(1200);
   // 3. the ambush: take the cannon (off camera), walk on, the roof comes down, a Brute
+  await k.noGrabs();
   mark('cut-ambush');
   const can = await k.targetPos('Take the Resonance Cannon');
   await k.place([can[0] + 1.2, can[2] + 0.6, 0], can);
@@ -441,7 +444,8 @@ TAKES.action = async (k) => {
   await k.recStop();
 };
 
-// --- boss: the Listener ---------------------------------------------------------------------------
+// --- boss: the Listener — a face-off: it stalks in, lunges, slams (shockwave rings jumped), screams in
+// phase 2; the player backs off on the wind-ups, comes back and breaks the amber crystals, jams a node.
 TAKES.boss = async (k) => {
   const { G, wait, until, page, mark, log } = k;
   await k.boot();
@@ -450,86 +454,99 @@ TAKES.boss = async (k) => {
   await G(() => { const g = window.__game; if (!g.weapon.cannon.owned) g.weapon.grantCannon({ silent: true }); });
   await k.noTips();
   await k.safe();
-  await k.dodgeWatch();
+  await k.noGrabs();
   await k.rigOn();
   await k.recStart();
   mark('start');
-  // intro: it rises; watch it
-  await k.track(`(() => { const b = g.enemies.list.find((e) => e.kind === 'boss'); return b ? [b.feet.x, b.feet.y + 3.2, b.feet.z] : [-3, 2.2, -8]; })()`, 2.2);
+  await k.track(`(() => { const b = g.enemies.list.find((e) => e.kind === 'boss'); return b ? [b.feet.x, b.feet.y + 3.4, b.feet.z] : [-3, 2.2, -8]; })()`, 2.4);
   await until(() => window.__game.enemies.list.some((e) => e.kind === 'boss'), 20_000);
   mark('rise');
-  await until(() => window.__game.enemies.list.some((e) => e.kind === 'boss' && e.state !== 'rise'), 25_000);
+  await until(() => window.__game.enemies.list.some((e) => e.kind === 'boss' && e.state === 'stalk'), 25_000);
   mark('fight');
   await page.keyboard.press('Digit2').catch(() => {});
+  // it always knows where the player is (a face-off, never lost); crystal damage is paced (one hit lands
+  // every ~7 s) so the duel lasts long enough to show its lunges, slams and the phase-2 scream
+  await G(() => {
+    const g = window.__game;
+    const boss = g.enemies.list.find((e) => e.kind === 'boss');
+    const hit0 = boss.hit.bind(boss);
+    let next = 0;
+    boss.hit = (n, pt, info) => { const now = performance.now(); if (now < next && !window.__bossFree) return; next = now + 7000; return hit0(n, pt, info); };
+    const loop = () => {
+      const b = g.enemies.list.find((e) => e.kind === 'boss' && !e.dead);
+      if (b && (b.state === 'stalk' || b.state === 'search')) { b.lastSeen = 0; b.target.copy(g.player.position); if (b.state === 'search') b.setState('stalk'); }
+      if (b) requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  });
   const crystal = `(() => { const b = g.enemies.list.find((e) => e.kind === 'boss' && !e.dead); if (!b) return null;
     const cam = g.camera.position; const cs = b.crystals.filter((c) => c.hp > 0).map((c) => c.hb.getWorldPosition(cam.clone())).sort((u, w) => u.distanceTo(cam) - w.distanceTo(cam));
     return cs[0] ? [cs[0].x, cs[0].y, cs[0].z] : [b.feet.x, b.feet.y + 3, b.feet.z]; })()`;
-  await k.track(crystal, 4.5);
+  await k.track(crystal, 6);
+  await G(() => { window.__rig.max = 3.4; });
+  const st = () => G(() => {
+    const g = window.__game, b = g.enemies.list.find((e) => e.kind === 'boss' && !e.dead && e.state !== 'dissolve');
+    if (!b) return null;
+    const p = g.player.position;
+    return { st: b.state, d: Math.hypot(b.feet.x - p.x, b.feet.z - p.z), exposed: b.exposed, phase: b.fight, cr: b.crystals.filter((c) => c.hp > 0).length,
+      ring: g.combatFx.activeRings.some((r) => { const x = Math.hypot(p.x - r.origin.x, p.z - r.origin.z) - r.r; return x > 0 && x < 1.7; }), pz: p.z, px: p.x };
+  });
+  const dodge = async (ms = 700) => {
+    const s = await st();
+    // back off, sliding round the ring away from the centre walls
+    const side = (s?.px ?? 0) > 0 ? 'KeyD' : 'KeyA';
+    await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyS'); await page.keyboard.down(side);
+    await wait(ms);
+    await page.keyboard.up(side); await page.keyboard.up('KeyS'); await page.keyboard.up('ShiftLeft');
+  };
   const t0 = Date.now();
-  await G(() => { window.__assist = 0; });
-  let jammed = false, side = 1, shots = 0;
-  while (Date.now() - t0 < 75_000) {
-    const b = await G(() => {
-      const g = window.__game, b = g.enemies.list.find((e) => e.kind === 'boss' && !e.dead && e.state !== 'dissolve');
-      if (!b) return null;
-      const p = g.player.position;
-      return { st: b.state, d: Math.hypot(b.feet.x - p.x, b.feet.z - p.z), hp: b.hpFraction, phase: b.fight, exposed: b.exposed, adds: g.enemies.list.filter((e) => e.kind !== 'boss' && !e.dead && e.state !== 'dissolve').length };
-    });
+  let jammed = false, shots = 0, dodges = 0, jumps = 0;
+  while (Date.now() - t0 < 62_000) {
+    const b = await st();
     if (!b) break;
-    if (!jammed && Date.now() - t0 > 14_000) { // the node console: jam its hearing
+    if (b.ring) { await page.keyboard.press('Space'); jumps++; await wait(300); continue; }
+    if (['windup', 'lungeWind', 'chargeWind', 'charge'].includes(b.st) && b.d < 9) { mark(`dodge-${b.st}`); await dodge(b.st === 'charge' ? 900 : 650); dodges++; continue; }
+    if (b.st === 'stalk' && b.d < 2.6) { await dodge(500); continue; }
+    if (!jammed && Date.now() - t0 > 26_000) { // the node console: jam its hearing, crystals open
       const J = await k.targetPos('Jam the signal');
       if (J) {
         mark('jam');
-        await k.rigOff();
-        await k.rigOn();
-        await k.walk([[J[0] + (J[0] > 0 ? -1.6 : 1.6), J[2]]], { sprint: true, stop: 0.7, eye: J[1], k: 5, maxMs: 6000 });
-        await k.look(J, 5);
+        await k.walk([[J[0] + (J[0] > 0 ? -1.6 : 1.6), J[2]]], { sprint: true, stop: 0.8, eye: J[1], k: 6, maxMs: 5000 });
+        await k.look(J, 6);
         await k.interact('Jam the signal', J);
         await k.mash(3000);
         jammed = true;
-        await k.track(crystal, 5);
+        mark('jammed');
+        await k.track(crystal, 6);
         continue;
       }
     }
-    if ((b.st === 'windup' && b.d < 7) || (b.st === 'stalk' && b.d < 4.5)) { // back off, strafing
-      const sk = side > 0 ? 'KeyD' : 'KeyA'; side = -side;
-      await page.keyboard.down('KeyS'); await page.keyboard.down(sk); await wait(650); await page.keyboard.up('KeyS'); await page.keyboard.up(sk);
-      continue;
-    }
-    if (b.adds) { // phase 2 adds: emitter
-      await G(() => { const g = window.__game, r = window.__rig, p = g.player.position; r.k = 5; r.track = () => { const e = g.enemies.list.filter((e) => e.kind !== 'boss' && !e.dead && e.state !== 'dissolve').sort((a, b) => a.feet.distanceTo(p) - b.feet.distanceTo(p))[0]; return e ? [e.feet.x, e.feet.y + 1.1, e.feet.z] : null; }; });
-      await page.keyboard.press('Digit1').catch(() => {});
-      await wait(500);
-      for (let i = 0; i < 4; i++) { await k.click(); await wait(380); }
-      await G(() => { const g = window.__game, p = g.player.position; const e = g.enemies.list.filter((e) => e.kind !== 'boss' && !e.dead && e.state !== 'dissolve').sort((a, b) => a.feet.distanceTo(p) - b.feet.distanceTo(p))[0]; e?.hit(99, e.feet.clone()); });
-      await page.keyboard.press('Digit2').catch(() => {});
-      await k.track(crystal, 4.5);
-      continue;
-    }
-    if (b.st === 'rise') { await wait(200); continue; }
-    // charged beam at the nearest crystal
-    await page.mouse.down(); await wait(1150); await page.mouse.up();
+    if (b.st === 'rise' || b.st === 'roar') { await wait(150); continue; }
+    // charged beam at the nearest crystal (it lands when the crystals are open)
+    await page.mouse.down(); await wait(1100); await page.mouse.up();
     shots++;
     await G(() => {
       const g = window.__game, b = g.enemies.list.find((e) => e.kind === 'boss');
-      if (!b || !b.exposed && b.state !== 'deaf') return;
+      if (!b || (!b.exposed && b.state !== 'deaf')) return;
       const cam = g.camera.position;
       const ci = b.crystals.map((c, i) => [c, i]).filter(([c]) => c.hp > 0).sort(([u], [w]) => u.hb.getWorldPosition(cam.clone()).distanceTo(cam) - w.hb.getWorldPosition(cam.clone()).distanceTo(cam))[0]?.[1];
-      if (ci !== undefined && window.__assist++ % 2 === 0) b.hit(1, b.feet.clone(), { weapon: 'cannon', part: ci });
+      if (ci !== undefined) b.hit(1, b.feet.clone(), { weapon: 'cannon', part: ci });
     });
-    await wait(450);
-    if (shots % 3 === 0) { await page.keyboard.down('KeyA'); await wait(500); await page.keyboard.up('KeyA'); }
+    await wait(250);
+    if (shots % 2 === 0) { await page.keyboard.down('KeyA'); await wait(450); await page.keyboard.up('KeyA'); } // keep moving
   }
-  log(`boss fight ${((Date.now() - t0) / 1000).toFixed(0)} s, ${shots} beams`);
+  log(`boss ${((Date.now() - t0) / 1000).toFixed(0)} s, ${shots} beams, ${dodges} dodges, ${jumps} jumps`);
+  mark('finish');
+  await G(() => { window.__bossFree = true; });
   for (let i = 0; i < 40 && (await G(() => window.__game.enemies.list.some((e) => e.kind === 'boss' && !e.dead && e.state !== 'dissolve'))); i++) {
-    await page.mouse.down(); await wait(1150); await page.mouse.up();
+    await page.mouse.down(); await wait(1100); await page.mouse.up();
     await G(() => { const b = window.__game.enemies.list.find((e) => e.kind === 'boss'); const ci = b?.crystals.findIndex((c) => c.hp > 0); if (ci >= 0) b.hit(2, b.feet.clone(), { weapon: 'cannon', part: ci }); });
-    await wait(500);
+    await wait(400);
   }
   mark('defeat');
   await until(() => window.__game.metrics.boss_dead !== undefined, 15_000);
   await G(() => { const g = window.__game, r = window.__rig; r.track = null; r.k = 1.6; r.lookAt(-3, 1.5, -8); });
-  await wait(7000);
+  await wait(6000);
   await k.recStop();
 };
 

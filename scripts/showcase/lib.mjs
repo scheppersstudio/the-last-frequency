@@ -222,6 +222,8 @@ export function kit(ctx, name) {
     if (!ok) log('TUNE: modal still open');
     return ok;
   }
+  /** No random Echo grabs (their QTE slows time to 0.3x): the one scripted grab is shown once. */
+  const noGrabs = () => G(() => { window.__game.qte.tryGrab = () => false; });
   /** Emitter + scanner in hand (what the presenter chapters do for scenes after the forest). */
   const arm = () => G(() => { const g = window.__game; g.weapon.unlocked = true; g.scanner.unlocked = true; g.viewModel.equip('emitter', true); });
   /** Press E on a timed QTE (rockfall, slam) once the closing ring is on the mark, like a player. */
@@ -314,5 +316,5 @@ export function kit(ctx, name) {
   }
 
   return { page, G, wait, until, log, mark, marks, boot, rigOn, rigOff, look, track, walk, pos, targetPos, focused, interact, place,
-    clearTalk, noTips, safe, click, key, tune, arm, dodgeWatch, mash, recStart, recStop };
+    clearTalk, noTips, safe, click, key, tune, arm, noGrabs, dodgeWatch, mash, recStart, recStop };
 }

@@ -11,7 +11,7 @@ const probe = JSON.parse(run('ffprobe', ['-v', 'error', '-show_entries', 'format
 const d = Number(probe.format.duration);
 const fails = [];
 console.log(`[verify] ${d.toFixed(1)} s · ${probe.streams.map((s) => s.codec_name + (s.width ? ` ${s.width}x${s.height} ${s.r_frame_rate}` : '')).join(' + ')}`);
-if (d < 170 || d > 190) fails.push(`duration ${d.toFixed(1)} s`);
+if (Math.abs(d - 180) > 0.1) fails.push(`duration ${d.toFixed(1)} s`);
 // a frame every 10 s: mean luma (black check)
 const stats = execFileSync('ffmpeg', ['-hide_banner', '-i', V, '-vf', 'fps=1/10,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-', '-an', '-f', 'null', '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 const ys = [...stats.matchAll(/YAVG=([\d.]+)/g)].map((m) => +m[1]);
