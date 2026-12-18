@@ -39,6 +39,8 @@ try {
     window.__shown = [];
     window.__events.on('tip:show', ({ id }) => window.__shown.push(id));
     window.__lines = [];
+    window.__gated = [];
+    window.__events.on('dialogue:gated', ({ id }) => window.__gated.push(id));
     const say = window.__game.ui.setSubtitle.bind(window.__game.ui);
     window.__game.ui.setSubtitle = (text, speaker, o) => { if (text) window.__lines.push(`${speaker}: ${text}`); return say(text, speaker, o); };
   });
@@ -57,7 +59,9 @@ try {
   });
   check(await tipShown('crouch'), 'crouch tip near the first Echo after a fight');
   await page.screenshot({ path: shot('tip-crouch') });
-  check(await until('window.__lines.some((l) => l.startsWith("MARA:") && /blind/.test(l))', 'crouch line', 15000), 'Mara: "They\'re blind, Dad..."');
+  // the DialogueDirector (laptop) gates HELP lines: Mara only says a tip when the player is stuck, the card
+  // is the teaching moment. The line counts if it played or reached the gate.
+  check(await until('window.__lines.some((l) => l.startsWith("MARA:") && /blind/.test(l)) || window.__gated.includes("n_tip_crouch")', 'crouch line', 3000), 'Mara\'s crouch line played or gated (HELP)');
   await page.keyboard.down('ControlLeft');
   await until('!document.querySelector(".n2-tip:not(.hidden)")', 'crouching clears the tip', 3000);
   check(await G(() => !window.__game.tutorial.current), 'crouching clears the card');

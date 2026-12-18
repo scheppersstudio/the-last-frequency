@@ -60,6 +60,8 @@ export class DrawBudget {
         fogged: mats.every((m) => m.fog !== false),
         glowy: mats.some((m) => m.isMeshBasicMaterial || m.isSpriteMaterial || m.isPointsMaterial),
         far: false, culled: false, caster: !!o.castShadow, shadowOff: false,
+        // interactables (prompts, documents, doors, hide spots) are never culled within 8 m
+        near: () => !!o.userData.interactable,
       });
     });
     this.items = items;
@@ -81,9 +83,10 @@ export class DrawBudget {
       const o = it.o;
       if (checkFar) {
         it.far = false;
+        _s.copy(it.centre).applyMatrix4(o.matrixWorld);
+        const d = Math.max(0, _s.distanceTo(_p) - it.r);
+        it.dist = d;
         if (it.small && it.fogged && fog?.density) {
-          _s.copy(it.centre).applyMatrix4(o.matrixWorld);
-          const d = Math.max(0, _s.distanceTo(_p) - it.r);
           // colour left after the fog: big things < 5 %, small props (< 2.5 m) < 12 %, glowing ones 2 % / 4 %
           const small = it.r < 2.5;
           it.far = d * fog.density > (it.glowy ? (small ? 1.8 : 1.98) : small ? 1.45 : 1.73);
@@ -96,7 +99,8 @@ export class DrawBudget {
         }
       }
       const gone = it.mats.every((m) => (m.transparent && m.opacity <= 0.003) || (m.colorWrite === false && m.depthWrite === false));
-      const cull = gone || it.far;
+      if (checkFar) it.keep = it.near() && it.dist < 8;
+      const cull = !it.keep && (gone || it.far);
       if (cull) (gone ? faded++ : far++);
       if (cull === it.culled) continue;
       it.culled = cull;
