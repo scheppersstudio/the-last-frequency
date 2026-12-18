@@ -47,16 +47,31 @@ export class Input {
     }, { passive: true });
 
     document.addEventListener('pointerlockchange', () => {
+      this.padLocked = false;
       this.locked = document.pointerLockElement === this.element;
       for (const fn of this.lockListeners) fn(this.locked);
     });
     document.addEventListener('pointerlockerror', () => {
+      if (this.padActive) return this.#padLock(); // a pad press is no gesture: play without the lock
       for (const fn of this.lockListeners) fn(false);
     });
+    // the first real key / click hands control back to keyboard + mouse
+    const kbm = (e) => e.isTrusted && (this.padActive = false);
+    window.addEventListener('keydown', kbm);
+    window.addEventListener('mousedown', kbm);
     startGamepad(this); // controller support: the pad feeds the same key / mouse state
   }
 
+  /** Controller play: no pointer lock is possible without a click, so the game runs as if locked. */
+  #padLock() {
+    if (this.locked) return;
+    this.locked = true;
+    this.padLocked = true;
+    for (const fn of this.lockListeners) fn(true);
+  }
+
   requestLock() {
+    if (this.padActive && !navigator.userActivation?.isActive) return void setTimeout(() => this.#padLock(), 0);
     try {
       const p = this.element.requestPointerLock({ unadjustedMovement: true });
       // Some platforms reject unadjustedMovement; retry without it.
@@ -67,6 +82,12 @@ export class Input {
   }
 
   exitLock() {
+    if (this.padLocked && !document.pointerLockElement) {
+      this.padLocked = false;
+      this.locked = false;
+      for (const fn of this.lockListeners) fn(false);
+      return;
+    }
     if (document.pointerLockElement) document.exitPointerLock();
   }
 

@@ -57,10 +57,10 @@ export function setPadGlyphs(on) {
       });
     });
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-    const off = () => setPadGlyphs(false);
+    const off = (e) => e.isTrusted && setPadGlyphs(false); // the pad's own key events are synthetic
     window.addEventListener('keydown', off);
     window.addEventListener('mousedown', off);
-    document.addEventListener('mousemove', (e) => (Math.abs(e.movementX) + Math.abs(e.movementY) > 6 ? off() : 0));
+    document.addEventListener('mousemove', (e) => (Math.abs(e.movementX) + Math.abs(e.movementY) > 6 ? off(e) : 0));
   }
   relabel();
 }

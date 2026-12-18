@@ -28,7 +28,7 @@ const TIPS = [
 const CONTROLS = [
   ['W A S D', 'Move'], ['Mouse', 'Look'], ['Arrow keys', 'Look (keyboard)'], ['Shift', 'Sprint'], ['Space', 'Jump'],
   ['C / Ctrl', 'Crouch (move silently)'], ['E', 'Interact · hide / leave a hiding spot'], ['Space (hidden)', 'Hold your breath'],
-  ['F', 'Flashlight'], ['R', 'Radio scanner · hold on an Echo to tune'], ['V', 'Radio on / off · Mara only speaks when it is on (Echoes hear it)'],
+  ['F', 'Flashlight'], ['R', 'Radio scanner · hold on an Echo to tune'], ['V', 'Radio on / off · its static makes noise (Echoes hear it)'],
   ['Left mouse', 'Shoot · hold to charge the cannon'], ['Right mouse', 'Scanner up: throw a lure · down: stun the tuned frequency'],
   ['E (quick-time)', 'Mash: break free / force a door · timed: dodge when the ring hits the mark'], ['1 / 2 · Wheel', 'Switch weapon'], ['Esc', 'Pause'], ['?', 'Help (pause)'],
   ['Controller', 'L stick move · R stick look · RT shoot · LT lure / stun · A jump · B crouch · X interact / QTE · Y scanner · LB light · RB radio · L3 sprint · D-pad weapon · Start pause'],
@@ -224,8 +224,8 @@ export class MainMenu {
     const items = [['new', 'NEW GAME'], h.continue ? ['continue', 'CONTINUE'] : null, ['settings', 'SETTINGS'], ['controls', 'CONTROLS'], ['credits', 'CREDITS']].filter(Boolean);
     const root = this.#root('title', `${this.#logo()}${this.#menu(items)}<canvas class="mm-wave"></canvas>`,
       '<div class="mm-foot l">Team Scheppers · AI Game Making 2026</div><div class="mm-foot r">v0.9 · Headphones recommended</div>');
+    this.#mount(root, () => {}); // mount first: the old screen's cleanup clears keyOff, then wire this one's keys
     this.#wireMenu(root, h);
-    this.#mount(root, () => {});
     this.#startWave(root.querySelector('.mm-wave'));
   }
 
@@ -233,8 +233,8 @@ export class MainMenu {
   showPause(h) {
     const items = [['resume', 'RESUME'], ['restart', 'RESTART FROM CHECKPOINT'], ['help', '? HELP'], ['settings', 'SETTINGS'], ['controls', 'CONTROLS'], ['menu', 'MAIN MENU']];
     const root = this.#root('pause', `<div class="mm-paused"><i></i>PAUSED</div>${this.#menu(items)}`);
+    this.#mount(root, () => {}); // mount first: the old screen's cleanup clears keyOff, then wire this one's keys
     this.#wireMenu(root, h);
-    this.#mount(root, () => {});
   }
 
   /**

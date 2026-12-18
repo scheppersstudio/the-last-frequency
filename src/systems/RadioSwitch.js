@@ -1,5 +1,6 @@
 import { events } from '../core/EventBus.js';
 
+const MARA_NEEDS_RADIO = false; // true: story lines wait for V (the F1 design)
 const NOISE_R = 6; // m: Echoes hear the static while the radio is on
 const NOISE_EVERY = 0.8; // s
 const NAG_FIRST = 2.5; // s after a held line: Elias says "turn it on"
@@ -49,8 +50,10 @@ export class RadioSwitch {
     return g.scanner?.unlocked !== false && !this.contact && g.state !== 'menu';
   }
 
-  /** Mara's lines are blocked right now. */
+  /** Mara's lines are blocked right now. (Playtest: players who never turn it on missed the story,
+   *  so Mara speaks normally; the switch is now only a stealth choice: on = static = Echoes hear you.) */
   blocks() {
+    if (!MARA_NEEDS_RADIO) return false;
     // in the Heart (reactor, endings) Mara is there as a hologram: her lines are like cutscene lines
     return this.ready && !this.on && !['reactor', 'epilogue'].includes(this.game?.scenes?.currentKey);
   }
@@ -67,7 +70,7 @@ export class RadioSwitch {
     this.contact = false;
     this.on = false;
     this.#click(false);
-    this.game.ui?.toast?.('RADIO OFF · [V] TURN IT ON WHEN SHE CALLS', 5);
+    this.game.ui?.toast?.('RADIO OFF · [V] ON / OFF · ECHOES HEAR THE STATIC', 5);
   }
 
   /** A STORY line waits for the switch. */
