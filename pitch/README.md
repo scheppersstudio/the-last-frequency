@@ -19,7 +19,7 @@ A web pitch deck for a ~5-minute pitch plus a live demo. Plain HTML/CSS/JS with 
 Videos play muted and loop only while their slide is visible.
 
 ## Files
-- `clips/NN-*.mp4` + `.jpg`: 12 gameplay clips (10–12: cold open, hiding in a locker, a grab QTE, from the mentor round; 07 boss re-recorded with the amber crystals) (1280x720 H.264, ≤3 MB each) and their posters. Re-record them with
+- `clips/NN-*.mp4` + `.jpg`: 14 gameplay clips (10–12: cold open, hiding in a locker, a grab QTE, from the mentor round; 13–14: Ending A and Ending B, cut from the cutscene recordings; 07 boss re-recorded with the amber crystals) (1280x720 H.264, ≤3 MB each) and their posters. Re-record them with
   `npm run build && node scripts/capture.mjs` (`ONLY=2,4` for some clips). The script uses the game's debug-only `?capture` mode.
 - `qr-itch.svg`, `qr-github.svg`: made locally by `node scripts/pitch-qr.mjs`.
 - `fonts/`: Rajdhani (SIL OFL), copied from `@fontsource/rajdhani`.

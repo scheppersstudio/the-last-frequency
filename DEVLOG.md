@@ -816,3 +816,4 @@
 - Sound: endB_growl (creature waking, 1.0 s) and endB_sting (world-ending braam, 3.4 s) on top of the rumbles; generated with gen:audio, wired as cutscene sfx events in AudioManager.
 - The earlier test:reactor timeout was the radio switch holding Mara's Ending B line (fixed by Dilshan in e666c66), not this effect. Tests: test:cutscenes endingB PASS, test:reactor PASS (both endings → menu). reports/C4-endingB.mp4.
 - Ending A's network shot is still only in the stash "C4 endings + bot fixes (WIP, after deadline)", not applied.
+- **Pitch deck: two-endings slide** (slide 6, after The Choice): "How it ends", Ending A and Ending B side by side as looping clips (pitch/clips/13-ending-a, 14-ending-b, cut from reports/C3-endingA.mp4 and C4-endingB.mp4, ~1 MB each) with blue/red captions and speaker notes. pitch-shots check: all 12 slides OK (2/2 videos playing, min text 28 px, no overlap).
